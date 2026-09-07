@@ -1,0 +1,26 @@
+/.vs
+/SimpleGame/x64/
+*.exe
+*.ilk
+*.pdb
+*.obj
+*.log
+*.pch
+*.idb
+*.tlog
+*.lastbuildstate
+*.suo
+*.db
+
+# Local IDE settings and generated build metadata
+.idea/
+*.vcxproj.user
+*.exe.recipe
+ipch/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
