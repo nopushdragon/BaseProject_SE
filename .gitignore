@@ -17,6 +17,13 @@
 *.vcxproj.user
 *.exe.recipe
 ipch/
+/artifacts/
+/x64/Debug/Shaders/
+/x64/Release/Shaders/
+/Debug/Shaders/
+/Release/Shaders/
+/SimpleGame/Debug/
+/SimpleGame/Release/
 
 # Local credentials
 .env

@@ -1,196 +1,1974 @@
 #include "stdafx.h"
 #include "Renderer.h"
+#include "World.h"
+#include "SpriteAtlas.h"
+#include "Dependencies/freeglut.h"
+#include <fstream>
+#include <sstream>
+#include <iostream>
+#include <array>
+#include <cstring>
+#include <stdexcept>
+#include <chrono>
 
-Renderer::Renderer(int windowSizeX, int windowSizeY)
+using namespace proto;
+
+namespace
 {
-	Initialize(windowSizeX, windowSizeY);
+    std::string Asset(const char* file)
+    {
+        char exe[MAX_PATH] = {};
+        GetModuleFileNameA(nullptr, exe, MAX_PATH);
+        std::string root(exe);
+        root = root.substr(0, root.find_last_of("\\/"));
+        std::ifstream in(root + "/Shaders/" + file, std::ios::binary);
+
+        if (!in)
+        {
+            throw std::runtime_error("Missing executable-relative shader: " + root + "/Shaders/" +
+                                     file);
+        }
+
+        return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    }
+
+    void IntUniform(GLuint p, const char* key, int v)
+    {
+        glUniform1i(glGetUniformLocation(p, key), v);
+    }
+
+    void Text(float x, float y, const std::string& s, void* font = GLUT_BITMAP_HELVETICA_12)
+    {
+        glRasterPos2f(x, y);
+
+        for (unsigned char ch : s)
+        {
+            glutBitmapCharacter(font, ch);
+        }
+    }
+
+    void Panel(float x, float y, float w, float h, float a)
+    {
+        glColor4f(.055f, .075f, .064f, a);
+        glBegin(GL_QUADS);
+        glVertex2f(x, y);
+        glVertex2f(x + w, y);
+        glVertex2f(x + w, y + h);
+        glVertex2f(x, y + h);
+        glEnd();
+    }
+} // namespace
+
+GLuint Renderer::Program(const char* vs, const char* fs)
+{
+    GLuint shaders[2] = {}, p = 0;
+
+    try
+    {
+        const char* files[] = {vs, fs};
+
+        for (int i = 0; i < 2; ++i)
+        {
+            std::string source = Asset(files[i]);
+            const char* ptr = source.c_str();
+            shaders[i] = glCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER);
+            glShaderSource(shaders[i], 1, &ptr, nullptr);
+            glCompileShader(shaders[i]);
+            GLint ok = 0;
+            glGetShaderiv(shaders[i], GL_COMPILE_STATUS, &ok);
+
+            if (!ok)
+            {
+                char log[4096] = {};
+                glGetShaderInfoLog(shaders[i], 4096, nullptr, log);
+                throw std::runtime_error(std::string(files[i]) + ": " + log);
+            }
+        }
+
+        p = glCreateProgram();
+
+        for (auto s : shaders)
+        {
+            glAttachShader(p, s);
+        }
+
+        glLinkProgram(p);
+        GLint ok = 0;
+        glGetProgramiv(p, GL_LINK_STATUS, &ok);
+
+        if (!ok)
+        {
+            char log[4096] = {};
+            glGetProgramInfoLog(p, 4096, nullptr, log);
+            throw std::runtime_error(log);
+        }
+
+        for (auto s : shaders)
+        {
+            glDetachShader(p, s);
+            glDeleteShader(s);
+        }
+
+        return p;
+    }
+    catch (...)
+    {
+        for (auto s : shaders)
+        {
+            if (s)
+            {
+                glDeleteShader(s);
+            }
+        }
+
+        if (p)
+        {
+            glDeleteProgram(p);
+        }
+
+        throw;
+    }
 }
 
+Renderer::Mesh Renderer::Upload(const Geometry& v, bool dynamic)
+{
+    Mesh mesh;
+    mesh.count = GLsizei(v.size());
+    glGenVertexArrays(1, &mesh.vao);
+    glGenBuffers(1, &mesh.vbo);
+    glBindVertexArray(mesh.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
+    glBufferData(GL_ARRAY_BUFFER,
+                 v.size() * sizeof(Vertex),
+                 v.data(),
+                 dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+    const int sizes[] = {3, 3, 3, 2, 1};
+    const size_t offsets[] = {0, 12, 24, 36, 44};
+    static_assert(sizeof(Vertex) == 48, "GPU vertex layout changed");
+
+    for (int i = 0; i < 5; ++i)
+    {
+        glEnableVertexAttribArray(i);
+        glVertexAttribPointer(
+            i, sizes[i], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsets[i]));
+    }
+
+    glBindVertexArray(0);
+
+    return mesh;
+}
+
+void Renderer::Release(Mesh& m)
+{
+    if (m.vbo)
+    {
+        glDeleteBuffers(1, &m.vbo);
+    }
+
+    if (m.vao)
+    {
+        glDeleteVertexArrays(1, &m.vao);
+    }
+
+    m = {};
+}
+
+void Renderer::DestroyTargets()
+{
+    if (sceneFbo)
+    {
+        glDeleteFramebuffers(1, &sceneFbo);
+    }
+
+    if (sceneColor)
+    {
+        glDeleteTextures(1, &sceneColor);
+    }
+
+    if (sceneDepth)
+    {
+        glDeleteTextures(1, &sceneDepth);
+    }
+
+    if (atmosphereFbo)
+    {
+        glDeleteFramebuffers(1, &atmosphereFbo);
+    }
+
+    if (atmosphereColor)
+    {
+        glDeleteTextures(1, &atmosphereColor);
+    }
+
+    glDeleteFramebuffers(2, bloomFbo);
+    glDeleteTextures(2, bloomColor);
+    atmosphereFbo = atmosphereColor = 0;
+
+    for (int i = 0; i < 2; i++)
+    {
+        bloomFbo[i] = 0;
+        bloomColor[i] = 0;
+    }
+
+    sceneFbo = sceneColor = sceneDepth = 0;
+}
+
+bool Renderer::Targets()
+{
+    DestroyTargets();
+    glGenFramebuffers(1, &sceneFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    glGenTextures(1, &sceneColor);
+    glBindTexture(GL_TEXTURE_2D, sceneColor);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneColor, 0);
+    glGenTextures(1, &sceneDepth);
+    glBindTexture(GL_TEXTURE_2D, sceneDepth);
+    glTexImage2D(GL_TEXTURE_2D,
+                 0,
+                 GL_DEPTH_COMPONENT24,
+                 width,
+                 height,
+                 0,
+                 GL_DEPTH_COMPONENT,
+                 GL_UNSIGNED_INT,
+                 nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+    bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    auto colorTarget = [&](GLuint& fbo, GLuint& tex, int w, int h)
+    {
+        glGenFramebuffers(1, &fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glGenTextures(1, &tex);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        ok = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) && ok;
+    };
+    colorTarget(atmosphereFbo, atmosphereColor, width, height);
+    bloomWidth = std::max(1, (width + 1) / 2);
+    bloomHeight = std::max(1, (height + 1) / 2);
+
+    for (int i = 0; i < 2; i++)
+    {
+        colorTarget(bloomFbo[i], bloomColor[i], bloomWidth, bloomHeight);
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    return ok;
+}
+
+Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), height(h)
+{
+    try
+    {
+        worldProgram = Program("World.vs", "World.fs");
+        shadowProgram = Program("Shadow.vs", "Shadow.fs");
+        postProgram = Program("Post.vs", "Post.fs");
+        atmosphereProgram = Program("Atmosphere.vs", "Atmosphere.fs");
+        bloomProgram = Program("Bloom.vs", "Bloom.fs");
+        glGenVertexArrays(1, &emptyVao);
+        auto pixels = BuildSpriteAtlas();
+        glGenTextures(1, &atlas);
+        glBindTexture(GL_TEXTURE_2D, atlas);
+        glTexImage2D(GL_TEXTURE_2D,
+                     0,
+                     GL_RGBA8,
+                     SpriteWidth * 8,
+                     SpriteHeight * SpriteRows,
+                     0,
+                     GL_RGBA,
+                     GL_UNSIGNED_BYTE,
+                     pixels.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glGenFramebuffers(1, &shadowFbo);
+        glGenTextures(1, &shadowDepth);
+        glBindTexture(GL_TEXTURE_2D, shadowDepth);
+        glTexImage2D(GL_TEXTURE_2D,
+                     0,
+                     GL_DEPTH_COMPONENT24,
+                     2048,
+                     2048,
+                     0,
+                     GL_DEPTH_COMPONENT,
+                     GL_UNSIGNED_INT,
+                     nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowDepth, 0);
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        {
+            throw std::runtime_error("Shadow framebuffer incomplete");
+        }
+
+        if (!Targets())
+        {
+            throw std::runtime_error("Scene framebuffer incomplete");
+        }
+
+        if (levelMode)
+        {
+            game = std::make_unique<LevelOne>(seed);
+            player = game->position;
+            cameraTarget = player + V3{0, 0, -1};
+        }
+        DrainStreaming();
+        actors = Upload({}, true);
+        initialized = true;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Renderer initialization failed: " << e.what() << "\n";
+        Shutdown();
+    }
+}
 
 Renderer::~Renderer()
 {
+    Shutdown();
 }
 
-void Renderer::Initialize(int windowSizeX, int windowSizeY)
+void Renderer::Shutdown()
 {
-	//Set window size
-	m_WindowSizeX = windowSizeX;
-	m_WindowSizeY = windowSizeY;
+    // Workers produce CPU data only. Join them before destroying the owning renderer.
+    for (auto& job : pendingChunks)
+    {
+        try
+        {
+            job.second.get();
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "Chunk worker shutdown: " << e.what() << "\n";
+        }
+    }
 
-	//Load shaders
-	m_SolidRectShader = CompileShaders("./Shaders/SolidRect.vs", "./Shaders/SolidRect.fs");
-	
-	//Create VBOs
-	CreateVertexBufferObjects();
+    pendingChunks.clear();
+    initialized = false;
 
-	if (m_SolidRectShader > 0 && m_VBORect > 0)
-	{
-		m_Initialized = true;
-	}
+    for (auto& kv : chunks)
+    {
+        Release(kv.second);
+    }
+
+    chunks.clear();
+    ClearMeshCache();
+    Release(actors);
+    DestroyTargets();
+
+    if (shadowFbo)
+    {
+        glDeleteFramebuffers(1, &shadowFbo);
+    }
+
+    if (shadowDepth)
+    {
+        glDeleteTextures(1, &shadowDepth);
+    }
+
+    if (atlas)
+    {
+        glDeleteTextures(1, &atlas);
+    }
+
+    if (emptyVao)
+    {
+        glDeleteVertexArrays(1, &emptyVao);
+    }
+
+    if (worldProgram)
+    {
+        glDeleteProgram(worldProgram);
+    }
+
+    if (shadowProgram)
+    {
+        glDeleteProgram(shadowProgram);
+    }
+
+    if (postProgram)
+    {
+        glDeleteProgram(postProgram);
+    }
+
+    if (atmosphereProgram)
+    {
+        glDeleteProgram(atmosphereProgram);
+    }
+
+    if (bloomProgram)
+    {
+        glDeleteProgram(bloomProgram);
+    }
+
+    atmosphereProgram = bloomProgram = 0;
+    worldProgram = shadowProgram = postProgram = atlas = shadowFbo = shadowDepth = emptyVao = 0;
 }
 
-bool Renderer::IsInitialized()
+void Renderer::Resize(int w, int h)
 {
-	return m_Initialized;
+    if (!initialized || w <= 0 || h <= 0)
+    {
+        return;
+    }
+
+    if (width == w && height == h)
+    {
+        return;
+    }
+
+    width = w;
+    height = h;
+
+    if (!Targets())
+    {
+        initialized = false;
+        std::cerr << "Resize framebuffer allocation failed\n";
+    }
 }
 
-void Renderer::CreateVertexBufferObjects()
+void Renderer::Stream()
 {
-	float rect[]
-		=
-	{
-		-1.f / m_WindowSizeX, -1.f / m_WindowSizeY, 0.f, -1.f / m_WindowSizeX, 1.f / m_WindowSizeY, 0.f, 1.f / m_WindowSizeX, 1.f / m_WindowSizeY, 0.f, //Triangle1
-		-1.f / m_WindowSizeX, -1.f / m_WindowSizeY, 0.f,  1.f / m_WindowSizeX, 1.f / m_WindowSizeY, 0.f, 1.f / m_WindowSizeX, -1.f / m_WindowSizeY, 0.f, //Triangle2
-	};
+    int cx = int(std::floor(player.x / ChunkSize)), cz = int(std::floor(player.z / ChunkSize));
+    auto needed = [&](const std::pair<int, int>& key)
+    {
+        return std::abs(key.first - cx) <= ChunkRadius && std::abs(key.second - cz) <= ChunkRadius;
+    };
 
-	glGenBuffers(1, &m_VBORect);
-	glBindBuffer(GL_ARRAY_BUFFER, m_VBORect);
-	glBufferData(GL_ARRAY_BUFFER, sizeof(rect), rect, GL_STATIC_DRAW);
+    if (cx != streamX || cz != streamZ)
+    {
+        for (auto it = chunks.begin(); it != chunks.end();)
+        {
+            if (!needed(it->first))
+            {
+                CacheMesh(it->first, it->second);
+                it = chunks.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+
+        streamX = cx;
+        streamZ = cz;
+    }
+
+    // At most one completed chunk is uploaded in a frame. No OpenGL calls on workers.
+    bool uploaded = false;
+
+    for (auto it = pendingChunks.begin(); it != pendingChunks.end();)
+    {
+        if (it->second.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        {
+            ++it;
+            continue;
+        }
+
+        if (needed(it->first) && uploaded)
+        {
+            ++it;
+            continue;
+        }
+
+        const auto key = it->first;
+        auto future = std::move(it->second);
+        it = pendingChunks.erase(it);
+        ChunkData data = future.get();
+
+        if (needed(key))
+        {
+            Mesh mesh = Upload(data.vertices);
+            mesh.obstacles = std::move(data.obstacles);
+            chunks.emplace(key, std::move(mesh));
+            uploaded = true;
+            ++generatedChunks;
+        }
+        else
+        {
+            ++discardedChunks;
+        }
+    }
+
+    // Bound in-flight memory and prioritize holes nearest to the player.
+    std::vector<std::pair<int, int>> missing;
+
+    for (int z = cz - ChunkRadius; z <= cz + ChunkRadius; ++z)
+    {
+        for (int x = cx - ChunkRadius; x <= cx + ChunkRadius; ++x)
+        {
+            const auto key = std::make_pair(x, z);
+
+            if (chunks.count(key) == 0 && pendingChunks.count(key) == 0)
+            {
+                missing.push_back(key);
+            }
+        }
+    }
+
+    auto distance = [&](const std::pair<int, int>& key)
+    {
+        float dx = (key.first + .5f) * ChunkSize - player.x,
+              dz = (key.second + .5f) * ChunkSize - player.z;
+
+        return dx * dx + dz * dz;
+    };
+    std::sort(missing.begin(),
+              missing.end(),
+              [&](const auto& a, const auto& b)
+              {
+                  return distance(a) < distance(b);
+              });
+
+    for (auto key : missing)
+    {
+        auto cached = meshCache.find(key);
+        if (cached != meshCache.end())
+        {
+            cacheBytes -= size_t(cached->second.mesh.count) * sizeof(Vertex);
+            chunks.emplace(key, std::move(cached->second.mesh));
+            meshCache.erase(cached);
+            ++cacheHits;
+            continue;
+        }
+        if (pendingChunks.size() >= MaxChunkJobs)
+        {
+            continue;
+        }
+
+        pendingChunks.emplace(key,
+                              std::async(std::launch::async,
+                                         [key, map = game ? game->map : nullptr]
+                                         {
+                                             return map ? map->Build(key.first, key.second)
+                                                        : BuildChunk(key.first, key.second);
+                                         }));
+    }
 }
 
-void Renderer::AddShader(GLuint ShaderProgram, const char* pShaderText, GLenum ShaderType)
+void Renderer::DrainStreaming()
 {
-	//쉐이더 오브젝트 생성
-	GLuint ShaderObj = glCreateShader(ShaderType);
+    // Blocking is reserved for initial loading and explicit verification, never gameplay.
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    do
+    {
+        Stream();
 
-	if (ShaderObj == 0) {
-		fprintf(stderr, "Error creating shader type %d\n", ShaderType);
-	}
+        if (chunks.size() == size_t((ChunkRadius * 2 + 1) * (ChunkRadius * 2 + 1)) &&
+            pendingChunks.empty())
+        {
+            return;
+        }
 
-	const GLchar* p[1];
-	p[0] = pShaderText;
-	GLint Lengths[1];
+        if (std::chrono::steady_clock::now() > deadline)
+        {
+            throw std::runtime_error("Chunk loading timed out");
+        }
 
-	size_t slen = strlen(pShaderText);
-	if (slen > INT_MAX) {
-		// Handle error
-	}
-	GLint len = (GLint)slen;
-
-	Lengths[0] = len;
-	//쉐이더 코드를 쉐이더 오브젝트에 할당
-	glShaderSource(ShaderObj, 1, p, Lengths);
-
-	//할당된 쉐이더 코드를 컴파일
-	glCompileShader(ShaderObj);
-
-	GLint success;
-	// ShaderObj 가 성공적으로 컴파일 되었는지 확인
-	glGetShaderiv(ShaderObj, GL_COMPILE_STATUS, &success);
-	if (!success) {
-		GLchar InfoLog[1024];
-
-		//OpenGL 의 shader log 데이터를 가져옴
-		glGetShaderInfoLog(ShaderObj, 1024, NULL, InfoLog);
-		fprintf(stderr, "Error compiling shader type %d: '%s'\n", ShaderType, InfoLog);
-		printf("%s \n", pShaderText);
-	}
-
-	// ShaderProgram 에 attach!!
-	glAttachShader(ShaderProgram, ShaderObj);
+        if (!pendingChunks.empty())
+        {
+            pendingChunks.begin()->second.wait_for(std::chrono::milliseconds(2));
+        }
+    } while (true);
 }
 
-bool Renderer::ReadFile(char* filename, std::string *target)
+bool Renderer::CanMove(float x, float z) const
 {
-	std::ifstream file(filename);
-	if (file.fail())
-	{
-		std::cout << filename << " file loading failed.. \n";
-		file.close();
-		return false;
-	}
-	std::string line;
-	while (getline(file, line)) {
-		target->append(line.c_str());
-		target->append("\n");
-	}
-	return true;
+    const int cx = int(std::floor(x / ChunkSize)), cz = int(std::floor(z / ChunkSize));
+
+    if (game)
+    {
+        return chunks.count({cx, cz}) != 0 && game->map->CanStand({x, 0, z});
+    }
+    if (chunks.count({cx, cz}) == 0 || !Walkable(x, z))
+    {
+        return false;
+    }
+
+    // Adjacent chunks can own trunks or rocks protruding into the current chunk.
+    for (int dz = -1; dz <= 1; dz++)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            auto it = chunks.find({cx + dx, cz + dz});
+
+            if (it == chunks.end())
+            {
+                continue;
+            }
+
+            for (const auto& o : it->second.obstacles)
+            {
+                float ox = x - o.x, oz = z - o.z, r = o.radius + .25f;
+
+                if (ox * ox + oz * oz < r * r)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+
+    return true;
 }
 
-GLuint Renderer::CompileShaders(char* filenameVS, char* filenameFS)
+void Renderer::Update(float dt, float dx, float dz)
 {
-	GLuint ShaderProgram = glCreateProgram(); //빈 쉐이더 프로그램 생성
+    if (!initialized)
+    {
+        return;
+    }
 
-	if (ShaderProgram == 0) { //쉐이더 프로그램이 만들어졌는지 확인
-		fprintf(stderr, "Error creating shader program\n");
-	}
+    dt = std::clamp(dt, 0.f, .05f);
+    clock += dt;
+    frameSeconds = frameSeconds * .94f + dt * .06f;
 
-	std::string vs, fs;
+    if (game)
+    {
+        bool wasDead = game->dead;
+        game->Update(dt,
+                     dx,
+                     dz,
+                     [&](V3 p)
+                     {
+                         return CanMove(p.x, p.z);
+                     });
+        player = game->position;
+        facing = game->facing;
+        moving = game->moving;
+        if (moving)
+        {
+            walkTime += dt;
+        }
+        if (game->dead)
+        {
+            actionTime = wasDead ? actionTime + dt : 0;
+        }
+        try
+        {
+            Stream();
+        }
+        catch (const std::exception& e)
+        {
+            initialized = false;
+            std::cerr << "Level streaming failed: " << e.what() << "\n";
+        }
+        cameraTarget =
+            cameraTarget + (player + V3{0, 0, -1} - cameraTarget) * (1 - std::exp(-dt * 4));
+        return;
+    }
+    if (action)
+    {
+        actionTime += dt;
 
-	//shader.vs 가 vs 안으로 로딩됨
-	if (!ReadFile(filenameVS, &vs)) {
-		printf("Error compiling vertex shader\n");
-		return -1;
-	};
+        if ((action == 1 && actionTime > .6f) || (action == 2 && actionTime > .34f))
+        {
+            action = 0;
+            actionTime = 0;
+        }
+    }
 
-	//shader.fs 가 fs 안으로 로딩됨
-	if (!ReadFile(filenameFS, &fs)) {
-		printf("Error compiling fragment shader\n");
-		return -1;
-	};
+    moving = false;
+    const float length = std::sqrt(dx * dx + dz * dz);
 
-	// ShaderProgram 에 vs.c_str() 버텍스 쉐이더를 컴파일한 결과를 attach함
-	AddShader(ShaderProgram, vs.c_str(), GL_VERTEX_SHADER);
+    if (length > .01f && action == 0)
+    {
+        dx /= length;
+        dz /= length;
+        facing = Direction(dx, dz);
+        float step = dt * 4.f;
+        V3 old = player;
 
-	// ShaderProgram 에 fs.c_str() 프레그먼트 쉐이더를 컴파일한 결과를 attach함
-	AddShader(ShaderProgram, fs.c_str(), GL_FRAGMENT_SHADER);
+        if (CanMove(player.x + dx * step, player.z))
+        {
+            player.x += dx * step;
+        }
 
-	GLint Success = 0;
-	GLchar ErrorLog[1024] = { 0 };
+        if (CanMove(player.x, player.z + dz * step))
+        {
+            player.z += dz * step;
+        }
 
-	//Attach 완료된 shaderProgram 을 링킹함
-	glLinkProgram(ShaderProgram);
+        moving = Dot(player - old, player - old) > .0000001f;
 
-	//링크가 성공했는지 확인
-	glGetProgramiv(ShaderProgram, GL_LINK_STATUS, &Success);
+        if (moving)
+        {
+            walkTime += dt;
+        }
+    }
 
-	if (Success == 0) {
-		// shader program 로그를 받아옴
-		glGetProgramInfoLog(ShaderProgram, sizeof(ErrorLog), NULL, ErrorLog);
-		std::cout << filenameVS << ", " << filenameFS << " Error linking shader program\n" << ErrorLog;
-		return -1;
-	}
+    player.y = Ground(player.x, player.z);
 
-	glValidateProgram(ShaderProgram);
-	glGetProgramiv(ShaderProgram, GL_VALIDATE_STATUS, &Success);
-	if (!Success) {
-		glGetProgramInfoLog(ShaderProgram, sizeof(ErrorLog), NULL, ErrorLog);
-		std::cout << filenameVS << ", " << filenameFS << " Error validating shader program\n" << ErrorLog;
-		return -1;
-	}
+    try
+    {
+        Stream();
+    }
+    catch (const std::exception& e)
+    {
+        initialized = false;
+        std::cerr << "Chunk streaming failed: " << e.what() << "\n";
 
-	glUseProgram(ShaderProgram);
-	std::cout << filenameVS << ", " << filenameFS << " Shader compiling is done.";
+        return;
+    }
 
-	return ShaderProgram;
+    cameraTarget =
+        cameraTarget + (V3{player.x, 0, player.z - 1} - cameraTarget) * (1 - std::exp(-dt * 4));
 }
 
-void Renderer::DrawSolidRect(float x, float y, float z, float size, float r, float g, float b, float a)
+void Renderer::Command(unsigned char key)
 {
-	float newX, newY;
+    if (game)
+    {
+        if (key == 'r' || key == 'n')
+        {
+            try
+            {
+                ResetLevel(key == 'r' ? game->map->seed
+                                      : Hash(int(game->map->seed), int(clock * 1000), 919u));
+            }
+            catch (const std::exception& e)
+            {
+                initialized = false;
+                std::cerr << e.what() << "\n";
+            }
+            return;
+        }
+        if (key == ' ' || key == 'j')
+        {
+            game->ToggleAutoFire();
+            return;
+        }
+        if (key == 'c')
+        {
+            showRange = !showRange;
+            return;
+        }
+        if (key == 'k' || key == 'l')
+        {
+            return;
+        }
+    }
+    switch (key)
+    {
+        case '+':
+        case '=':
+            viewSpan = std::max(10.f, viewSpan - 1);
+            break;
+        case '-':
+            viewSpan = std::min(23.f, viewSpan + 1);
+            break;
+        case 'h':
+            bloom = !bloom;
+            break;
+        case 'v':
+            vignette = !vignette;
+            break;
+        case 'p':
+            SetPostComparison(!(fog || blur || bloom || vignette));
+            break;
+        case '[':
+            exposure = std::max(.4f, exposure - .1f);
+            break;
+        case ']':
+            exposure = std::min(2.f, exposure + .1f);
+            break;
+        case 'f':
+            fog = !fog;
+            break;
+        case 'b':
+            blur = !blur;
+            break;
+        case '\t':
+            stats = !stats;
+            break;
+        case 'g':
+            gallery = !gallery;
+            break;
+        case 'j':
+            if (action != 3)
+            {
+                action = 1;
+                actionTime = 0;
+            }
 
-	GetGLPosition(x, y, &newX, &newY);
+            break;
+        case 'k':
+            if (action != 3)
+            {
+                action = 2;
+                actionTime = 0;
+            }
 
-	//Program select
-	glUseProgram(m_SolidRectShader);
-
-	glUniform4f(glGetUniformLocation(m_SolidRectShader, "u_Trans"), newX, newY, 0, size);
-	glUniform4f(glGetUniformLocation(m_SolidRectShader, "u_Color"), r, g, b, a);
-
-	int attribPosition = glGetAttribLocation(m_SolidRectShader, "a_Position");
-	glEnableVertexAttribArray(attribPosition);
-	glBindBuffer(GL_ARRAY_BUFFER, m_VBORect);
-	glVertexAttribPointer(attribPosition, 3, GL_FLOAT, GL_FALSE, sizeof(float) * 3, 0);
-
-	glDrawArrays(GL_TRIANGLES, 0, 6);
-
-	glDisableVertexAttribArray(attribPosition);
-
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            break;
+        case 'l':
+            action = 3;
+            actionTime = 0;
+            break;
+        case 'r':
+            player = {0, 0, 1};
+            cameraTarget = {0, 0, 0};
+            facing = 0;
+            action = 0;
+            actionTime = 0;
+            walkTime = 0;
+            Stream();
+            break;
+    }
 }
 
-void Renderer::GetGLPosition(float x, float y, float *newX, float *newY)
+void Renderer::SetPostComparison(bool enabled)
 {
-	*newX = x * 2.f / m_WindowSizeX;
-	*newY = y * 2.f / m_WindowSizeY;
+    fog = blur = bloom = vignette = enabled;
+}
+
+void Renderer::Actors()
+{
+    Geometry v;
+    auto sprite = [&](V3 pos, int dir, int frame, V3 tint, float scale = 1.f, float material = 8.f)
+    {
+        float u0 = (dir * 32 + .5f) / 256, u1 = (dir * 32 + 31.5f) / 256;
+        float v0 = (frame * 48 + .5f) / float(SpriteHeight * SpriteRows),
+              v1 = (frame * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
+        const float w = .86f * scale, h = 2.65f * scale;
+        // Bottom pivot is aligned to the drawn soles (row 42), not the transparent cell edge.
+        float base = pos.y - .28f * scale;
+        Vertex a{{pos.x - w, base, pos.z}, {0, 0, 1}, tint, u0, v1, material};
+        Vertex b{{pos.x + w, base, pos.z}, {0, 0, 1}, tint, u1, v1, material};
+        Vertex c{{pos.x + w, base + h, pos.z}, {0, 0, 1}, tint, u1, v0, material};
+        Vertex d{{pos.x - w, base + h, pos.z}, {0, 0, 1}, tint, u0, v0, material};
+        v.insert(v.end(), {a, b, c, a, c, d});
+    };
+    int frame = moving ? 2 + int(walkTime * 9) % 4 : int(clock * 1.5f) % 2;
+
+    if (action == 1)
+    {
+        frame = 6 + std::min(3, int(actionTime / .15f));
+    }
+
+    if (action == 2)
+    {
+        frame = 10 + std::min(1, int(actionTime / .17f));
+    }
+
+    if (action == 3)
+    {
+        frame = 12 + std::min(3, int(actionTime / .22f));
+    }
+
+    if (game)
+    {
+        if (game->shotVisual > 0)
+        {
+            frame = 6 + std::min(3, int((.24f - game->shotVisual) / .06f));
+        }
+        if (game->invulnerable > .45f)
+        {
+            frame = 10 + int(clock * 10) % 2;
+        }
+        if (game->dead)
+        {
+            frame = 12 + std::min(3, int(actionTime / .22f));
+        }
+        sprite(player,
+               facing,
+               frame,
+               game->invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
+        auto ring = [&](V3 p, float radius, V3 color, float thickness)
+        {
+            p.y = .045f;
+            for (int i = 0; i < 96; ++i)
+            {
+                float a = i * 2 * Pi / 96, b = (i + 1) * 2 * Pi / 96;
+                V3 A{std::cos(a), 0, std::sin(a)}, B{std::cos(b), 0, std::sin(b)};
+                Quad(v,
+                     p + A * radius,
+                     p + B * radius,
+                     p + B * (radius - thickness),
+                     p + A * (radius - thickness),
+                     color,
+                     6);
+            }
+        };
+        if (showRange && !game->dead && !game->cleared)
+        {
+            ring(player, LevelOne::Range, {.30f, .39f, .34f}, .035f);
+            ring(player, game->MagnetRange(), {.20f, .37f, .42f}, .025f);
+        }
+        for (const auto& e : game->enemies)
+        {
+            sprite(e.position,
+                   e.facing,
+                   (e.boss ? 24 : 16) + int(clock * 6 + e.id) % 4,
+                   e.flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
+                   e.boss ? 2.25f : 1.05f);
+            if (e.windup > 0)
+            {
+                ring(e.strikePosition, e.boss ? 3.6f : 1.5f, {.9f, .17f, .10f}, .11f);
+                ring(e.strikePosition,
+                     (e.boss ? 3.6f : 1.5f) * (1 - e.windup / (e.boss ? 1.1f : .48f)),
+                     {.8f, .32f, .10f},
+                     .08f);
+            }
+        }
+        for (const auto& item : game->loot)
+        {
+            int row = item.kind == LootKind::Health ? 28 : item.kind == LootKind::Weapon ? 29 : 30;
+            sprite(item.position + V3{0, .12f + std::sin(clock * 3 + item.position.x) * .06f, 0},
+                   0,
+                   row,
+                   {1, 1, 1},
+                   .6f,
+                   9);
+        }
+        for (const auto& bolt : game->projectiles)
+        {
+            sprite(bolt.position + V3{0, .8f, 0}, 0, 31, {1, 1, 1}, .27f, 9);
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, actors.vbo);
+        glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(Vertex), v.data(), GL_DYNAMIC_DRAW);
+        actors.count = GLsizei(v.size());
+        return;
+    }
+    sprite(player, facing, frame, {1.1f, 1.03f, .93f});
+    const V3 residents[] = {{-3, 0, -.8f}, {4, 0, -3}, {-9, 0, -1.9f}, {9, 0, -3}, {0, 0, 15}};
+
+    for (int i = 0; i < 5; ++i)
+    {
+        V3 p = residents[i];
+        bool walk = (i == 1 || i == 4);
+        int dir = (i * 3) % 8;
+
+        if (walk)
+        {
+            float t = clock * .4f + i;
+            V3 candidate = p;
+
+            if (i == 4)
+            {
+                candidate.z += std::sin(t) * 1.4f;
+                dir = std::cos(t) > 0 ? 0 : 4;
+            }
+            else
+            {
+                candidate.x += std::sin(t) * 1.4f;
+                dir = std::cos(t) > 0 ? 2 : 6;
+            }
+
+            if (CanMove(candidate.x, candidate.z))
+            {
+                p = candidate;
+            }
+            else
+            {
+                walk = false;
+            }
+        }
+
+        if (!chunks.count({int(std::floor(p.x / ChunkSize)), int(std::floor(p.z / ChunkSize))}))
+        {
+            continue;
+        }
+
+        p.y = Ground(p.x, p.z);
+        V3 tint = i % 2 ? V3{.84f, .99f, 1.06f} : V3{1.1f, .86f, .83f};
+        sprite(p, dir, walk ? 2 + int(clock * 6 + i) % 4 : int(clock + i) % 2, tint, .92f);
+    }
+
+    glBindBuffer(GL_ARRAY_BUFFER, actors.vbo);
+    glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(Vertex), v.data(), GL_DYNAMIC_DRAW);
+    actors.count = GLsizei(v.size());
+}
+
+void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
+{
+    glUniformMatrix4fv(glGetUniformLocation(p, name), 1, GL_FALSE, m.v);
+}
+
+void Renderer::DrawMeshes()
+{
+    for (auto& kv : chunks)
+    {
+        glBindVertexArray(kv.second.vao);
+        glDrawArrays(GL_TRIANGLES, 0, kv.second.count);
+    }
+
+    glBindVertexArray(actors.vao);
+    glDrawArrays(GL_TRIANGLES, 0, actors.count);
+}
+
+void Renderer::Draw()
+{
+    if (!initialized)
+    {
+        return;
+    }
+
+    Actors();
+    V3 eye = cameraTarget + V3{0, 25, 31};
+    M4 view = LookAt(eye, cameraTarget);
+    float span = viewSpan, aspect = float(width) / height;
+    M4 vp = Multiply(Ortho(-span * aspect, span * aspect, -span, span, .1f, 140), view);
+    currentVP = vp;
+    M4 light = Multiply(Ortho(-44, 44, -44, 44, 1, 130),
+                        LookAt(cameraTarget + V3{-35, 55, 27}, cameraTarget));
+    glDisable(GL_FRAMEBUFFER_SRGB);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, atlas);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
+    glViewport(0, 0, 2048, 2048);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glUseProgram(shadowProgram);
+    UniformMatrix(shadowProgram, "u_ViewProjection", light);
+    UniformMatrix(shadowProgram, "u_LightProjection", light);
+    glUniform1f(glGetUniformLocation(shadowProgram, "u_Time"), clock);
+    IntUniform(shadowProgram, "u_Atlas", 0);
+    DrawMeshes();
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    glViewport(0, 0, width, height);
+    glClearColor(.175f, .215f, .205f, 1);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glUseProgram(worldProgram);
+    UniformMatrix(worldProgram, "u_ViewProjection", vp);
+    UniformMatrix(worldProgram, "u_LightProjection", light);
+    glUniform1f(glGetUniformLocation(worldProgram, "u_Time"), clock);
+    IntUniform(worldProgram, "u_Atlas", 0);
+    IntUniform(worldProgram, "u_ShadowMap", 1);
+    IntUniform(worldProgram, "u_Level", game != nullptr);
+    glUniform3f(glGetUniformLocation(worldProgram, "u_Player"), player.x, player.y, player.z);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadowDepth);
+    DrawMeshes();
+    glDisable(GL_DEPTH_TEST);
+    glBindVertexArray(emptyVao);
+    // Render-result atmosphere pass: reconstruct world positions from orthographic depth.
+    glBindFramebuffer(GL_FRAMEBUFFER, atmosphereFbo);
+    glUseProgram(atmosphereProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sceneColor);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneDepth);
+    IntUniform(atmosphereProgram, "u_Scene", 0);
+    IntUniform(atmosphereProgram, "u_Depth", 1);
+    IntUniform(atmosphereProgram, "u_Fog", fog);
+    V3 forward = Unit(cameraTarget - eye), up = Cross({1, 0, 0}, forward);
+    auto vec3Uniform = [](GLuint p, const char* key, V3 v)
+    {
+        glUniform3f(glGetUniformLocation(p, key), v.x, v.y, v.z);
+    };
+    vec3Uniform(atmosphereProgram, "u_Eye", eye);
+    vec3Uniform(atmosphereProgram, "u_Forward", forward);
+    vec3Uniform(atmosphereProgram, "u_Up", up);
+    glUniform2f(glGetUniformLocation(atmosphereProgram, "u_HalfExtent"), span * aspect, span);
+    glUniform1f(glGetUniformLocation(atmosphereProgram, "u_Time"), clock);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    // Extract unclipped highlights and blur at half resolution, using distinct read/write targets.
+    if (bloom)
+    {
+        glViewport(0, 0, bloomWidth, bloomHeight);
+        glUseProgram(bloomProgram);
+        IntUniform(bloomProgram, "u_Source", 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[0]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, atmosphereColor);
+        IntUniform(bloomProgram, "u_Mode", 0);
+        glUniform2f(glGetUniformLocation(bloomProgram, "u_Texel"), 1.f / width, 1.f / height);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        for (int pass = 0; pass < 6; pass++)
+        {
+            int source = pass % 2, destination = 1 - source;
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[destination]);
+            glBindTexture(GL_TEXTURE_2D, bloomColor[source]);
+            IntUniform(bloomProgram, "u_Mode", pass % 2 ? 2 : 1);
+            glUniform2f(
+                glGetUniformLocation(bloomProgram, "u_Texel"), 1.f / bloomWidth, 1.f / bloomHeight);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
+    glUseProgram(postProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, atmosphereColor);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneDepth);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, bloomColor[0]);
+    IntUniform(postProgram, "u_Scene", 0);
+    IntUniform(postProgram, "u_Depth", 1);
+    IntUniform(postProgram, "u_Blur", blur);
+    IntUniform(postProgram, "u_Bloom", 2);
+    IntUniform(postProgram, "u_BloomOn", bloom);
+    IntUniform(postProgram, "u_Vignette", vignette);
+    glUniform1f(glGetUniformLocation(postProgram, "u_Exposure"), exposure);
+    V3 focus = player + V3{0, 1, 0};
+    float focusX = vp.v[0] * focus.x + vp.v[4] * focus.y + vp.v[8] * focus.z + vp.v[12];
+    float focusY = vp.v[1] * focus.x + vp.v[5] * focus.y + vp.v[9] * focus.z + vp.v[13];
+    glUniform2f(
+        glGetUniformLocation(postProgram, "u_FocusUV"), focusX * .5f + .5f, focusY * .5f + .5f);
+    glUniform1f(glGetUniformLocation(postProgram, "u_FocusDepth"), Dot(focus - eye, forward));
+    glUniform2f(glGetUniformLocation(postProgram, "u_Resolution"), float(width), float(height));
+    glBindVertexArray(emptyVao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    Overlay();
+}
+
+void Renderer::Overlay()
+{
+    glUseProgram(0);
+    glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE1);
+    glDisable(GL_TEXTURE_2D);
+    glActiveTexture(GL_TEXTURE0);
+    glDisable(GL_TEXTURE_2D);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, width, height, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (game)
+    {
+        LevelOverlay();
+        glDisable(GL_BLEND);
+        return;
+    }
+    Panel(26, 25, 345, 92, .82f);
+    glColor4f(.80f, .66f, .40f, 1);
+    Text(44, 48, "T H E   L A S T   L A N T E R N");
+    glColor4f(.94f, .91f, .80f, 1);
+    Text(44, 77, "JAEUL  /  THE FIRST LIGHT", GLUT_BITMAP_HELVETICA_18);
+    glColor4f(.61f, .68f, .59f, 1);
+    Text(44, 99, "A village at the edge of the old kingdom");
+    Panel(float(width) - 275, 25, 249, 59, .76f);
+    glColor4f(.85f, .82f, .69f, 1);
+    Text(float(width) - 257, 49, "DUSK  /  EARLY AUTUMN");
+    glColor4f(.58f, .67f, .58f, 1);
+    Text(float(width) - 257, 68, "HDR / ATMOSPHERE STUDY  02");
+    Panel(26, float(height) - 83, float(width) - 52, 58, .82f);
+    glColor4f(.84f, .85f, .76f, 1);
+    Text(44,
+         float(height) - 60,
+         "WASD / ARROWS  Move     J  Attack     K  Hit     L  Fall     R  Reset     G  Sprites     "
+         "+/-  Zoom");
+    glColor4f(.64f, .70f, .61f, 1);
+    Text(44,
+         float(height) - 40,
+         "F  Fog    B  Blur    H  Bloom    V  Vignette    [ / ]  Exposure    P  Effects on/off    "
+         "TAB  Stats    ESC  Exit");
+
+    if (action == 3)
+    {
+        Panel(float(width) / 2 - 165, float(height) - 118, 330, 36, .85f);
+        glColor4f(.91f, .77f, .55f, 1);
+        Text(float(width) / 2 - 146, float(height) - 95, "Animation preview only - R to return");
+    }
+
+    if (stats)
+    {
+        std::ostringstream s;
+        s << "Chunks " << chunks.size() << " / jobs " << pendingChunks.size() << " | pos "
+          << int(player.x) << ", " << int(player.z) << " | "
+          << int(1 / std::max(.001f, frameSeconds)) << " fps";
+        Panel(26, 130, 460, 101, .86f);
+        glColor4f(.79f, .85f, .72f, 1);
+        Text(44, 151, s.str());
+        Text(44,
+             173,
+             std::string("Fog ") + (fog ? "ON" : "OFF") + " | Focus " + (blur ? "ON" : "OFF") +
+                 " | Generated placeholder sprites");
+        Text(44, 195, "Async CPU generation / max 1 GPU upload per frame");
+        std::ostringstream fx;
+        fx << "HDR 16F | Bloom " << (bloom ? "ON" : "OFF") << " | Vignette "
+           << (vignette ? "ON" : "OFF") << " | Exposure " << exposure;
+        Text(44, 217, fx.str());
+    }
+
+    if (gallery)
+    {
+        float gx = float(width) / 2 - 320, gy = float(height) / 2 - 240;
+        Panel(gx, gy, 640, 480, .96f);
+        glColor4f(.88f, .80f, .60f, 1);
+        Text(gx + 20, gy + 28, "EYE-LEVEL SPRITES / 8 DIRECTIONS / MOTION STUDY");
+        const int frames[] = {int(clock) % 2,
+                              2 + int(clock * 8) % 4,
+                              6 + int(clock * 6) % 4,
+                              10 + int(clock * 6) % 2,
+                              12 + int(clock * 4) % 4};
+        const char* labels[] = {"IDLE", "WALK", "ATTACK", "HIT", "FALL"};
+        const char* dirs[] = {"S", "SE", "E", "NE", "N", "NW", "W", "SW"};
+
+        for (int d = 0; d < 8; d++)
+        {
+            glColor4f(.7f, .75f, .64f, 1);
+            Text(gx + 95 + d * 64, gy + 50, dirs[d]);
+        }
+
+        glEnable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, atlas);
+        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+
+        for (int row = 0; row < 5; row++)
+        {
+            for (int d = 0; d < 8; d++)
+            {
+                float x = gx + 78 + d * 64, y = gy + 58 + row * 77, u0 = (d * 32 + .5f) / 256,
+                      u1 = (d * 32 + 31.5f) / 256,
+                      v0 = (frames[row] * 48 + .5f) / float(SpriteHeight * SpriteRows),
+                      v1 = (frames[row] * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
+                glColor4f(1, 1, 1, 1);
+                glBegin(GL_QUADS);
+                glTexCoord2f(u0, v0);
+                glVertex2f(x, y);
+                glTexCoord2f(u1, v0);
+                glVertex2f(x + 48, y);
+                glTexCoord2f(u1, v1);
+                glVertex2f(x + 48, y + 72);
+                glTexCoord2f(u0, v1);
+                glVertex2f(x, y + 72);
+                glEnd();
+            }
+        }
+
+        glDisable(GL_TEXTURE_2D);
+
+        for (int row = 0; row < 5; row++)
+        {
+            glColor4f(.75f, .77f, .65f, 1);
+            Text(gx + 14, gy + 96 + row * 77, labels[row]);
+        }
+
+        glColor4f(.65f, .7f, .6f, 1);
+        Text(gx + 20, gy + 463, "Temporary procedural artwork / G to close");
+    }
+
+    glDisable(GL_BLEND);
+}
+
+bool Renderer::Capture(const std::string& filename)
+{
+    int stride = (width * 3 + 3) & ~3;
+    std::vector<unsigned char> data(size_t(stride) * height);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadBuffer(GL_BACK);
+    glReadPixels(0, 0, width, height, GL_BGR, GL_UNSIGNED_BYTE, data.data());
+    BITMAPFILEHEADER fh = {};
+    BITMAPINFOHEADER ih = {};
+    fh.bfType = 0x4d42;
+    fh.bfOffBits = sizeof(fh) + sizeof(ih);
+    fh.bfSize = DWORD(fh.bfOffBits + data.size());
+    ih.biSize = sizeof(ih);
+    ih.biWidth = width;
+    ih.biHeight = height;
+    ih.biPlanes = 1;
+    ih.biBitCount = 24;
+    ih.biSizeImage = DWORD(data.size());
+    std::ofstream out(filename, std::ios::binary);
+    out.write(reinterpret_cast<char*>(&fh), sizeof(fh));
+    out.write(reinterpret_cast<char*>(&ih), sizeof(ih));
+    out.write(reinterpret_cast<char*>(data.data()), data.size());
+
+    return bool(out) && glGetError() == GL_NO_ERROR;
+}
+
+bool Renderer::SelfTest()
+{
+    auto require = [](bool ok, const char* message)
+    {
+        if (!ok)
+        {
+            throw std::runtime_error(message);
+        }
+    };
+
+    try
+    {
+        const float dirs[8][2] = {
+            {0, 1}, {1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}};
+
+        for (int i = 0; i < 8; i++)
+        {
+            require(Direction(dirs[i][0], dirs[i][1]) == i, "Eight direction mapping");
+        }
+
+        require(!Walkable(-10, -5), "House collision");
+        require(!Walkable(5, 8), "River collision");
+        require(Walkable(0, 8), "Bridge crossing");
+        require(Ground(0, 8) > .6f, "Bridge elevation");
+        Geometry a = BuildChunk(-2, 1).vertices, b = BuildChunk(-2, 1).vertices;
+        require(a.size() == b.size() &&
+                    std::memcmp(a.data(), b.data(), a.size() * sizeof(Vertex)) == 0,
+                "Deterministic negative-coordinate chunk");
+        auto village = BuildChunk(0, -1);
+        size_t roofVertices = 0;
+
+        for (const auto& v : village.vertices)
+        {
+            if (v.material == 3)
+            {
+                require(v.n.y > 0, "Roof lighting normal");
+                ++roofVertices;
+            }
+        }
+
+        require(roofVertices > 0, "Roof geometry exists");
+        size_t obstacles = 0;
+
+        for (const auto& kv : chunks)
+        {
+            for (const auto& o : kv.second.obstacles)
+            {
+                require(!CanMove(o.x, o.z), "Generated prop collision");
+                ++obstacles;
+            }
+        }
+
+        require(obstacles > 100, "Collision test covers generated props");
+        require(!CanMove(5, 1), "Noticeboard collision");
+        require(!CanMove(1000, 1000), "Unloaded terrain blocks entry");
+        Command('r');
+        Update(.05f, 1, 0);
+        float straight = std::sqrt(Dot(player - V3{0, 0, 1}, player - V3{0, 0, 1}));
+        Command('r');
+        Update(.05f, 1, 1);
+        float diagonal = std::sqrt(Dot(player - V3{0, 0, 1}, player - V3{0, 0, 1}));
+        require(std::abs(straight - diagonal) < .001f, "Normalized diagonal movement");
+
+        for (int x : {-33, 33, 0})
+        {
+            player = {float(x), 0, 0};
+            DrainStreaming();
+            require(chunks.size() == 49, "Bounded resident chunk count");
+        }
+
+        // Launch requests at a distant point then leave immediately; stale jobs must
+        // finish without replacing current chunks or growing the worker count.
+        player = {300, 0, 300};
+        Stream();
+        require(pendingChunks.size() <= MaxChunkJobs, "Bounded jobs");
+        require(!CanMove(300, 300), "Pending terrain blocks entry");
+        player = {-300, 0, -300};
+        Stream();
+        player = {0, 0, 1};
+        DrainStreaming();
+        require(chunks.size() == 49 && pendingChunks.empty(), "Stale request recovery");
+        require(discardedChunks > 0, "Obsolete CPU results discarded");
+        // Render while actually crossing multiple boundaries; include GPU completion
+        // in timing, but do not mistake this local benchmark for a minimum spec.
+        player = {0, 0, 13};
+        cameraTarget = {0, 0, 12};
+        DrainStreaming();
+        std::vector<double> frameTimes;
+        frameTimes.reserve(200);
+
+        for (int i = 0; i < 200; i++)
+        {
+            auto start = std::chrono::steady_clock::now();
+            size_t before = generatedChunks;
+            Update(.05f, 0, 1);
+            Draw();
+            glFinish();
+            require(generatedChunks - before <= 1, "Per-frame upload budget");
+            require(pendingChunks.size() <= MaxChunkJobs && chunks.size() <= 49,
+                    "Streaming memory bound");
+            require(initialized && glGetError() == GL_NO_ERROR, "Streaming render frame");
+            frameTimes.push_back(
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+                    .count());
+        }
+
+        require(player.z > 52.f, "Continuous collision-safe travel");
+        std::sort(frameTimes.begin(), frameTimes.end());
+        std::cout << "STREAM BENCHMARK (200 frames, 1600x900): median " << frameTimes[100]
+                  << " ms, p95 " << frameTimes[190] << " ms, max " << frameTimes.back() << " ms\n";
+        Command('r');
+        DrainStreaming();
+        int ow = width, oh = height;
+        Resize(801, 601);
+        Draw();
+        require(glGetError() == GL_NO_ERROR, "Resize render");
+        Resize(ow, oh);
+
+        for (unsigned char c : {'j', 'k', 'l', 'r', 'f', 'b', 'g'})
+        {
+            Command(c);
+            Update(.05f, 0, 0);
+            Draw();
+            require(glGetError() == GL_NO_ERROR, "Animation and effect render");
+        }
+
+        Command('f');
+        Command('b');
+        Command('g');
+        Command('r');
+        clock = 2.3f;
+        Draw();
+        // Verify actual rendered values, not only successful shader compilation.
+        GLint format = 0;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, sceneColor);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+        require(format == GL_RGBA16F, "Floating-point HDR target");
+        std::vector<float> hdr(size_t(width) * height * 4);
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_FLOAT, hdr.data());
+        float peak = 0;
+
+        for (size_t i = 0; i < hdr.size(); i++)
+        {
+            require(std::isfinite(hdr[i]) && hdr[i] >= 0, "Finite HDR pixels");
+
+            if (i % 4 != 3)
+            {
+                peak = std::max(peak, hdr[i]);
+            }
+        }
+
+        require(peak > 2.f, "Unclipped emissive HDR highlights");
+        auto pixels = [&]()
+        {
+            Draw();
+            std::vector<unsigned char> rgb(size_t(width) * height * 3);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadBuffer(GL_BACK);
+            glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+
+            return rgb;
+        };
+        SetPostComparison(true);
+        auto reference = pixels();
+
+        for (unsigned char key : {'f', 'b', 'h', 'v'})
+        {
+            Command(key);
+            auto changed = pixels();
+            double diff = 0, centerDiff = 0, edgeDiff = 0;
+            size_t centerN = 0, edgeN = 0;
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float nx = (float(x) / width - .5f) * 2, ny = (float(y) / height - .5f) * 2;
+                    float radius = std::sqrt(nx * nx + ny * ny);
+
+                    for (int c = 0; c < 3; c++)
+                    {
+                        size_t i = (size_t(y) * width + x) * 3 + c;
+                        double d = std::abs(int(reference[i]) - int(changed[i]));
+                        diff += d;
+
+                        if (radius < .09f)
+                        {
+                            centerDiff += d;
+                            ++centerN;
+                        }
+
+                        if (radius > .85f)
+                        {
+                            edgeDiff += d;
+                            ++edgeN;
+                        }
+                    }
+                }
+            }
+
+            require(diff / reference.size() > .001, "Post effect changes rendered pixels");
+
+            if (key == 'f' || key == 'b')
+            {
+                require(centerDiff / std::max(size_t(1), centerN) <
+                            edgeDiff / std::max(size_t(1), edgeN),
+                        "Player center remains clearer than edge");
+            }
+
+            std::cout << "POST EFFECT " << key << ": mean pixel delta " << diff / reference.size()
+                      << "\n";
+            Command(key);
+        }
+
+        exposure = .6f;
+        auto darker = pixels();
+        double luminanceDelta = 0;
+
+        for (size_t i = 0; i < reference.size(); i++)
+        {
+            luminanceDelta += int(reference[i]) - int(darker[i]);
+        }
+
+        require(luminanceDelta > 0, "Exposure decreases output brightness");
+        exposure = 1.f;
+        Resize(1, 1);
+        Draw();
+        require(bloomWidth == 1 && bloomHeight == 1 && glGetError() == GL_NO_ERROR,
+                "Minimum post target size");
+        Resize(ow, oh);
+        SetPostComparison(true);
+        Draw();
+        std::cout << "HDR POST TEST PASS: peak " << peak
+                  << ", independent fog/blur/bloom/vignette, focus protection, exposure, 1x1 and "
+                     "odd resize\n";
+        require(glGetError() == GL_NO_ERROR, "Final OpenGL state");
+        std::cout << "SELFTEST PASS: directions, prop collision, bridge height, deterministic "
+                     "chunks, roof normals, movement, async streaming, cancellation, resize, "
+                     "effects, animation, GL errors\n";
+
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "SELFTEST FAIL: " << e.what() << "\n";
+
+        return false;
+    }
+}
+
+bool Renderer::ShutdownTest()
+{
+    try
+    {
+        if (!CacheTest())
+        {
+            throw std::runtime_error("Mesh cache verification failed");
+        }
+        player = {500, 0, 500};
+        Stream();
+
+        if (pendingChunks.empty())
+        {
+            throw std::runtime_error("No worker available for shutdown check");
+        }
+
+        Shutdown();
+
+        if (!pendingChunks.empty() || !chunks.empty() || !meshCache.empty() || cacheBytes != 0 ||
+            glGetError() != GL_NO_ERROR)
+        {
+            throw std::runtime_error("Incomplete shutdown");
+        }
+
+        std::cout << "SHUTDOWN TEST PASS: outstanding CPU jobs joined, GPU resources released\n";
+
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "SHUTDOWN TEST FAIL: " << e.what() << "\n";
+
+        return false;
+    }
+}
+
+void Renderer::ResetLevel(uint32_t seed)
+{
+    // Retire workers before replacing their map; stale geometry must not enter the next run.
+    for (auto& entry : pendingChunks)
+    {
+        entry.second.get();
+    }
+    pendingChunks.clear();
+    const bool sameMap = game && game->map->seed == seed;
+    for (auto& entry : chunks)
+    {
+        if (sameMap)
+        {
+            CacheMesh(entry.first, entry.second);
+        }
+        else
+        {
+            Release(entry.second);
+        }
+    }
+    if (!sameMap)
+    {
+        ClearMeshCache();
+    }
+    chunks.clear();
+    game = std::make_unique<LevelOne>(seed);
+    player = game->position;
+    cameraTarget = player + V3{0, 0, -1};
+    action = 0;
+    actionTime = walkTime = 0;
+    facing = game->facing;
+    streamX = streamZ = 999999;
+    DrainStreaming();
+}
+
+void Renderer::LevelOverlay()
+{
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, 1600, 900, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    auto rect = [](float x, float y, float w, float h, V3 c)
+    {
+        glColor4f(c.x, c.y, c.z, 1);
+        glBegin(GL_QUADS);
+        glVertex2f(x, y);
+        glVertex2f(x + w, y);
+        glVertex2f(x + w, y + h);
+        glVertex2f(x, y + h);
+        glEnd();
+    };
+    auto bar = [&](float x, float y, float w, float h, float value, V3 color)
+    {
+        rect(x, y, w, h, {.12f, .15f, .14f});
+        rect(x, y, w * std::clamp(value, 0.f, 1.f), h, color);
+    };
+    auto label = [](float x, float y, const std::string& s, V3 c = V3{.84f, .85f, .75f})
+    {
+        glColor4f(c.x, c.y, c.z, 1);
+        Text(x, y, s);
+    };
+    auto screen = [&](V3 p)
+    {
+        const auto& m = currentVP.v;
+        return V3{(m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12] + 1) * 800,
+                  (1 - m[1] * p.x - m[5] * p.y - m[9] * p.z - m[13]) * 450,
+                  0};
+    };
+    for (const auto& e : game->enemies)
+    {
+        if (e.boss || e.hp >= e.maxHp)
+        {
+            continue;
+        }
+        auto p = screen(e.position + V3{0, 2.8f, 0});
+        bar(p.x - 19, p.y, 38, 4, e.hp / e.maxHp, {.75f, .32f, .28f});
+    }
+    Panel(26, 25, 370, 171, .89f);
+    label(44, 49, "T H E   L A S T   L A N T E R N", {.84f, .68f, .40f});
+    glColor4f(.96f, .90f, .72f, 1);
+    Text(44, 77, "01 / THE ASHEN GROVE", GLUT_BITMAP_HELVETICA_18);
+    label(44,
+          101,
+          "LEVEL " + std::to_string(game->level) + "     LANTERN +" + std::to_string(game->weapon));
+    bar(44, 114, 330, 11, game->hp / game->MaxHp(), {.65f, .30f, .28f});
+    label(44,
+          142,
+          "HP " + std::to_string(int(game->hp)) + " / " + std::to_string(int(game->MaxHp())));
+    label(218,
+          142,
+          "XP " + std::to_string(game->xp) + " / " + std::to_string(game->NextXp()),
+          {.49f, .79f, .81f});
+    bar(44, 151, 330, 5, float(game->xp) / game->NextXp(), {.35f, .69f, .73f});
+    std::ostringstream numbers;
+    numbers.precision(2);
+    numbers << std::fixed;
+    numbers << "DMG " << int(game->Damage()) << "   INTERVAL " << game->ShotInterval()
+            << "s   RANGE 10m";
+    label(44, 179, numbers.str());
+    Panel(26, 210, 370, 97, .87f);
+    label(44,
+          234,
+          "FARM THE SHADES  " + std::to_string(std::min(12, game->kills)) + " / 12",
+          {.88f, .73f, .43f});
+    std::string objective = game->kills < 1   ? "1. Approach a shade. Keep moving to evade."
+                            : game->souls < 1 ? "2. Move near blue stones to collect XP."
+                            : game->weapon < 1
+                                ? (game->kills < 4 ? "3. Defeat four shades for a weapon upgrade."
+                                                   : "3. Collect the silver weapon upgrade.")
+                            : game->kills < 12 ? "4. Gather loot and prepare for the warden."
+                            : game->cleared    ? "The grove remembers its first light."
+                                               : "5. Follow the road NORTH. Defeat the warden.";
+    label(44, 260, objective);
+    label(44,
+          285,
+          game->autoFire ? "AUTO FIRE: ON  /  nearest visible enemy"
+                         : "AUTO FIRE: OFF  /  SPACE to enable",
+          game->autoFire ? V3{.52f, .75f, .59f} : V3{1, .46f, .31f});
+    Panel(1360, 25, 214, 242, .86f);
+    label(1378, 48, "NORTH  /  WARDEN'S REST");
+    constexpr float tile = 4.f;
+    float mx = 1385, my = 65;
+    for (int z = 0; z < FarmingMap::Size; z++)
+    {
+        for (int x = 0; x < FarmingMap::Size; x++)
+        {
+            rect(mx + x * tile,
+                 my + z * tile,
+                 tile,
+                 tile,
+                 game->map->blocked[z * FarmingMap::Size + x] ? V3{.11f, .17f, .14f}
+                                                              : V3{.32f, .35f, .25f});
+        }
+    }
+    auto marker = [&](V3 p, V3 color, float size)
+    {
+        rect(mx + (p.x / 2 + 20) * tile + 2 - size / 2,
+             my + (p.z / 2 + 20) * tile + 2 - size / 2,
+             size,
+             size,
+             color);
+    };
+    marker(game->map->bossRoom, game->kills >= 12 ? V3{.96f, .34f, .25f} : V3{.52f, .39f, .28f}, 7);
+    for (const auto& e : game->enemies)
+    {
+        marker(e.position, {.8f, .34f, .26f}, 3);
+    }
+    marker(player, {.95f, .84f, .49f}, 6);
+    label(1378, 249, "SEED " + std::to_string(game->map->seed));
+    if (const auto* boss = game->Boss())
+    {
+        Panel(510, 25, 580, 76, .91f);
+        label(530, 48, "THE HOLLOW WARDEN", {.96f, .72f, .58f});
+        label(835,
+              48,
+              boss->hp < boss->maxHp * .5f ? "ENRAGED / FASTER STRIKES"
+                                           : "Leave the red circle before impact");
+        bar(530, 60, 540, 12, boss->hp / boss->maxHp, {.70f, .24f, .22f});
+        label(530,
+              88,
+              "HP " + std::to_string(int(boss->hp)) + " / 420    DISTANCE " +
+                  std::to_string(
+                      int(std::sqrt(Dot(boss->position - player, boss->position - player)))) +
+                  "m");
+    }
+    if (game->noticeTime > 0)
+    {
+        Panel(420, 753, 830, 39, .88f);
+        label(440, 778, game->notice, {.93f, .81f, .53f});
+    }
+    Panel(26, 811, 1548, 64, .89f);
+    label(44,
+          834,
+          "WASD / ARROWS  Move     SPACE  Auto fire on/off     C  Range rings     R  Retry seed    "
+          " N  New map     +/-  Zoom     ESC  Exit");
+    label(44,
+          856,
+          "BLUE: Soul stone / XP     RED: Heal (saved when HP is full)     SILVER: Weapon upgrade  "
+          "   Walk near loot to attract it",
+          {.55f, .73f, .71f});
+    if (game->dead || game->cleared)
+    {
+        Panel(515, 345, 570, 152, .95f);
+        glColor4f(.94f, .78f, .51f, 1);
+        Text(545,
+             387,
+             game->dead ? "THE LANTERN FADES" : "THE FIRST LIGHT RETURNS",
+             GLUT_BITMAP_HELVETICA_18);
+        label(545,
+              420,
+              game->dead ? "Learn the rhythm. A new attempt awaits."
+                         : "Level 1 complete. You have reclaimed the ashen grove.");
+        label(545, 451, "R  Replay this seed       N  Explore a new grove");
+        label(545,
+              478,
+              "LEVEL " + std::to_string(game->level) + "  /  SHADES " +
+                  std::to_string(game->kills) + "  /  LANTERN +" + std::to_string(game->weapon));
+    }
+    if (stats)
+    {
+        Panel(26, 323, 370, 57, .88f);
+        label(44,
+              346,
+              "Chunks " + std::to_string(chunks.size()) + " / jobs " +
+                  std::to_string(pendingChunks.size()) + " / " +
+                  std::to_string(int(1 / std::max(.001f, frameSeconds))) + " fps");
+        label(44, 367, "F fog / B blur / H bloom / V vignette / P all");
+    }
+}
+
+bool Renderer::LevelTest()
+{
+    if (!game)
+    {
+        return false;
+    }
+    bool ok = LevelOne::SelfTest() && CacheTest();
+    auto seed = game->map->seed;
+    for (int i = 0; i < 180; i++)
+    {
+        Update(.05f, 0, i < 100 ? -1.f : 0.f);
+        if (i % 15 == 0)
+        {
+            Draw();
+        }
+        if (!game->map->CanStand(player) || !initialized)
+        {
+            ok = false;
+        }
+    }
+    ResetLevel(seed);
+    if (game->kills != 0 || game->hp != 100 || !pendingChunks.empty())
+    {
+        ok = false;
+    }
+    Draw();
+    ok = glGetError() == GL_NO_ERROR && ok;
+    std::cout << "Level rendering / streaming / restart: " << (ok ? "PASS" : "FAIL") << "\n";
+    return ok;
+}
+
+bool Renderer::PlayTest(const std::string& outputPrefix)
+{
+    if (!game)
+    {
+        return false;
+    }
+    bool lootCaptured = false, bossCaptured = false, capturesOk = true;
+    for (int step = 0; step < 6000 && !game->dead && !game->cleared; step++)
+    {
+        V3 input = game->VerificationInput();
+        Update(.05f, input.x, input.z);
+        if (step % 100 == 0)
+        {
+            DrainStreaming();
+        }
+        if (step % 20 == 0)
+        {
+            Draw();
+        }
+        if (!outputPrefix.empty() && !lootCaptured && game->kills >= 4 && !game->loot.empty())
+        {
+            Draw();
+            capturesOk = Capture(outputPrefix + "-farming.bmp") && capturesOk;
+            lootCaptured = true;
+        }
+        if (!outputPrefix.empty() && !bossCaptured && game->Boss() && game->Boss()->windup > 0)
+        {
+            Draw();
+            capturesOk = Capture(outputPrefix + "-boss.bmp") && capturesOk;
+            bossCaptured = true;
+        }
+    }
+    Draw();
+    if (!outputPrefix.empty())
+    {
+        capturesOk = Capture(outputPrefix + "-result.bmp") && capturesOk;
+    }
+    bool ok = initialized && game->cleared && capturesOk && glGetError() == GL_NO_ERROR;
+    std::cout << "PLAYTEST " << (ok ? "PASS" : "FAIL") << " seed=" << game->map->seed
+              << " time=" << game->elapsed << " kills=" << game->kills << " level=" << game->level
+              << " weapon=" << game->weapon << " HP=" << game->hp << "\n";
+    return ok;
+}
+
+void Renderer::ClearMeshCache()
+{
+    for (auto& entry : meshCache)
+    {
+        Release(entry.second.mesh);
+    }
+
+    meshCache.clear();
+    cacheBytes = 0;
+}
+
+void Renderer::CacheMesh(std::pair<int, int> key, Mesh& mesh)
+{
+    size_t bytes = size_t(mesh.count) * sizeof(Vertex);
+
+    if (bytes > MaxCacheBytes)
+    {
+        Release(mesh);
+        return;
+    }
+
+    auto existing = meshCache.find(key);
+    if (existing != meshCache.end())
+    {
+        cacheBytes -= size_t(existing->second.mesh.count) * sizeof(Vertex);
+        Release(existing->second.mesh);
+        meshCache.erase(existing);
+    }
+
+    while (!meshCache.empty() &&
+           (meshCache.size() >= MaxCachedMeshes || cacheBytes + bytes > MaxCacheBytes))
+    {
+        auto oldest = std::min_element(meshCache.begin(),
+                                       meshCache.end(),
+                                       [](const auto& a, const auto& b)
+                                       {
+                                           return a.second.used < b.second.used;
+                                       });
+        cacheBytes -= size_t(oldest->second.mesh.count) * sizeof(Vertex);
+        Release(oldest->second.mesh);
+        meshCache.erase(oldest);
+    }
+
+    meshCache.emplace(key, CachedMesh{std::move(mesh), ++cacheClock});
+    mesh = {};
+    cacheBytes += bytes;
+}
+
+bool Renderer::CacheTest()
+{
+    V3 original = player;
+    DrainStreaming();
+    std::map<std::pair<int, int>, GLuint> buffers;
+    for (const auto& entry : chunks)
+    {
+        buffers.emplace(entry.first, entry.second.vbo);
+    }
+    size_t hitsBefore = cacheHits;
+    player.x += ChunkSize;
+    DrainStreaming();
+    size_t generatedBeforeReturn = generatedChunks;
+    player = original;
+    DrainStreaming();
+    bool ok = generatedChunks == generatedBeforeReturn && cacheHits > hitsBefore;
+    for (const auto& entry : buffers)
+    {
+        auto found = chunks.find(entry.first);
+        ok = found != chunks.end() && found->second.vbo == entry.second && ok;
+    }
+
+    // Empty meshes still consume GL handles: count limit must evict and delete the oldest.
+    ClearMeshCache();
+    Mesh first = Upload({});
+    GLuint oldestVbo = first.vbo;
+    CacheMesh({100000, 100000}, first);
+    for (size_t i = 0; i < MaxCachedMeshes; i++)
+    {
+        Mesh m = Upload({});
+        CacheMesh({100001 + int(i), 100000}, m);
+    }
+    ok = meshCache.size() == MaxCachedMeshes && !glIsBuffer(oldestVbo) && ok;
+    ClearMeshCache();
+    if (game)
+    {
+        size_t generatedBeforeReset = generatedChunks;
+        ResetLevel(game->map->seed);
+        ok = generatedBeforeReset == generatedChunks && ok;
+        uint32_t seed = game->map->seed;
+        ResetLevel(seed ^ 7919u);
+        ok = game->map->seed != seed && generatedChunks > generatedBeforeReset && ok;
+        ResetLevel(seed);
+    }
+    ok = cacheBytes <= MaxCacheBytes && meshCache.size() <= MaxCachedMeshes &&
+         glGetError() == GL_NO_ERROR && ok;
+    std::cout
+        << "MESH CACHE " << (ok ? "PASS" : "FAIL")
+        << ": identical GPU buffers on revisit, no reupload, LRU eviction, seed invalidation\n";
+    return ok;
 }

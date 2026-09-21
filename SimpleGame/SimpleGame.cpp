@@ -1,89 +1,355 @@
 /*
 Copyright 2022 Lee Taek Hee (Tech University of Korea)
 
-This program is free software: you can redistribute it and/or modify
+This program is free software: you can
+ * redistribute it and/or modify
 it under the terms of the What The Hell License. Do it plz.
 
-This program is distributed in the hope that it will be useful,
+This
+ * program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY.
 */
-
 #include "stdafx.h"
-#include <iostream>
-#include "Dependencies\glew.h"
-#include "Dependencies\freeglut.h"
-
 #include "Renderer.h"
+#include "Dependencies/freeglut.h"
+#include <chrono>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <cctype>
 
-Renderer *g_Renderer = NULL;
-
-void RenderScene(void)
+namespace
 {
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-	glClearColor(0.0f, 0.3f, 0.3f, 1.0f);
+    std::unique_ptr<Renderer> renderer;
+    bool keys[256] = {};
+    bool arrows[4] = {};
+    bool runtimeFailed = false;
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point previous;
 
-	// Renderer Test
-	g_Renderer->DrawSolidRect(0, 0, 0, 4, 1, 0, 1, 1);
+    void Display()
+    {
+        if (renderer && renderer->IsInitialized())
+        {
+            renderer->Draw();
+            glutSwapBuffers();
+        }
+    }
 
-	glutSwapBuffers();
-}
+    void Tick(int)
+    {
+        auto now = Clock::now();
+        float dt = std::chrono::duration<float>(now - previous).count();
+        previous = now;
 
-void Idle(void)
+        if (renderer)
+        {
+            renderer->Update(dt,
+                             float(keys['d'] || arrows[1]) - float(keys['a'] || arrows[0]),
+                             float(keys['s'] || arrows[3]) - float(keys['w'] || arrows[2]));
+        }
+
+        if (renderer && !renderer->IsInitialized())
+        {
+            runtimeFailed = true;
+            glutLeaveMainLoop();
+
+            return;
+        }
+
+        glutPostRedisplay();
+        glutTimerFunc(16, Tick, 0);
+    }
+
+    void Resize(int w, int h)
+    {
+        if (renderer)
+        {
+            renderer->Resize(w, h);
+        }
+    }
+
+    void Key(unsigned char key, int, int)
+    {
+        key = static_cast<unsigned char>(std::tolower(key));
+
+        if (key == 27)
+        {
+            glutLeaveMainLoop();
+
+            return;
+        }
+
+        if (!keys[key] && renderer)
+        {
+            renderer->Command(key);
+        }
+
+        keys[key] = true;
+    }
+
+    void KeyUp(unsigned char key, int, int)
+    {
+        keys[static_cast<unsigned char>(std::tolower(key))] = false;
+    }
+
+    void Arrow(int key, int, int)
+    {
+        if (key == GLUT_KEY_LEFT)
+        {
+            arrows[0] = true;
+        }
+
+        if (key == GLUT_KEY_RIGHT)
+        {
+            arrows[1] = true;
+        }
+
+        if (key == GLUT_KEY_UP)
+        {
+            arrows[2] = true;
+        }
+
+        if (key == GLUT_KEY_DOWN)
+        {
+            arrows[3] = true;
+        }
+    }
+
+    void ArrowUp(int key, int, int)
+    {
+        if (key == GLUT_KEY_LEFT)
+        {
+            arrows[0] = false;
+        }
+
+        if (key == GLUT_KEY_RIGHT)
+        {
+            arrows[1] = false;
+        }
+
+        if (key == GLUT_KEY_UP)
+        {
+            arrows[2] = false;
+        }
+
+        if (key == GLUT_KEY_DOWN)
+        {
+            arrows[3] = false;
+        }
+    }
+
+    void Close()
+    {
+        if (renderer)
+        {
+            renderer->Shutdown();
+        }
+    }
+
+    void Entry(int state)
+    {
+        if (state == GLUT_LEFT)
+        {
+            for (auto& k : keys)
+            {
+                k = false;
+            }
+
+            for (auto& k : arrows)
+            {
+                k = false;
+            }
+        }
+    }
+} // namespace
+
+int main(int argc, char** argv)
 {
-	RenderScene();
+    bool selfTest = false, gallery = false, hidden = false, postOff = false;
+    bool village = false, levelTest = false, playTest = false;
+    uint32_t seed = uint32_t(std::chrono::system_clock::now().time_since_epoch().count());
+    std::string capture;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        std::string arg = argv[i];
+
+        if (arg == "--self-test")
+        {
+            selfTest = true;
+        }
+        else if (arg == "--playtest")
+        {
+            playTest = true;
+        }
+        else if (arg == "--village")
+        {
+            village = true;
+        }
+        else if (arg == "--level-test")
+        {
+            levelTest = true;
+        }
+        else if (arg == "--seed" && i + 1 < argc)
+        {
+            try
+            {
+                std::string value = argv[++i];
+                size_t used = 0;
+                auto parsed = std::stoull(value, &used);
+                if (value.empty() || value[0] == '-' || used != value.size() || parsed > UINT32_MAX)
+                {
+                    throw std::invalid_argument("seed");
+                }
+                seed = uint32_t(parsed);
+            }
+            catch (const std::exception&)
+            {
+                std::cerr << "Seed must be an unsigned 32-bit integer.\n";
+                return 2;
+            }
+        }
+        else if (arg == "--gallery")
+        {
+            gallery = true;
+        }
+        else if (arg == "--hidden")
+        {
+            hidden = true;
+        }
+        else if (arg == "--post-off")
+        {
+            postOff = true;
+        }
+        else if (arg == "--capture" && i + 1 < argc)
+        {
+            capture = argv[++i];
+        }
+        else
+        {
+            std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
+                         "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
+                         "number]\n";
+
+            return 2;
+        }
+    }
+
+    // Only pass the executable name to GLUT; the application owns its CLI options.
+    int glutArgc = 1;
+    glutInit(&glutArgc, argv);
+    glutInitContextVersion(3, 3);
+    glutInitContextProfile(GLUT_COMPATIBILITY_PROFILE);
+    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
+    glutInitWindowSize(1600, 900);
+    glutInitWindowPosition(80, 60);
+    int window = glutCreateWindow(village || selfTest || gallery
+                                      ? "The Last Lantern | Jaeul - rendering prototype"
+                                      : "The Last Lantern | Level 1 - The Ashen Grove");
+
+    if (hidden)
+    {
+        glutHideWindow();
+    }
+
+    glewExperimental = GL_TRUE;
+    GLenum err = glewInit();
+
+    if (err != GLEW_OK || !GLEW_VERSION_3_3)
+    {
+        std::cerr << "OpenGL 3.3 initialization failed\n";
+        glutDestroyWindow(window);
+
+        return 1;
+    }
+
+    while (glGetError() != GL_NO_ERROR)
+    {
+    }
+
+    std::cout << "OpenGL: " << glGetString(GL_VERSION) << "\nGPU: " << glGetString(GL_RENDERER)
+              << "\n";
+    renderer = std::make_unique<Renderer>(1600, 900, !(village || selfTest || gallery), seed);
+
+    if (!renderer->IsInitialized())
+    {
+        renderer.reset();
+        glutDestroyWindow(window);
+
+        return 1;
+    }
+
+    if (!hidden)
+    {
+        glutShowWindow();
+    }
+
+    glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
+
+    if (selfTest || levelTest || playTest || !capture.empty())
+    {
+        bool ok = !selfTest || (proto::LevelOne::SelfTest() && renderer->SelfTest());
+        if (levelTest)
+        {
+            ok = renderer->LevelTest() && ok;
+        }
+
+        if (playTest)
+        {
+            ok = renderer->PlayTest(
+                     capture.empty() ? "" : capture.substr(0, capture.find_last_of('.'))) &&
+                 ok;
+        }
+        if (postOff)
+        {
+            renderer->SetPostComparison(false);
+        }
+
+        if (gallery)
+        {
+            renderer->Command('g');
+        }
+
+        renderer->Update(.016f, 0, 0);
+        renderer->Draw();
+        glFinish();
+
+        if (!capture.empty())
+        {
+            ok = renderer->Capture(capture) && ok;
+            std::cout << "Capture: " << capture << "\n";
+        }
+
+        if (selfTest || levelTest)
+        {
+            ok = renderer->ShutdownTest() && ok;
+        }
+
+        renderer.reset();
+        glutDestroyWindow(window);
+
+        return ok ? 0 : 1;
+    }
+
+    if (postOff)
+    {
+        renderer->SetPostComparison(false);
+    }
+
+    glutDisplayFunc(Display);
+    glutReshapeFunc(Resize);
+    glutKeyboardFunc(Key);
+    glutKeyboardUpFunc(KeyUp);
+    glutSpecialFunc(Arrow);
+    glutSpecialUpFunc(ArrowUp);
+    glutCloseFunc(Close);
+    glutEntryFunc(Entry);
+    glutIgnoreKeyRepeat(1);
+    previous = Clock::now();
+    glutTimerFunc(0, Tick, 0);
+    glutMainLoop();
+    renderer.reset();
+
+    return runtimeFailed ? 1 : 0;
 }
-
-void MouseInput(int button, int state, int x, int y)
-{
-	RenderScene();
-}
-
-void KeyInput(unsigned char key, int x, int y)
-{
-	RenderScene();
-}
-
-void SpecialKeyInput(int key, int x, int y)
-{
-	RenderScene();
-}
-
-int main(int argc, char **argv)
-{
-	// Initialize GL things
-	glutInit(&argc, argv);
-	glutInitDisplayMode(GLUT_DEPTH | GLUT_DOUBLE | GLUT_RGBA);
-	glutInitWindowPosition(0, 0);
-	glutInitWindowSize(500, 500);
-	glutCreateWindow("Game Software Engineering KPU");
-
-	glewInit();
-	if (glewIsSupported("GL_VERSION_3_0"))
-	{
-		std::cout << " GLEW Version is 3.0\n ";
-	}
-	else
-	{
-		std::cout << "GLEW 3.0 not supported\n ";
-	}
-
-	// Initialize Renderer
-	g_Renderer = new Renderer(500, 500);
-	if (!g_Renderer->IsInitialized())
-	{
-		std::cout << "Renderer could not be initialized.. \n";
-	}
-
-	glutDisplayFunc(RenderScene);
-	glutIdleFunc(Idle);
-	glutKeyboardFunc(KeyInput);
-	glutMouseFunc(MouseInput);
-	glutSpecialFunc(SpecialKeyInput);
-
-	glutMainLoop();
-
-	delete g_Renderer;
-
-    return 0;
-}
-

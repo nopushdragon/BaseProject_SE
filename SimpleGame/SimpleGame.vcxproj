@@ -70,6 +70,11 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
     <ExecutablePath>$(ExecutablePath)</ExecutablePath>
@@ -152,15 +157,17 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <Text Include="ReadMe.txt" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="Renderer.h" />
+    <ClInclude Include="LevelOne.h" /><ClInclude Include="Renderer.h" />
+    <ClInclude Include="RenderTypes.h" />
+    <ClInclude Include="World.h" />
+    <ClInclude Include="SpriteAtlas.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="LevelOne.cpp" /><ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="World.cpp" />
+    <ClCompile Include="SpriteAtlas.cpp" />
     <ClCompile Include="SimpleGame.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
@@ -170,10 +177,25 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Shaders\SolidRect.fs" />
-    <None Include="Shaders\SolidRect.vs" />
+    <None Include="Shaders\World.vs" />
+    <None Include="Shaders\World.fs" />
+    <None Include="Shaders\Shadow.vs" /><None Include="Shaders\Atmosphere.vs" /><None Include="Shaders\Bloom.vs" /><None Include="Shaders\Shadow.fs" />
+    <None Include="Shaders\Post.vs" />
+    <None Include="Shaders\Post.fs" />
+    <None Include="Shaders\Atmosphere.fs" />
+    <None Include="Shaders\Bloom.fs" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup>
+    <PrototypeShader Include="Shaders\World.vs;Shaders\World.fs;Shaders\Shadow.vs;Shaders\Atmosphere.vs;Shaders\Bloom.vs;Shaders\Shadow.fs;Shaders\Post.vs;Shaders\Post.fs;Shaders\Atmosphere.fs;Shaders\Bloom.fs" />
+    <PrototypeRuntime Include="..\x64\Debug\freeglut.dll;..\x64\Debug\glew32.dll" Condition="'$(Platform)'=='x64'" />
+    <PrototypeRuntime Include="..\Debug\freeglut.dll;..\Debug\glew32.dll" Condition="'$(Platform)'=='Win32'" />
+  </ItemGroup>
+  <Target Name="CopyPrototypeAssets" AfterTargets="Build">
+    <MakeDir Directories="$(OutDir)Shaders" />
+    <Copy SourceFiles="@(PrototypeShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PrototypeRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

@@ -1,35 +1,97 @@
 #pragma once
-
+#include "RenderTypes.h"
+#include "World.h"
+#include "LevelOne.h"
+#include "Dependencies/glew.h"
+#include <map>
 #include <string>
-#include <cstdlib>
-#include <fstream>
-#include <iostream>
-
-#include "Dependencies\glew.h"
+#include <future>
 
 class Renderer
 {
 public:
-	Renderer(int windowSizeX, int windowSizeY);
-	~Renderer();
 
-	bool IsInitialized();
-	void DrawSolidRect(float x, float y, float z, float size, float r, float g, float b, float a);
+    Renderer(int width, int height, bool levelMode = true, uint32_t seed = 1);
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    bool IsInitialized() const
+    {
+        return initialized;
+    }
+
+    void Resize(int width, int height);
+    void Update(float seconds, float dx, float dz);
+    void Draw();
+    void Command(unsigned char key);
+    bool Capture(const std::string& filename);
+    bool SelfTest();
+    bool LevelTest();
+    bool PlayTest(const std::string& outputPrefix);
+    bool ShutdownTest();
+    void SetPostComparison(bool enabled);
+    void Shutdown();
 
 private:
-	void Initialize(int windowSizeX, int windowSizeY);
-	bool ReadFile(char* filename, std::string *target);
-	void AddShader(GLuint ShaderProgram, const char* pShaderText, GLenum ShaderType);
-	GLuint CompileShaders(char* filenameVS, char* filenameFS);
-	void CreateVertexBufferObjects();
-	void GetGLPosition(float x, float y, float *newX, float *newY);
 
-	bool m_Initialized = false;
-	
-	unsigned int m_WindowSizeX = 0;
-	unsigned int m_WindowSizeY = 0;
+    struct Mesh
+    {
+        GLuint vao = 0, vbo = 0;
+        GLsizei count = 0;
+        std::vector<proto::Obstacle> obstacles;
+    };
 
-	GLuint m_VBORect = 0;
-	GLuint m_SolidRectShader = 0;
+    Mesh Upload(const proto::Geometry& vertices, bool dynamic = false);
+    void Release(Mesh& mesh);
+    void CacheMesh(std::pair<int, int> key, Mesh& mesh);
+    void ClearMeshCache();
+    bool CacheTest();
+
+    struct CachedMesh
+    {
+        Mesh mesh;
+        uint64_t used = 0;
+    };
+
+    std::map<std::pair<int, int>, CachedMesh> meshCache;
+    static constexpr size_t MaxCachedMeshes = 128;
+    static constexpr size_t MaxCacheBytes = 128 * 1024 * 1024;
+    size_t cacheBytes = 0, cacheHits = 0;
+    uint64_t cacheClock = 0;
+    void Stream();
+    void DrainStreaming();
+    bool CanMove(float x, float z) const;
+    void Actors();
+    void DrawMeshes();
+    void Overlay();
+    void LevelOverlay();
+    void ResetLevel(uint32_t seed);
+    std::unique_ptr<proto::LevelOne> game;
+    proto::M4 currentVP{};
+    bool showRange = true;
+    GLuint Program(const char* vs, const char* fs);
+    bool Targets();
+    void DestroyTargets();
+    void UniformMatrix(GLuint p, const char* name, const proto::M4& m);
+    std::map<std::pair<int, int>, Mesh> chunks;
+    std::map<std::pair<int, int>, std::future<proto::ChunkData>> pendingChunks;
+    static constexpr size_t MaxChunkJobs = 2;
+    size_t generatedChunks = 0, discardedChunks = 0;
+    Mesh actors;
+    GLuint worldProgram = 0, shadowProgram = 0, postProgram = 0, atmosphereProgram = 0,
+           bloomProgram = 0, atlas = 0;
+    GLuint sceneFbo = 0, sceneColor = 0, sceneDepth = 0, shadowFbo = 0, shadowDepth = 0,
+           emptyVao = 0;
+    GLuint atmosphereFbo = 0, atmosphereColor = 0, bloomFbo[2] = {}, bloomColor[2] = {};
+    int bloomWidth = 1, bloomHeight = 1;
+    int width = 1600, height = 900, streamX = 999999, streamZ = 999999;
+    proto::V3 player{0, 0, 1}, cameraTarget{0, 0, 0};
+    int facing = 0, action = 0;
+    float clock = 0, actionTime = 0, walkTime = 0, frameSeconds = .016f;
+    float viewSpan = 14.5f;
+    float exposure = 1.0f;
+    bool bloom = true, vignette = true;
+    bool initialized = false, moving = false, fog = true, blur = true, stats = false,
+         gallery = false;
 };
-

@@ -1,0 +1,32 @@
+# Project C++ and GLSL: expanded blocks, one statement per line.
+# Keep the precompiled header first; never reorder includes automatically.
+BasedOnStyle: Microsoft
+Language: Cpp
+IndentWidth: 4
+AccessModifierOffset: -4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Allman
+InsertBraces: true
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: None
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortNamespacesOnASingleLine: false
+SeparateDefinitionBlocks: Always
+EmptyLineAfterAccessModifier: Always
+EmptyLineBeforeAccessModifier: Always
+NamespaceIndentation: All
+IndentCaseLabels: true
+BinPackArguments: false
+BinPackParameters: OnePerLine
+SortIncludes: Never
+PointerAlignment: Left
+ReferenceAlignment: Left
+SpaceBeforeParens: ControlStatements
+MaxEmptyLinesToKeep: 2
+LineEnding: CRLF
