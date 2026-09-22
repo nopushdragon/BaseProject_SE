@@ -160,6 +160,12 @@ Renderer::Mesh Renderer::Upload(const Geometry& v, bool dynamic)
 
 void Renderer::Release(Mesh& m)
 {
+    if (m.actor)
+    {
+        scene->Destroy(m.actor);
+        scene->FlushDestroyed();
+        m.actor = 0;
+    }
     if (m.vbo)
     {
         glDeleteBuffers(1, &m.vbo);
@@ -330,9 +336,18 @@ Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), heig
 
         if (levelMode)
         {
-            game = std::make_unique<LevelOne>(seed);
-            player = game->position;
+            game = std::make_unique<LevelOne>(seed, scene);
+            player = game->Player().WorldPosition();
             cameraTarget = player + V3{0, 0, -1};
+        }
+        if (!game)
+        {
+            previewPlayer = scene->Spawn<SpriteActor>(0, "Preview player").Id();
+            const V3 homes[] = {{-3, 0, -.8f}, {4, 0, -3}, {-9, 0, -1.9f}, {9, 0, -3}, {0, 0, 15}};
+            for (int i = 0; i < 5; i++)
+            {
+                scene->Spawn<NpcActor>(0, i, homes[i]);
+            }
         }
         DrainStreaming();
         actors = Upload({}, true);
@@ -502,6 +517,7 @@ void Renderer::Stream()
         {
             Mesh mesh = Upload(data.vertices);
             mesh.obstacles = std::move(data.obstacles);
+            AttachChunkActors(mesh, data, key);
             chunks.emplace(key, std::move(mesh));
             uploaded = true;
             ++generatedChunks;
@@ -548,6 +564,10 @@ void Renderer::Stream()
         if (cached != meshCache.end())
         {
             cacheBytes -= size_t(cached->second.mesh.count) * sizeof(Vertex);
+            if (auto* root = scene->Find(cached->second.mesh.actor))
+            {
+                root->active = true;
+            }
             chunks.emplace(key, std::move(cached->second.mesh));
             meshCache.erase(cached);
             ++cacheHits;
@@ -647,7 +667,7 @@ void Renderer::Update(float dt, float dx, float dz)
 
     if (game)
     {
-        bool wasDead = game->dead;
+        bool wasDead = game->Player().dead;
         game->Update(dt,
                      dx,
                      dz,
@@ -655,14 +675,14 @@ void Renderer::Update(float dt, float dx, float dz)
                      {
                          return CanMove(p.x, p.z);
                      });
-        player = game->position;
-        facing = game->facing;
-        moving = game->moving;
+        player = game->Player().WorldPosition();
+        facing = game->Player().facing;
+        moving = game->Player().moving;
         if (moving)
         {
             walkTime += dt;
         }
-        if (game->dead)
+        if (game->Player().dead)
         {
             actionTime = wasDead ? actionTime + dt : 0;
         }
@@ -845,160 +865,60 @@ void Renderer::SetPostComparison(bool enabled)
 
 void Renderer::Actors()
 {
-    Geometry v;
-    auto sprite = [&](V3 pos, int dir, int frame, V3 tint, float scale = 1.f, float material = 8.f)
+    if (!game)
     {
-        float u0 = (dir * 32 + .5f) / 256, u1 = (dir * 32 + 31.5f) / 256;
-        float v0 = (frame * 48 + .5f) / float(SpriteHeight * SpriteRows),
-              v1 = (frame * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
-        const float w = .86f * scale, h = 2.65f * scale;
-        // Bottom pivot is aligned to the drawn soles (row 42), not the transparent cell edge.
-        float base = pos.y - .28f * scale;
-        Vertex a{{pos.x - w, base, pos.z}, {0, 0, 1}, tint, u0, v1, material};
-        Vertex b{{pos.x + w, base, pos.z}, {0, 0, 1}, tint, u1, v1, material};
-        Vertex c{{pos.x + w, base + h, pos.z}, {0, 0, 1}, tint, u1, v0, material};
-        Vertex d{{pos.x - w, base + h, pos.z}, {0, 0, 1}, tint, u0, v0, material};
-        v.insert(v.end(), {a, b, c, a, c, d});
-    };
-    int frame = moving ? 2 + int(walkTime * 9) % 4 : int(clock * 1.5f) % 2;
-
-    if (action == 1)
-    {
-        frame = 6 + std::min(3, int(actionTime / .15f));
+        auto* actor = dynamic_cast<SpriteActor*>(scene->Find(previewPlayer));
+        if (actor)
+        {
+            actor->position = player;
+            actor->facing = facing;
+            actor->frame = moving ? 2 + int(walkTime * 9) % 4 : int(clock * 1.5f) % 2;
+            if (action == 1)
+            {
+                actor->frame = 6 + std::min(3, int(actionTime / .15f));
+            }
+            if (action == 2)
+            {
+                actor->frame = 10 + std::min(1, int(actionTime / .17f));
+            }
+            if (action == 3)
+            {
+                actor->frame = 12 + std::min(3, int(actionTime / .22f));
+            }
+            actor->tint = {1.1f, 1.03f, .93f};
+        }
+        for (auto& npc : scene->Query<NpcActor>())
+        {
+            npc.Animate(clock,
+                        [&](V3 p)
+                        {
+                            return CanMove(p.x, p.z);
+                        });
+            auto p = npc.WorldPosition();
+            npc.visible = chunks.count({int(std::floor(p.x / ChunkSize)),
+                                        int(std::floor(p.z / ChunkSize))}) != 0;
+        }
     }
-
-    if (action == 2)
+    Geometry vertices;
+    FrameContext frame{clock, showRange, game && game->cleared};
+    for (const auto& actor : scene->Query<GeometryActor>())
     {
-        frame = 10 + std::min(1, int(actionTime / .17f));
-    }
-
-    if (action == 3)
-    {
-        frame = 12 + std::min(3, int(actionTime / .22f));
-    }
-
-    if (game)
-    {
-        if (game->shotVisual > 0)
-        {
-            frame = 6 + std::min(3, int((.24f - game->shotVisual) / .06f));
-        }
-        if (game->invulnerable > .45f)
-        {
-            frame = 10 + int(clock * 10) % 2;
-        }
-        if (game->dead)
-        {
-            frame = 12 + std::min(3, int(actionTime / .22f));
-        }
-        sprite(player,
-               facing,
-               frame,
-               game->invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
-        auto ring = [&](V3 p, float radius, V3 color, float thickness)
-        {
-            p.y = .045f;
-            for (int i = 0; i < 96; ++i)
-            {
-                float a = i * 2 * Pi / 96, b = (i + 1) * 2 * Pi / 96;
-                V3 A{std::cos(a), 0, std::sin(a)}, B{std::cos(b), 0, std::sin(b)};
-                Quad(v,
-                     p + A * radius,
-                     p + B * radius,
-                     p + B * (radius - thickness),
-                     p + A * (radius - thickness),
-                     color,
-                     6);
-            }
-        };
-        if (showRange && !game->dead && !game->cleared)
-        {
-            ring(player, LevelOne::Range, {.30f, .39f, .34f}, .035f);
-            ring(player, game->MagnetRange(), {.20f, .37f, .42f}, .025f);
-        }
-        for (const auto& e : game->enemies)
-        {
-            sprite(e.position,
-                   e.facing,
-                   (e.boss ? 24 : 16) + int(clock * 6 + e.id) % 4,
-                   e.flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
-                   e.boss ? 2.25f : 1.05f);
-            if (e.windup > 0)
-            {
-                ring(e.strikePosition, e.boss ? 3.6f : 1.5f, {.9f, .17f, .10f}, .11f);
-                ring(e.strikePosition,
-                     (e.boss ? 3.6f : 1.5f) * (1 - e.windup / (e.boss ? 1.1f : .48f)),
-                     {.8f, .32f, .10f},
-                     .08f);
-            }
-        }
-        for (const auto& item : game->loot)
-        {
-            int row = item.kind == LootKind::Health ? 28 : item.kind == LootKind::Weapon ? 29 : 30;
-            sprite(item.position + V3{0, .12f + std::sin(clock * 3 + item.position.x) * .06f, 0},
-                   0,
-                   row,
-                   {1, 1, 1},
-                   .6f,
-                   9);
-        }
-        for (const auto& bolt : game->projectiles)
-        {
-            sprite(bolt.position + V3{0, .8f, 0}, 0, 31, {1, 1, 1}, .27f, 9);
-        }
-        glBindBuffer(GL_ARRAY_BUFFER, actors.vbo);
-        glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(Vertex), v.data(), GL_DYNAMIC_DRAW);
-        actors.count = GLsizei(v.size());
-        return;
-    }
-    sprite(player, facing, frame, {1.1f, 1.03f, .93f});
-    const V3 residents[] = {{-3, 0, -.8f}, {4, 0, -3}, {-9, 0, -1.9f}, {9, 0, -3}, {0, 0, 15}};
-
-    for (int i = 0; i < 5; ++i)
-    {
-        V3 p = residents[i];
-        bool walk = (i == 1 || i == 4);
-        int dir = (i * 3) % 8;
-
-        if (walk)
-        {
-            float t = clock * .4f + i;
-            V3 candidate = p;
-
-            if (i == 4)
-            {
-                candidate.z += std::sin(t) * 1.4f;
-                dir = std::cos(t) > 0 ? 0 : 4;
-            }
-            else
-            {
-                candidate.x += std::sin(t) * 1.4f;
-                dir = std::cos(t) > 0 ? 2 : 6;
-            }
-
-            if (CanMove(candidate.x, candidate.z))
-            {
-                p = candidate;
-            }
-            else
-            {
-                walk = false;
-            }
-        }
-
-        if (!chunks.count({int(std::floor(p.x / ChunkSize)), int(std::floor(p.z / ChunkSize))}))
+        if (!scene->Visible(actor.Id()))
         {
             continue;
         }
-
-        p.y = Ground(p.x, p.z);
-        V3 tint = i % 2 ? V3{.84f, .99f, 1.06f} : V3{1.1f, .86f, .83f};
-        sprite(p, dir, walk ? 2 + int(clock * 6 + i) % 4 : int(clock + i) % 2, tint, .92f);
+        size_t first = vertices.size();
+        actor.Gather(vertices, frame);
+        M4 world = actor.WorldMatrix();
+        for (size_t i = first; i < vertices.size(); i++)
+        {
+            vertices[i].p = TransformPoint(world, vertices[i].p);
+        }
     }
-
     glBindBuffer(GL_ARRAY_BUFFER, actors.vbo);
-    glBufferData(GL_ARRAY_BUFFER, v.size() * sizeof(Vertex), v.data(), GL_DYNAMIC_DRAW);
-    actors.count = GLsizei(v.size());
+    glBufferData(
+        GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_DYNAMIC_DRAW);
+    actors.count = GLsizei(vertices.size());
 }
 
 void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
@@ -1006,20 +926,66 @@ void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
     glUniformMatrix4fv(glGetUniformLocation(p, name), 1, GL_FALSE, m.v);
 }
 
-void Renderer::DrawMeshes()
+void Renderer::DrawMeshes(GLuint program)
 {
-    for (auto& kv : chunks)
+    GLuint currentBuffer = 0;
+    size_t first = 0, count = 0;
+    M4 currentModel = IdentityMatrix();
+    auto flush = [&]()
     {
-        glBindVertexArray(kv.second.vao);
-        glDrawArrays(GL_TRIANGLES, 0, kv.second.count);
-    }
-
+        if (!count)
+        {
+            return;
+        }
+        UniformMatrix(program, "u_Model", currentModel);
+        glBindVertexArray(currentBuffer);
+        DrawArrays(GL_TRIANGLES, GLint(first), GLsizei(count));
+    };
+    scene->Visit(
+        [&](const Actor& actor, const M4& world)
+        {
+            const auto* mesh = dynamic_cast<const MeshActor*>(&actor);
+            if (!mesh || mesh->count == 0)
+            {
+                return;
+            }
+            M4 origin = IdentityMatrix();
+            origin.v[12] = -mesh->meshOrigin.x;
+            origin.v[13] = -mesh->meshOrigin.y;
+            origin.v[14] = -mesh->meshOrigin.z;
+            M4 model = Multiply(world, origin);
+            // Neighboring unmodified actors share one cached draw call. Editing one actor
+            // splits only its range, without regenerating or uploading the chunk mesh.
+            if (mesh->buffer == currentBuffer && mesh->first == first + count &&
+                std::memcmp(model.v, currentModel.v, sizeof(model.v)) == 0)
+            {
+                count += mesh->count;
+            }
+            else
+            {
+                flush();
+                currentBuffer = mesh->buffer;
+                first = mesh->first;
+                count = mesh->count;
+                currentModel = model;
+            }
+        });
+    flush();
+    UniformMatrix(program, "u_Model", IdentityMatrix());
     glBindVertexArray(actors.vao);
-    glDrawArrays(GL_TRIANGLES, 0, actors.count);
+    DrawArrays(GL_TRIANGLES, 0, actors.count);
+}
+
+void Renderer::DrawArrays(GLenum mode, GLint first, GLsizei count)
+{
+    ++drawCalls;
+    glDrawArrays(mode, first, count);
 }
 
 void Renderer::Draw()
 {
+    drawCalls = 0;
+
     if (!initialized)
     {
         return;
@@ -1049,7 +1015,7 @@ void Renderer::Draw()
     UniformMatrix(shadowProgram, "u_LightProjection", light);
     glUniform1f(glGetUniformLocation(shadowProgram, "u_Time"), clock);
     IntUniform(shadowProgram, "u_Atlas", 0);
-    DrawMeshes();
+    DrawMeshes(shadowProgram);
     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
     glViewport(0, 0, width, height);
     glClearColor(.175f, .215f, .205f, 1);
@@ -1064,7 +1030,7 @@ void Renderer::Draw()
     glUniform3f(glGetUniformLocation(worldProgram, "u_Player"), player.x, player.y, player.z);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, shadowDepth);
-    DrawMeshes();
+    DrawMeshes(worldProgram);
     glDisable(GL_DEPTH_TEST);
     glBindVertexArray(emptyVao);
     // Render-result atmosphere pass: reconstruct world positions from orthographic depth.
@@ -1087,7 +1053,7 @@ void Renderer::Draw()
     vec3Uniform(atmosphereProgram, "u_Up", up);
     glUniform2f(glGetUniformLocation(atmosphereProgram, "u_HalfExtent"), span * aspect, span);
     glUniform1f(glGetUniformLocation(atmosphereProgram, "u_Time"), clock);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    DrawArrays(GL_TRIANGLES, 0, 3);
     // Extract unclipped highlights and blur at half resolution, using distinct read/write targets.
     if (bloom)
     {
@@ -1099,7 +1065,7 @@ void Renderer::Draw()
         glBindTexture(GL_TEXTURE_2D, atmosphereColor);
         IntUniform(bloomProgram, "u_Mode", 0);
         glUniform2f(glGetUniformLocation(bloomProgram, "u_Texel"), 1.f / width, 1.f / height);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+        DrawArrays(GL_TRIANGLES, 0, 3);
 
         for (int pass = 0; pass < 6; pass++)
         {
@@ -1109,7 +1075,7 @@ void Renderer::Draw()
             IntUniform(bloomProgram, "u_Mode", pass % 2 ? 2 : 1);
             glUniform2f(
                 glGetUniformLocation(bloomProgram, "u_Texel"), 1.f / bloomWidth, 1.f / bloomHeight);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            DrawArrays(GL_TRIANGLES, 0, 3);
         }
     }
 
@@ -1137,7 +1103,7 @@ void Renderer::Draw()
     glUniform1f(glGetUniformLocation(postProgram, "u_FocusDepth"), Dot(focus - eye, forward));
     glUniform2f(glGetUniformLocation(postProgram, "u_Resolution"), float(width), float(height));
     glBindVertexArray(emptyVao);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    DrawArrays(GL_TRIANGLES, 0, 3);
     Overlay();
 }
 
@@ -1613,12 +1579,12 @@ void Renderer::ResetLevel(uint32_t seed)
         ClearMeshCache();
     }
     chunks.clear();
-    game = std::make_unique<LevelOne>(seed);
-    player = game->position;
+    game->Reset(seed);
+    player = game->Player().WorldPosition();
     cameraTarget = player + V3{0, 0, -1};
     action = 0;
     actionTime = walkTime = 0;
-    facing = game->facing;
+    facing = game->Player().facing;
     streamX = streamZ = 999999;
     DrainStreaming();
 }
@@ -1656,13 +1622,13 @@ void Renderer::LevelOverlay()
                   (1 - m[1] * p.x - m[5] * p.y - m[9] * p.z - m[13]) * 450,
                   0};
     };
-    for (const auto& e : game->enemies)
+    for (const auto& e : game->Enemies())
     {
         if (e.boss || e.hp >= e.maxHp)
         {
             continue;
         }
-        auto p = screen(e.position + V3{0, 2.8f, 0});
+        auto p = screen(e.WorldPosition() + V3{0, 2.8f, 0});
         bar(p.x - 19, p.y, 38, 4, e.hp / e.maxHp, {.75f, .32f, .28f});
     }
     Panel(26, 25, 370, 171, .89f);
@@ -1671,16 +1637,18 @@ void Renderer::LevelOverlay()
     Text(44, 77, "01 / THE ASHEN GROVE", GLUT_BITMAP_HELVETICA_18);
     label(44,
           101,
-          "LEVEL " + std::to_string(game->level) + "     LANTERN +" + std::to_string(game->weapon));
-    bar(44, 114, 330, 11, game->hp / game->MaxHp(), {.65f, .30f, .28f});
+          "LEVEL " + std::to_string(game->Player().level) + "     LANTERN +" +
+              std::to_string(game->Player().weapon));
+    bar(44, 114, 330, 11, game->Player().hp / game->MaxHp(), {.65f, .30f, .28f});
     label(44,
           142,
-          "HP " + std::to_string(int(game->hp)) + " / " + std::to_string(int(game->MaxHp())));
+          "HP " + std::to_string(int(game->Player().hp)) + " / " +
+              std::to_string(int(game->MaxHp())));
     label(218,
           142,
-          "XP " + std::to_string(game->xp) + " / " + std::to_string(game->NextXp()),
+          "XP " + std::to_string(game->Player().xp) + " / " + std::to_string(game->NextXp()),
           {.49f, .79f, .81f});
-    bar(44, 151, 330, 5, float(game->xp) / game->NextXp(), {.35f, .69f, .73f});
+    bar(44, 151, 330, 5, float(game->Player().xp) / game->NextXp(), {.35f, .69f, .73f});
     std::ostringstream numbers;
     numbers.precision(2);
     numbers << std::fixed;
@@ -1694,7 +1662,7 @@ void Renderer::LevelOverlay()
           {.88f, .73f, .43f});
     std::string objective = game->kills < 1   ? "1. Approach a shade. Keep moving to evade."
                             : game->souls < 1 ? "2. Move near blue stones to collect XP."
-                            : game->weapon < 1
+                            : game->Player().weapon < 1
                                 ? (game->kills < 4 ? "3. Defeat four shades for a weapon upgrade."
                                                    : "3. Collect the silver weapon upgrade.")
                             : game->kills < 12 ? "4. Gather loot and prepare for the warden."
@@ -1703,9 +1671,9 @@ void Renderer::LevelOverlay()
     label(44, 260, objective);
     label(44,
           285,
-          game->autoFire ? "AUTO FIRE: ON  /  nearest visible enemy"
-                         : "AUTO FIRE: OFF  /  SPACE to enable",
-          game->autoFire ? V3{.52f, .75f, .59f} : V3{1, .46f, .31f});
+          game->Player().autoFire ? "AUTO FIRE: ON  /  nearest visible enemy"
+                                  : "AUTO FIRE: OFF  /  SPACE to enable",
+          game->Player().autoFire ? V3{.52f, .75f, .59f} : V3{1, .46f, .31f});
     Panel(1360, 25, 214, 242, .86f);
     label(1378, 48, "NORTH  /  WARDEN'S REST");
     constexpr float tile = 4.f;
@@ -1731,9 +1699,9 @@ void Renderer::LevelOverlay()
              color);
     };
     marker(game->map->bossRoom, game->kills >= 12 ? V3{.96f, .34f, .25f} : V3{.52f, .39f, .28f}, 7);
-    for (const auto& e : game->enemies)
+    for (const auto& e : game->Enemies())
     {
-        marker(e.position, {.8f, .34f, .26f}, 3);
+        marker(e.WorldPosition(), {.8f, .34f, .26f}, 3);
     }
     marker(player, {.95f, .84f, .49f}, 6);
     label(1378, 249, "SEED " + std::to_string(game->map->seed));
@@ -1749,8 +1717,8 @@ void Renderer::LevelOverlay()
         label(530,
               88,
               "HP " + std::to_string(int(boss->hp)) + " / 420    DISTANCE " +
-                  std::to_string(
-                      int(std::sqrt(Dot(boss->position - player, boss->position - player)))) +
+                  std::to_string(int(std::sqrt(
+                      Dot(boss->WorldPosition() - player, boss->WorldPosition() - player)))) +
                   "m");
     }
     if (game->noticeTime > 0)
@@ -1768,23 +1736,24 @@ void Renderer::LevelOverlay()
           "BLUE: Soul stone / XP     RED: Heal (saved when HP is full)     SILVER: Weapon upgrade  "
           "   Walk near loot to attract it",
           {.55f, .73f, .71f});
-    if (game->dead || game->cleared)
+    if (game->Player().dead || game->cleared)
     {
         Panel(515, 345, 570, 152, .95f);
         glColor4f(.94f, .78f, .51f, 1);
         Text(545,
              387,
-             game->dead ? "THE LANTERN FADES" : "THE FIRST LIGHT RETURNS",
+             game->Player().dead ? "THE LANTERN FADES" : "THE FIRST LIGHT RETURNS",
              GLUT_BITMAP_HELVETICA_18);
         label(545,
               420,
-              game->dead ? "Learn the rhythm. A new attempt awaits."
-                         : "Level 1 complete. You have reclaimed the ashen grove.");
+              game->Player().dead ? "Learn the rhythm. A new attempt awaits."
+                                  : "Level 1 complete. You have reclaimed the ashen grove.");
         label(545, 451, "R  Replay this seed       N  Explore a new grove");
         label(545,
               478,
-              "LEVEL " + std::to_string(game->level) + "  /  SHADES " +
-                  std::to_string(game->kills) + "  /  LANTERN +" + std::to_string(game->weapon));
+              "LEVEL " + std::to_string(game->Player().level) + "  /  SHADES " +
+                  std::to_string(game->kills) + "  /  LANTERN +" +
+                  std::to_string(game->Player().weapon));
     }
     if (stats)
     {
@@ -1804,7 +1773,7 @@ bool Renderer::LevelTest()
     {
         return false;
     }
-    bool ok = LevelOne::SelfTest() && CacheTest();
+    bool ok = LevelOne::SelfTest() && CacheTest() && SceneRenderTest();
     auto seed = game->map->seed;
     for (int i = 0; i < 180; i++)
     {
@@ -1819,7 +1788,7 @@ bool Renderer::LevelTest()
         }
     }
     ResetLevel(seed);
-    if (game->kills != 0 || game->hp != 100 || !pendingChunks.empty())
+    if (game->kills != 0 || game->Player().hp != 100 || !pendingChunks.empty())
     {
         ok = false;
     }
@@ -1836,7 +1805,7 @@ bool Renderer::PlayTest(const std::string& outputPrefix)
         return false;
     }
     bool lootCaptured = false, bossCaptured = false, capturesOk = true;
-    for (int step = 0; step < 6000 && !game->dead && !game->cleared; step++)
+    for (int step = 0; step < 6000 && !game->Player().dead && !game->cleared; step++)
     {
         V3 input = game->VerificationInput();
         Update(.05f, input.x, input.z);
@@ -1848,7 +1817,7 @@ bool Renderer::PlayTest(const std::string& outputPrefix)
         {
             Draw();
         }
-        if (!outputPrefix.empty() && !lootCaptured && game->kills >= 4 && !game->loot.empty())
+        if (!outputPrefix.empty() && !lootCaptured && game->kills >= 4 && !game->Loot().empty())
         {
             Draw();
             capturesOk = Capture(outputPrefix + "-farming.bmp") && capturesOk;
@@ -1868,8 +1837,9 @@ bool Renderer::PlayTest(const std::string& outputPrefix)
     }
     bool ok = initialized && game->cleared && capturesOk && glGetError() == GL_NO_ERROR;
     std::cout << "PLAYTEST " << (ok ? "PASS" : "FAIL") << " seed=" << game->map->seed
-              << " time=" << game->elapsed << " kills=" << game->kills << " level=" << game->level
-              << " weapon=" << game->weapon << " HP=" << game->hp << "\n";
+              << " time=" << game->elapsed << " kills=" << game->kills
+              << " level=" << game->Player().level << " weapon=" << game->Player().weapon
+              << " HP=" << game->Player().hp << "\n";
     return ok;
 }
 
@@ -1886,6 +1856,10 @@ void Renderer::ClearMeshCache()
 
 void Renderer::CacheMesh(std::pair<int, int> key, Mesh& mesh)
 {
+    if (auto* root = scene->Find(mesh.actor))
+    {
+        root->active = false;
+    }
     size_t bytes = size_t(mesh.count) * sizeof(Vertex);
 
     if (bytes > MaxCacheBytes)
@@ -1970,5 +1944,74 @@ bool Renderer::CacheTest()
     std::cout
         << "MESH CACHE " << (ok ? "PASS" : "FAIL")
         << ": identical GPU buffers on revisit, no reupload, LRU eviction, seed invalidation\n";
+    return ok;
+}
+
+void Renderer::AttachChunkActors(Mesh& mesh, const ChunkData& data, std::pair<int, int> key)
+{
+    mesh.actor = scene
+                     ->Spawn<Actor>(
+                         0, "Chunk " + std::to_string(key.first) + "," + std::to_string(key.second))
+                     .Id();
+    if (data.objects.empty() && mesh.count > 0)
+    {
+        scene->Spawn<MeshActor>(mesh.actor, "Terrain", mesh.vao, 0, size_t(mesh.count));
+        return;
+    }
+    for (const auto& object : data.objects)
+    {
+        auto& actor =
+            scene->Spawn<MeshActor>(mesh.actor, object.name, mesh.vao, object.first, object.count);
+        actor.position = object.origin;
+        actor.meshOrigin = object.origin;
+    }
+}
+
+bool Renderer::SceneRenderTest()
+{
+    MeshActor* lantern = nullptr;
+    for (auto& actor : scene->Query<MeshActor>())
+    {
+        if (actor.Name() == "Lantern")
+        {
+            lantern = &actor;
+            break;
+        }
+    }
+    if (!lantern)
+    {
+        return false;
+    }
+    auto pixels = [&]()
+    {
+        Draw();
+        std::vector<unsigned char> rgb(size_t(width) * height * 3);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glReadBuffer(GL_BACK);
+        glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+        glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        return rgb;
+    };
+    auto reference = pixels();
+    auto uploads = generatedChunks;
+    GLuint buffer = lantern->buffer;
+    auto original = lantern->position;
+    lantern->position.x += 4;
+    auto moved = pixels();
+    lantern->position = original;
+    lantern->visible = false;
+    auto hidden = pixels();
+    lantern->visible = true;
+    auto* parent = scene->Find(lantern->Parent());
+    parent->visible = false;
+    auto groupHidden = pixels();
+    parent->visible = true;
+    auto restored = pixels();
+    bool ok = reference != moved && reference != hidden && reference != groupHidden &&
+              reference == restored && uploads == generatedChunks && glIsVertexArray(buffer) &&
+              glGetError() == GL_NO_ERROR;
+    std::cout << "SCENE RENDER " << (ok ? "PASS" : "FAIL")
+              << ": independent object transform/visibility, inherited visibility, unchanged "
+                 "cached GPU mesh\n";
     return ok;
 }

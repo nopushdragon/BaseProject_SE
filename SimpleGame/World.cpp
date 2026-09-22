@@ -273,6 +273,7 @@ namespace proto
             for (int ix = 0; ix < ChunkSize; ++ix)
             {
                 float x = ox + ix, z = oz + iz, t = .92f + Rand(rng) * .13f;
+                MeshSection tile(result, "Terrain / water", {x, 0, z});
                 bool path = Path(x + .5f, z + .5f);
                 V3 color = path ? V3{.43f, .43f, .35f} : V3{.26f, .33f, .18f};
                 auto height = [](float xx, float zz)
@@ -314,6 +315,7 @@ namespace proto
                 continue;
             }
 
+            MeshSection grass(result, "Grass patch", {x, Ground(x, z), z});
             float y = Ground(x, z), s = .15f + Rand(rng) * .34f;
             V3 color{.29f + Rand(rng) * .13f, .37f + Rand(rng) * .12f, .17f};
 
@@ -341,6 +343,7 @@ namespace proto
                 continue;
             }
 
+            MeshSection tree(result, "Tree", {x, Ground(x, z), z});
             Tree(g, x, z, size, rng);
             result.obstacles.push_back({x, z, .20f * size});
         }
@@ -354,6 +357,7 @@ namespace proto
                 continue;
             }
 
+            MeshSection rock(result, "Rock", {x, Ground(x, z), z});
             // Name each draw so its random sequence is independent of argument evaluation order.
             float radius = .15f + Rand(rng) * .4f, height = .2f + Rand(rng) * .3f;
             Cone(g, {x, Ground(x, z), z}, radius, height, {.37f, .40f, .32f}, 6, 2);
@@ -364,16 +368,30 @@ namespace proto
         {
             if (int(std::floor(h.x / 16)) == cx && int(std::floor(h.z / 16)) == cz)
             {
+                MeshSection house(result, "House", {h.x, Ground(h.x, h.z), h.z});
                 Building(g, h);
             }
         }
 
         if (cx == 0 && cz == 0)
         {
-            Bridge(g);
-            Lantern(g, 2.5f, 3.1f);
-            Lantern(g, 3, -4);
-            Lantern(g, 10, -2);
+            {
+                MeshSection bridge(result, "Bridge", {0, 0, 8});
+                Bridge(g);
+            }
+            {
+                MeshSection lamp(result, "Lantern", {2.5f, 0, 3.1f});
+                Lantern(g, 2.5f, 3.1f);
+            }
+            {
+                MeshSection lamp(result, "Lantern", {3, 0, -4});
+                Lantern(g, 3, -4);
+            }
+            {
+                MeshSection lamp(result, "Lantern", {10, 0, -2});
+                Lantern(g, 10, -2);
+            }
+            MeshSection board(result, "Noticeboard", {5, 0, 1});
             // Village noticeboard.
             Box(g, {4, 0, 1}, {.15f, 2.1f, .15f}, {.23f, .17f, .10f}, 4);
             Box(g, {6, 0, 1}, {.15f, 2.1f, .15f}, {.23f, .17f, .10f}, 4);
@@ -384,8 +402,12 @@ namespace proto
 
         if (cx == -1 && cz == -1)
         {
-            Lantern(g, -4, -1);
+            {
+                MeshSection lamp(result, "Lantern", {-4, 0, -1});
+                Lantern(g, -4, -1);
+            }
 
+            MeshSection furniture(result, "Bench and stones", {-5, 0, -3});
             for (int i = 0; i < 5; ++i)
             {
                 Box(g, {-5.8f + i * .5f, 0, -1.9f}, {.36f, .40f, .42f}, {.38f, .37f, .30f}, 2);

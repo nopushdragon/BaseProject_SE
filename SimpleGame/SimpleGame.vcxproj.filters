@@ -83,4 +83,4 @@
       <Filter>소스 파일\Shaders</Filter>
     </None>
   </ItemGroup>
-</Project>
+<ItemGroup><ClCompile Include="Actor.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="SceneGraph.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="GameActors.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="FarmingMap.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="GameplayWorld.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="GameplayUpdate.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="CombatSystem.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="PickupSystem.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="GameplayTests.cpp"><Filter>소스 파일</Filter></ClCompile><ClInclude Include="Actor.h"><Filter>헤더 파일</Filter></ClInclude><ClInclude Include="SceneGraph.h"><Filter>헤더 파일</Filter></ClInclude><ClInclude Include="GameActors.h"><Filter>헤더 파일</Filter></ClInclude><ClInclude Include="FarmingMap.h"><Filter>헤더 파일</Filter></ClInclude><ClInclude Include="GameplayWorld.h"><Filter>헤더 파일</Filter></ClInclude></ItemGroup></Project>

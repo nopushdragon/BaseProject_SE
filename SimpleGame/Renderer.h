@@ -24,6 +24,12 @@ public:
     void Resize(int width, int height);
     void Update(float seconds, float dx, float dz);
     void Draw();
+
+    uint64_t DrawCalls() const
+    {
+        return drawCalls;
+    }
+
     void Command(unsigned char key);
     bool Capture(const std::string& filename);
     bool SelfTest();
@@ -40,13 +46,16 @@ private:
         GLuint vao = 0, vbo = 0;
         GLsizei count = 0;
         std::vector<proto::Obstacle> obstacles;
+        proto::ActorId actor = 0;
     };
 
     Mesh Upload(const proto::Geometry& vertices, bool dynamic = false);
+    void AttachChunkActors(Mesh& mesh, const proto::ChunkData& data, std::pair<int, int> key);
     void Release(Mesh& mesh);
     void CacheMesh(std::pair<int, int> key, Mesh& mesh);
     void ClearMeshCache();
     bool CacheTest();
+    bool SceneRenderTest();
 
     struct CachedMesh
     {
@@ -63,11 +72,15 @@ private:
     void DrainStreaming();
     bool CanMove(float x, float z) const;
     void Actors();
-    void DrawMeshes();
+    void DrawMeshes(GLuint program);
+    void DrawArrays(GLenum mode, GLint first, GLsizei count);
+    uint64_t drawCalls = 0;
     void Overlay();
     void LevelOverlay();
     void ResetLevel(uint32_t seed);
+    std::shared_ptr<proto::SceneGraph> scene = std::make_shared<proto::SceneGraph>();
     std::unique_ptr<proto::LevelOne> game;
+    proto::ActorId previewPlayer = 0;
     proto::M4 currentVP{};
     bool showRange = true;
     GLuint Program(const char* vs, const char* fs);

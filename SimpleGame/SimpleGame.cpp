@@ -17,6 +17,9 @@ but WITHOUT ANY WARRANTY.
 #include <memory>
 #include <string>
 #include <cctype>
+#include <iomanip>
+#include <sstream>
+#include <limits>
 
 namespace
 {
@@ -31,8 +34,37 @@ namespace
     {
         if (renderer && renderer->IsInitialized())
         {
+            static auto sampleStart = Clock::now();
+            static uint64_t frames = 0;
+            static uint64_t totalDraws = 0;
+            static uint64_t minDraws = std::numeric_limits<uint64_t>::max();
+            static uint64_t maxDraws = 0;
+
             renderer->Draw();
             glutSwapBuffers();
+
+            const auto now = Clock::now();
+            const auto draws = renderer->DrawCalls();
+            ++frames;
+            totalDraws += draws;
+            minDraws = (std::min)(minDraws, draws);
+            maxDraws = (std::max)(maxDraws, draws);
+            const double elapsed = std::chrono::duration<double>(now - sampleStart).count();
+
+            if (elapsed >= 1.0)
+            {
+                // Presentation intervals include update, timer and swap waits, not just CPU
+                // rendering.
+                std::ostringstream log;
+                log << std::fixed << std::setprecision(1) << "[PERF] FPS=" << frames / elapsed
+                    << " | frame_ms=" << elapsed * 1000.0 / frames << " | glDraw/frame=" << draws
+                    << " (avg=" << double(totalDraws) / frames << ", min=" << minDraws
+                    << ", max=" << maxDraws << ")";
+                std::cout << log.str() << std::endl;
+                sampleStart = now;
+                frames = totalDraws = maxDraws = 0;
+                minDraws = std::numeric_limits<uint64_t>::max();
+            }
         }
     }
 

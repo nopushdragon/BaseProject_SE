@@ -52,6 +52,9 @@
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PlatformToolset)'=='v143' and !Exists('$(VCTargetsPath)Platforms\$(Platform)\PlatformToolsets\v143\Toolset.props') and Exists('$(VCTargetsPath)Platforms\$(Platform)\PlatformToolsets\v145\Toolset.props')">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
@@ -157,6 +160,11 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Actor.h" />
+    <ClInclude Include="SceneGraph.h" />
+    <ClInclude Include="GameActors.h" />
+    <ClInclude Include="FarmingMap.h" />
+    <ClInclude Include="GameplayWorld.h" />
     <ClInclude Include="LevelOne.h" /><ClInclude Include="Renderer.h" />
     <ClInclude Include="RenderTypes.h" />
     <ClInclude Include="World.h" />
@@ -165,6 +173,15 @@
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Actor.cpp" />
+    <ClCompile Include="SceneGraph.cpp" />
+    <ClCompile Include="GameActors.cpp" />
+    <ClCompile Include="FarmingMap.cpp" />
+    <ClCompile Include="GameplayWorld.cpp" />
+    <ClCompile Include="GameplayUpdate.cpp" />
+    <ClCompile Include="CombatSystem.cpp" />
+    <ClCompile Include="PickupSystem.cpp" />
+    <ClCompile Include="GameplayTests.cpp" />
     <ClCompile Include="LevelOne.cpp" /><ClCompile Include="Renderer.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />

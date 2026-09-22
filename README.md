@@ -18,6 +18,7 @@
 - [메인 스토리·마을·서브 퀘스트·설정 검수 초안](docs/story-draft.md)
 - [전체 게임 기획서 TXT](docs/전체_게임_기획서_초안_v0.1.txt)
 - [레벨 1 조작·수치·생성 규칙·검증](docs/level-one.md)
+- [Actor·SceneGraph 구조와 객체 추가 방법](docs/actor-scene-graph.md)
 - [기존 마을 렌더링 프로토타입](docs/rendering-prototype.md)
 
 ## 빌드와 실행

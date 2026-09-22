@@ -1,0 +1,112 @@
+#pragma once
+#include "RenderTypes.h"
+#include <string>
+
+namespace proto
+{
+    using ActorId = uint64_t;
+    class SceneGraph;
+
+    struct FrameContext
+    {
+        float clock = 0;
+        bool showRange = true;
+        bool cleared = false;
+    };
+
+    class Actor
+    {
+    public:
+
+        explicit Actor(std::string name = "Actor");
+        virtual ~Actor() = default;
+        Actor(const Actor&) = delete;
+        Actor& operator=(const Actor&) = delete;
+
+        ActorId Id() const
+        {
+            return id;
+        }
+
+        ActorId Parent() const
+        {
+            return parent;
+        }
+
+        const std::string& Name() const
+        {
+            return name;
+        }
+
+        V3 WorldPosition() const;
+        void SetWorldPosition(V3 value);
+        M4 WorldMatrix() const;
+
+        virtual void Gather(Geometry& output, const FrameContext& frame) const
+        {
+        }
+
+        // Local transform, inherited through the scene graph.
+        V3 position;
+        float rotationY = 0;
+        V3 scale{1, 1, 1};
+        bool active = true;
+        bool visible = true;
+
+    private:
+
+        friend class SceneGraph;
+        ActorId id = 0, parent = 0;
+        SceneGraph* scene = nullptr;
+        std::string name;
+        std::vector<ActorId> children;
+        bool pendingDestroy = false;
+    };
+
+    class MeshActor : public Actor
+    {
+    public:
+
+        MeshActor(std::string name, uint32_t buffer, size_t first, size_t count)
+            : Actor(std::move(name)), buffer(buffer), first(first), count(count)
+        {
+        }
+
+        // Non-owning slice of an immutable cached GPU mesh. Renderer owns its lifetime.
+        uint32_t buffer;
+        size_t first, count;
+        V3 meshOrigin;
+    };
+
+    class GeometryActor : public Actor
+    {
+    public:
+
+        using Actor::Actor;
+        void Gather(Geometry& output, const FrameContext& frame) const override = 0;
+    };
+
+    class SpriteActor : public GeometryActor
+    {
+    public:
+
+        using GeometryActor::GeometryActor;
+        int facing = 0, frame = 0;
+        V3 tint{1, 1, 1};
+        float spriteScale = 1, material = 8;
+        void Gather(Geometry& output, const FrameContext& frame) const override;
+    };
+
+    void SpriteGeometry(Geometry& output,
+                        V3 position,
+                        int direction,
+                        int row,
+                        V3 tint,
+                        float scale = 1,
+                        float material = 8);
+    void RingGeometry(Geometry& output, V3 position, float radius, V3 color, float thickness);
+    V3 TransformPoint(const M4& matrix, V3 point);
+    M4 LocalMatrix(const Actor& actor);
+    M4 IdentityMatrix();
+    M4 InverseAffine(const M4& matrix);
+} // namespace proto
