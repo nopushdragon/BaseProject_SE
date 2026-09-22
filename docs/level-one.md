@@ -127,4 +127,6 @@ HDR 내부 렌더링, 블룸, 깊이·가장자리 블러, 비네트를 유지�
 
 ### 콘솔 성능 로그
 일반 실행 시 1초마다 `[PERF]` 로그를 출력한다. `FPS`는 실제 화면 교체 횟수 / 경과 시간이며, `frame_ms`는 해당 구간의 평균 프레임 간격이다. 업데이트, 타이머 대기, 버퍼 교체 대기를 포함하므로 GPU 실행 시간 자체는 아니다.
-`glDraw/frame`은 마지막 프레임의 실제 glDrawArrays 호출 횟수이고, 괄호는 최근 구간의 프레임당 평균/최소/최대다. 그림자, 월드, 후처리 패스를 모두 포함한다. 상태 설정인 glDrawBuffer, glBegin/glEnd 기반 HUD, freeglut 비트맵 글자는 제외한다. 새 렌더링 코드는 Renderer::DrawArrays를 통해 제출해야 집계된다. 테스트/캡처 모드는 일반 화면 교체 루프를 거치지 않아 주기 로그를 출력하지 않는다.
+`glDraw/frame`은 마지막 프레임의 실제 glDrawArrays/glDrawArraysInstanced 호출 횟수이고, 괄호는 최근 구간의 프레임당 평균/최소/최대다. 그림자, 월드, 후처리 패스를 모두 포함한다. 상태 설정인 glDrawBuffer, glBegin/glEnd 기반 HUD, freeglut 비트맵 글자는 제외한다. 새 일반 드로우는 Renderer::DrawArrays를 통해 제출하고, 인스턴스 드로우도 호출 지점에서 카운터를 갱신해야 집계된다. 테스트/캡처 모드는 일반 화면 교체 루프를 거치지 않아 주기 로그를 출력하지 않는다.
+
+세션 로그 및 프레임별 CSV 자동 저장, 메시 파일 캐시와 배치의 상세 사항은 [렌더링 배치 보고서](render-batching-report.md)를 참고한다. 테스트/캡처는 1초 FPS 요약 없이 Draw 단위 CSV를 저장한다.

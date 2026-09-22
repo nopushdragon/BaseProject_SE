@@ -60,7 +60,7 @@ namespace
                     << " | frame_ms=" << elapsed * 1000.0 / frames << " | glDraw/frame=" << draws
                     << " (avg=" << double(totalDraws) / frames << ", min=" << minDraws
                     << ", max=" << maxDraws << ")";
-                std::cout << log.str() << std::endl;
+                renderer->LogPerformance(log.str());
                 sampleStart = now;
                 frames = totalDraws = maxDraws = 0;
                 minDraws = std::numeric_limits<uint64_t>::max();

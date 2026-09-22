@@ -69,7 +69,7 @@ namespace proto
         return 20 + (level - 1) * 12;
     }
 
-    void PlayerActor::Gather(Geometry& output, const FrameContext& context) const
+    void PlayerActor::Gather(RenderInstances& output, const FrameContext& context) const
     {
         int row = moving ? 2 + int(walkTime * 9) % 4 : int(context.clock * 1.5f) % 2;
         if (shotVisual > 0)
@@ -84,52 +84,52 @@ namespace proto
         {
             row = 12 + std::min(3, int(deathTime / .22f));
         }
-        SpriteGeometry(output,
-                       {},
-                       facing,
-                       row,
-                       invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
+        EmitSpriteInstance(output,
+                           {},
+                           facing,
+                           row,
+                           invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
         if (context.showRange && !dead && !context.cleared)
         {
-            RingGeometry(output, {}, Range, {.30f, .39f, .34f}, .035f);
-            RingGeometry(output, {}, MagnetRange(), {.20f, .37f, .42f}, .025f);
+            EmitRingInstance(output, {}, Range, {.30f, .39f, .34f}, .035f);
+            EmitRingInstance(output, {}, MagnetRange(), {.20f, .37f, .42f}, .025f);
         }
     }
 
-    void EnemyActor::Gather(Geometry& output, const FrameContext& context) const
+    void EnemyActor::Gather(RenderInstances& output, const FrameContext& context) const
     {
-        SpriteGeometry(output,
-                       {},
-                       facing,
-                       (boss ? 24 : 16) + int(context.clock * 6 + spawnIndex) % 4,
-                       flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
-                       boss ? 2.25f : 1.05f);
+        EmitSpriteInstance(output,
+                           {},
+                           facing,
+                           (boss ? 24 : 16) + int(context.clock * 6 + spawnIndex) % 4,
+                           flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
+                           boss ? 2.25f : 1.05f);
         if (windup > 0)
         {
             V3 local = TransformPoint(InverseAffine(WorldMatrix()), strikePosition);
-            RingGeometry(output, local, boss ? 3.6f : 1.5f, {.9f, .17f, .10f}, .11f);
-            RingGeometry(output,
-                         local,
-                         (boss ? 3.6f : 1.5f) * (1 - windup / (boss ? 1.1f : .48f)),
-                         {.8f, .32f, .10f},
-                         .08f);
+            EmitRingInstance(output, local, boss ? 3.6f : 1.5f, {.9f, .17f, .10f}, .11f);
+            EmitRingInstance(output,
+                             local,
+                             (boss ? 3.6f : 1.5f) * (1 - windup / (boss ? 1.1f : .48f)),
+                             {.8f, .32f, .10f},
+                             .08f);
         }
     }
 
-    void ProjectileActor::Gather(Geometry& output, const FrameContext&) const
+    void ProjectileActor::Gather(RenderInstances& output, const FrameContext&) const
     {
-        SpriteGeometry(output, {0, .8f, 0}, 0, 31, {1, 1, 1}, .27f, 9);
+        EmitSpriteInstance(output, {0, .8f, 0}, 0, 31, {1, 1, 1}, .27f, 9);
     }
 
-    void LootActor::Gather(Geometry& output, const FrameContext& context) const
+    void LootActor::Gather(RenderInstances& output, const FrameContext& context) const
     {
         int row = kind == LootKind::Health ? 28 : kind == LootKind::Weapon ? 29 : 30;
-        SpriteGeometry(output,
-                       {0, .12f + std::sin(context.clock * 3 + WorldPosition().x) * .06f, 0},
-                       0,
-                       row,
-                       {1, 1, 1},
-                       .6f,
-                       9);
+        EmitSpriteInstance(output,
+                           {0, .12f + std::sin(context.clock * 3 + WorldPosition().x) * .06f, 0},
+                           0,
+                           row,
+                           {1, 1, 1},
+                           .6f,
+                           9);
     }
 } // namespace proto

@@ -72,7 +72,7 @@ world.scene->FlushDestroyed();
 // world.scene->Find(enemyId)는 nullptr이다.
 ```
 
-새 동적 표현은 GeometryActor를 상속해 로컬 좌표의 Gather를 구현한다. 렌더러가 월드 변환을 적용하므로 렌더러에 새 타입 분기문을 추가하지 않는다. 공통 시스템에 해당하지 않는 새 행동은 별도 시스템에서 해당 Actor 타입을 조회해 갱신한다.
+새 동적 표현은 GeometryActor를 상속해 Gather(RenderInstances&, ...)에서 EmitSpriteInstance/EmitRingInstance로 로컬 인스턴스 정보를 출력한다. 정점 자체는 파일 캐시에서 로드한 공유 프리미티브를 사용한다. 렌더러가 월드 변환을 적용하므로 렌더러에 새 타입 분기문을 추가하지 않는다. 공통 시스템에 해당하지 않는 새 행동은 별도 시스템에서 해당 Actor 타입을 조회해 갱신한다.
 
 ## 메시 캐시와 렌더링
 
@@ -101,3 +101,8 @@ world.scene->FlushDestroyed();
 .\x64\Release\SimpleGame.exe --hidden --self-test
 .\x64\Release\SimpleGame.exe --hidden --playtest --seed 911
 ```
+
+
+## 렌더링 배치 변경 (2026-09-22)
+
+MeshActor의 원본 청크 GPU 캐시는 유지하며, 실제 제출에는 Renderer의 병합 배치를 사용한다. 표시·변환·스트리밍 변경 시 병합 배치를 재구축하므로 원본 메시 업로드가 없어도 배치 업로드는 발생할 수 있다. 자세한 비용과 확장 방법은 [렌더링 배치 보고서](render-batching-report.md)를 따른다.

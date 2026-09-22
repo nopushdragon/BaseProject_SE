@@ -31,3 +31,7 @@ ipch/
 !.env.example
 *.pem
 *.key
+
+# Runtime mesh cache and profiling captures
+**/MeshCache/
+**/Logs/

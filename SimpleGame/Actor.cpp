@@ -82,34 +82,44 @@ namespace proto
                        : value;
     }
 
-    void SpriteGeometry(
-        Geometry& output, V3 p, int dir, int row, V3 tint, float scale, float material)
+    void EmitSpriteInstance(
+        RenderInstances& output, V3 p, int dir, int row, V3 tint, float scale, float material)
     {
         float u0 = (dir * 32 + .5f) / 256, u1 = (dir * 32 + 31.5f) / 256;
         float v0 = (row * 48 + .5f) / float(SpriteHeight * SpriteRows),
               v1 = (row * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
-        float w = .86f * scale, h = 2.65f * scale, base = p.y - .28f * scale;
-        Vertex a{{p.x - w, base, p.z}, {0, 0, 1}, tint, u0, v1, material};
-        Vertex b{{p.x + w, base, p.z}, {0, 0, 1}, tint, u1, v1, material};
-        Vertex c{{p.x + w, base + h, p.z}, {0, 0, 1}, tint, u1, v0, material};
-        Vertex d{{p.x - w, base + h, p.z}, {0, 0, 1}, tint, u0, v0, material};
-        output.insert(output.end(), {a, b, c, a, c, d});
+        RenderInstance instance;
+        instance.model = IdentityMatrix();
+        instance.model.v[0] = instance.model.v[5] = instance.model.v[10] = scale;
+        instance.model.v[12] = p.x;
+        instance.model.v[13] = p.y;
+        instance.model.v[14] = p.z;
+        instance.color = tint;
+        instance.uv[0] = u0;
+        instance.uv[1] = v0;
+        instance.uv[2] = u1;
+        instance.uv[3] = v1;
+        instance.parameters[0] = material;
+        output.push_back(instance);
     }
 
-    void RingGeometry(Geometry& output, V3 p, float radius, V3 color, float thickness)
+    void EmitRingInstance(RenderInstances& output, V3 p, float radius, V3 color, float thickness)
     {
-        p.y += .045f;
-        for (int i = 0; i < 96; i++)
-        {
-            float a = i * 2 * Pi / 96, b = (i + 1) * 2 * Pi / 96;
-            V3 A{std::cos(a), 0, std::sin(a)}, B{std::cos(b), 0, std::sin(b)};
-            float inner = std::max(0.f, radius - thickness);
-            Quad(output, p + A * radius, p + B * radius, p + B * inner, p + A * inner, color, 6);
-        }
+        RenderInstance instance;
+        instance.model = IdentityMatrix();
+        instance.model.v[12] = p.x;
+        instance.model.v[13] = p.y + .045f;
+        instance.model.v[14] = p.z;
+        instance.color = color;
+        instance.parameters[0] = 6;
+        instance.parameters[1] = radius;
+        instance.parameters[2] = thickness;
+        instance.parameters[3] = 1;
+        output.push_back(instance);
     }
 
-    void SpriteActor::Gather(Geometry& output, const FrameContext&) const
+    void SpriteActor::Gather(RenderInstances& output, const FrameContext&) const
     {
-        SpriteGeometry(output, {}, facing, frame, tint, spriteScale, material);
+        EmitSpriteInstance(output, {}, facing, frame, tint, spriteScale, material);
     }
 } // namespace proto

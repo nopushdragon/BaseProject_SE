@@ -39,7 +39,7 @@ namespace proto
         float MagnetRange() const;
         float MoveSpeed() const;
         int NextXp() const;
-        void Gather(Geometry& output, const FrameContext& context) const override;
+        void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
 
     class EnemyActor : public GeometryActor
@@ -68,7 +68,7 @@ namespace proto
         V3 strikePosition;
         int facing;
         bool boss;
-        void Gather(Geometry& output, const FrameContext& context) const override;
+        void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
 
     class ProjectileActor : public GeometryActor
@@ -85,7 +85,7 @@ namespace proto
         V3 direction;
         float remaining, damage;
         ActorId target;
-        void Gather(Geometry& output, const FrameContext& context) const override;
+        void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
     enum class LootKind
     {
@@ -105,6 +105,6 @@ namespace proto
 
         LootKind kind;
         int value;
-        void Gather(Geometry& output, const FrameContext& context) const override;
+        void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
 } // namespace proto

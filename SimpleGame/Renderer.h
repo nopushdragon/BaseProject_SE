@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 #include <future>
+#include <fstream>
 
 class Renderer
 {
@@ -30,6 +31,7 @@ public:
         return drawCalls;
     }
 
+    void LogPerformance(const std::string& message);
     void Command(unsigned char key);
     bool Capture(const std::string& filename);
     bool SelfTest();
@@ -47,6 +49,7 @@ private:
         GLsizei count = 0;
         std::vector<proto::Obstacle> obstacles;
         proto::ActorId actor = 0;
+        std::shared_ptr<const proto::Geometry> cpu;
     };
 
     Mesh Upload(const proto::Geometry& vertices, bool dynamic = false);
@@ -56,6 +59,7 @@ private:
     void ClearMeshCache();
     bool CacheTest();
     bool SceneRenderTest();
+    bool BatchTest();
 
     struct CachedMesh
     {
@@ -92,6 +96,27 @@ private:
     static constexpr size_t MaxChunkJobs = 2;
     size_t generatedChunks = 0, discardedChunks = 0;
     Mesh actors;
+    Mesh ringPrimitive, staticBatch;
+    GLuint instanceBuffers[2] = {};
+    proto::RenderInstances frameInstances, spriteInstances, ringInstances;
+
+    struct BatchEntry
+    {
+        GLuint buffer;
+        size_t first, count;
+        proto::M4 model;
+    };
+
+    std::vector<BatchEntry> batchEntries;
+    void InitializeBatches();
+    void PrepareStaticBatch();
+    void UploadInstances(Mesh& mesh, GLuint buffer, const proto::RenderInstances& instances);
+    bool staticBatchDirty = true;
+    uint64_t batchRebuilds = 0, staticUploadBytes = 0, instanceUploadBytes = 0;
+    uint64_t profileFrame = 0, shadowCalls = 0, worldCalls = 0;
+    double prepareMs = 0;
+    std::ofstream profileLog;
+    std::ofstream frameLog;
     GLuint worldProgram = 0, shadowProgram = 0, postProgram = 0, atmosphereProgram = 0,
            bloomProgram = 0, atlas = 0;
     GLuint sceneFbo = 0, sceneColor = 0, sceneDepth = 0, shadowFbo = 0, shadowDepth = 0,

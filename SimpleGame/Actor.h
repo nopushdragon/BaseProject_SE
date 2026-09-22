@@ -7,6 +7,18 @@ namespace proto
     using ActorId = uint64_t;
     class SceneGraph;
 
+    // Immutable primitive geometry; only these parameters change per frame.
+    struct RenderInstance
+    {
+        M4 model;
+        V3 color{1, 1, 1};
+        float uv[4] = {0, 0, 1, 1};
+        // material, outer radius, thickness, primitive kind (0 sprite, 1 ring)
+        float parameters[4] = {8, 0, 0, 0};
+    };
+
+    using RenderInstances = std::vector<RenderInstance>;
+
     struct FrameContext
     {
         float clock = 0;
@@ -42,7 +54,7 @@ namespace proto
         void SetWorldPosition(V3 value);
         M4 WorldMatrix() const;
 
-        virtual void Gather(Geometry& output, const FrameContext& frame) const
+        virtual void Gather(RenderInstances& output, const FrameContext& frame) const
         {
         }
 
@@ -83,7 +95,7 @@ namespace proto
     public:
 
         using Actor::Actor;
-        void Gather(Geometry& output, const FrameContext& frame) const override = 0;
+        void Gather(RenderInstances& output, const FrameContext& frame) const override = 0;
     };
 
     class SpriteActor : public GeometryActor
@@ -94,17 +106,18 @@ namespace proto
         int facing = 0, frame = 0;
         V3 tint{1, 1, 1};
         float spriteScale = 1, material = 8;
-        void Gather(Geometry& output, const FrameContext& frame) const override;
+        void Gather(RenderInstances& output, const FrameContext& frame) const override;
     };
 
-    void SpriteGeometry(Geometry& output,
-                        V3 position,
-                        int direction,
-                        int row,
-                        V3 tint,
-                        float scale = 1,
-                        float material = 8);
-    void RingGeometry(Geometry& output, V3 position, float radius, V3 color, float thickness);
+    void EmitSpriteInstance(RenderInstances& output,
+                            V3 position,
+                            int direction,
+                            int row,
+                            V3 tint,
+                            float scale = 1,
+                            float material = 8);
+    void EmitRingInstance(
+        RenderInstances& output, V3 position, float radius, V3 color, float thickness);
     V3 TransformPoint(const M4& matrix, V3 point);
     M4 LocalMatrix(const Actor& actor);
     M4 IdentityMatrix();

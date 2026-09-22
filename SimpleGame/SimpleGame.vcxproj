@@ -183,6 +183,7 @@
     <ClCompile Include="PickupSystem.cpp" />
     <ClCompile Include="GameplayTests.cpp" />
     <ClCompile Include="LevelOne.cpp" /><ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="RenderBatch.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />
     <ClCompile Include="SimpleGame.cpp" />

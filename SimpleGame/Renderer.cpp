@@ -134,6 +134,10 @@ Renderer::Mesh Renderer::Upload(const Geometry& v, bool dynamic)
 {
     Mesh mesh;
     mesh.count = GLsizei(v.size());
+    if (!dynamic)
+    {
+        mesh.cpu = std::make_shared<const Geometry>(v);
+    }
     glGenVertexArrays(1, &mesh.vao);
     glGenBuffers(1, &mesh.vbo);
     glBindVertexArray(mesh.vao);
@@ -160,6 +164,7 @@ Renderer::Mesh Renderer::Upload(const Geometry& v, bool dynamic)
 
 void Renderer::Release(Mesh& m)
 {
+    staticBatchDirty = true;
     if (m.actor)
     {
         scene->Destroy(m.actor);
@@ -350,7 +355,7 @@ Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), heig
             }
         }
         DrainStreaming();
-        actors = Upload({}, true);
+        InitializeBatches();
         initialized = true;
     }
     catch (const std::exception& e)
@@ -391,6 +396,11 @@ void Renderer::Shutdown()
     chunks.clear();
     ClearMeshCache();
     Release(actors);
+    Release(ringPrimitive);
+    Release(staticBatch);
+    glDeleteBuffers(2, instanceBuffers);
+    instanceBuffers[0] = instanceBuffers[1] = 0;
+    batchEntries.clear();
     DestroyTargets();
 
     if (shadowFbo)
@@ -899,7 +909,9 @@ void Renderer::Actors()
                                         int(std::floor(p.z / ChunkSize))}) != 0;
         }
     }
-    Geometry vertices;
+    frameInstances.clear();
+    spriteInstances.clear();
+    ringInstances.clear();
     FrameContext frame{clock, showRange, game && game->cleared};
     for (const auto& actor : scene->Query<GeometryActor>())
     {
@@ -907,18 +919,18 @@ void Renderer::Actors()
         {
             continue;
         }
-        size_t first = vertices.size();
-        actor.Gather(vertices, frame);
+        size_t first = frameInstances.size();
+        actor.Gather(frameInstances, frame);
         M4 world = actor.WorldMatrix();
-        for (size_t i = first; i < vertices.size(); i++)
+        for (size_t i = first; i < frameInstances.size(); ++i)
         {
-            vertices[i].p = TransformPoint(world, vertices[i].p);
+            auto& instance = frameInstances[i];
+            instance.model = Multiply(world, instance.model);
+            (instance.parameters[3] == 0 ? spriteInstances : ringInstances).push_back(instance);
         }
     }
-    glBindBuffer(GL_ARRAY_BUFFER, actors.vbo);
-    glBufferData(
-        GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex), vertices.data(), GL_DYNAMIC_DRAW);
-    actors.count = GLsizei(vertices.size());
+    UploadInstances(actors, instanceBuffers[0], spriteInstances);
+    UploadInstances(ringPrimitive, instanceBuffers[1], ringInstances);
 }
 
 void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
@@ -928,52 +940,27 @@ void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
 
 void Renderer::DrawMeshes(GLuint program)
 {
-    GLuint currentBuffer = 0;
-    size_t first = 0, count = 0;
-    M4 currentModel = IdentityMatrix();
-    auto flush = [&]()
+    UniformMatrix(program, "u_Model", IdentityMatrix());
+    IntUniform(program, "u_Instanced", 0);
+    if (staticBatch.count)
     {
-        if (!count)
+        glBindVertexArray(staticBatch.vao);
+        DrawArrays(GL_TRIANGLES, 0, staticBatch.count);
+    }
+    IntUniform(program, "u_Instanced", 1);
+    auto submit = [&](const Mesh& mesh, size_t count)
+    {
+        if (count == 0)
         {
             return;
         }
-        UniformMatrix(program, "u_Model", currentModel);
-        glBindVertexArray(currentBuffer);
-        DrawArrays(GL_TRIANGLES, GLint(first), GLsizei(count));
+        glBindVertexArray(mesh.vao);
+        ++drawCalls;
+        glDrawArraysInstanced(GL_TRIANGLES, 0, mesh.count, GLsizei(count));
     };
-    scene->Visit(
-        [&](const Actor& actor, const M4& world)
-        {
-            const auto* mesh = dynamic_cast<const MeshActor*>(&actor);
-            if (!mesh || mesh->count == 0)
-            {
-                return;
-            }
-            M4 origin = IdentityMatrix();
-            origin.v[12] = -mesh->meshOrigin.x;
-            origin.v[13] = -mesh->meshOrigin.y;
-            origin.v[14] = -mesh->meshOrigin.z;
-            M4 model = Multiply(world, origin);
-            // Neighboring unmodified actors share one cached draw call. Editing one actor
-            // splits only its range, without regenerating or uploading the chunk mesh.
-            if (mesh->buffer == currentBuffer && mesh->first == first + count &&
-                std::memcmp(model.v, currentModel.v, sizeof(model.v)) == 0)
-            {
-                count += mesh->count;
-            }
-            else
-            {
-                flush();
-                currentBuffer = mesh->buffer;
-                first = mesh->first;
-                count = mesh->count;
-                currentModel = model;
-            }
-        });
-    flush();
-    UniformMatrix(program, "u_Model", IdentityMatrix());
-    glBindVertexArray(actors.vao);
-    DrawArrays(GL_TRIANGLES, 0, actors.count);
+    submit(actors, spriteInstances.size());
+    submit(ringPrimitive, ringInstances.size());
+    IntUniform(program, "u_Instanced", 0);
 }
 
 void Renderer::DrawArrays(GLenum mode, GLint first, GLsizei count)
@@ -991,7 +978,13 @@ void Renderer::Draw()
         return;
     }
 
+    const auto prepareStart = std::chrono::steady_clock::now();
+    instanceUploadBytes = staticUploadBytes = 0;
+    PrepareStaticBatch();
     Actors();
+    prepareMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - prepareStart)
+            .count();
     V3 eye = cameraTarget + V3{0, 25, 31};
     M4 view = LookAt(eye, cameraTarget);
     float span = viewSpan, aspect = float(width) / height;
@@ -1016,6 +1009,7 @@ void Renderer::Draw()
     glUniform1f(glGetUniformLocation(shadowProgram, "u_Time"), clock);
     IntUniform(shadowProgram, "u_Atlas", 0);
     DrawMeshes(shadowProgram);
+    shadowCalls = drawCalls;
     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
     glViewport(0, 0, width, height);
     glClearColor(.175f, .215f, .205f, 1);
@@ -1031,6 +1025,7 @@ void Renderer::Draw()
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, shadowDepth);
     DrawMeshes(worldProgram);
+    worldCalls = drawCalls - shadowCalls;
     glDisable(GL_DEPTH_TEST);
     glBindVertexArray(emptyVao);
     // Render-result atmosphere pass: reconstruct world positions from orthographic depth.
@@ -1105,6 +1100,32 @@ void Renderer::Draw()
     glBindVertexArray(emptyVao);
     DrawArrays(GL_TRIANGLES, 0, 3);
     Overlay();
+    if (frameLog)
+    {
+        auto finished = std::chrono::steady_clock::now();
+        double renderMs =
+            std::chrono::duration<double, std::milli>(finished - prepareStart).count();
+        double monotonicMs =
+            std::chrono::duration<double, std::milli>(finished.time_since_epoch()).count();
+        size_t sourceBytes = cacheBytes;
+        for (const auto& entry : chunks)
+        {
+            sourceBytes += size_t(entry.second.count) * sizeof(Vertex);
+        }
+        frameLog << ++profileFrame << ',' << clock << ',' << drawCalls << ',' << shadowCalls << ','
+                 << worldCalls << ',' << drawCalls - shadowCalls - worldCalls << ','
+                 << spriteInstances.size() << ',' << ringInstances.size() << ','
+                 << instanceUploadBytes << ',' << staticUploadBytes << ',' << batchRebuilds << ','
+                 << staticBatch.count << ',' << prepareMs << ',' << renderMs << ',' << std::fixed
+                 << monotonicMs << ',' << generatedChunks << ',' << cacheHits << ',' << sourceBytes
+                 << ',' << size_t(staticBatch.count) * sizeof(Vertex) << ',' << width << ','
+                 << height << ',' << bloom << ',' << (game ? game->map->seed : 0) << ',' << fog
+                 << ',' << blur << ',' << vignette << ',' << exposure << '\n';
+        if (profileFrame % 60 == 0)
+        {
+            frameLog.flush();
+        }
+    }
 }
 
 void Renderer::Overlay()
@@ -1773,7 +1794,7 @@ bool Renderer::LevelTest()
     {
         return false;
     }
-    bool ok = LevelOne::SelfTest() && CacheTest() && SceneRenderTest();
+    bool ok = LevelOne::SelfTest() && CacheTest() && SceneRenderTest() && BatchTest();
     auto seed = game->map->seed;
     for (int i = 0; i < 180; i++)
     {
