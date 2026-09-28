@@ -28,7 +28,7 @@ def analyze(path):
     if not rows:
         raise ValueError(f"No complete samples: {path}")
     metrics = {}
-    for key in ("draw_calls", "prepare_cpu_ms", "render_cpu_ms", "instance_upload_bytes",
+    for key in ("draw_calls", "ui_calls", "prepare_cpu_ms", "render_cpu_ms", "instance_upload_bytes",
                 "static_upload_bytes", "source_mesh_bytes", "static_batch_bytes"):
         if key in rows[0]:
             values = [row[key] for row in rows]

@@ -28,16 +28,25 @@ namespace proto
         }
     } // namespace
 
-    FarmingMap::FarmingMap(uint32_t seedValue) : seed(seedValue)
+    FarmingMap::FarmingMap(uint32_t seedValue, bool campaignWorld, int dungeonRegion)
+        : seed(seedValue), campaign(campaignWorld), dungeon(dungeonRegion >= 0),
+          campaignRegion(dungeonRegion)
     {
-        uint32_t rng = seed;
-        for (int z = 0; z < Size; z++)
+        dimension = campaign && !dungeon ? 201 : Size;
+        blocked.resize(dimension * dimension);
+        if (campaign)
         {
-            for (int x = 0; x < Size; x++)
+            GenerateCampaign();
+            return;
+        }
+        uint32_t rng = seed;
+        for (int z = 0; z < dimension; z++)
+        {
+            for (int x = 0; x < dimension; x++)
             {
-                int index = z * Size + x;
+                int index = z * dimension + x;
                 V3 p = Center(index);
-                bool border = x == 0 || z == 0 || x == Size - 1 || z == Size - 1;
+                bool border = x == 0 || z == 0 || x == dimension - 1 || z == dimension - 1;
                 bool corridor =
                     std::abs(p.x) < 4 || std::abs(p.z - 12) < 3 || std::abs(p.z + 8) < 3;
                 bool room = Distance(p, start) < 7 || Distance(p, bossRoom) < 9;
@@ -46,7 +55,7 @@ namespace proto
         }
         // Only retain floor connected to the start. Never spawn in a discarded pocket.
         auto connected = Distances(start);
-        for (int i = 0; i < Size * Size; i++)
+        for (int i = 0; i < dimension * dimension; i++)
         {
             if (connected[i] < 0)
             {
@@ -57,24 +66,25 @@ namespace proto
 
     int FarmingMap::Cell(float x, float z) const
     {
-        int ix = int(std::floor(x / CellSize + .5f)) + Size / 2;
-        int iz = int(std::floor(z / CellSize + .5f)) + Size / 2;
-        if (ix < 0 || iz < 0 || ix >= Size || iz >= Size)
+        int ix = int(std::floor(x / CellSize + .5f)) + dimension / 2;
+        int iz = int(std::floor(z / CellSize + .5f)) + dimension / 2;
+        if (ix < 0 || iz < 0 || ix >= dimension || iz >= dimension)
         {
             return -1;
         }
-        return iz * Size + ix;
+        return iz * dimension + ix;
     }
 
     V3 FarmingMap::Center(int cell) const
     {
-        return {
-            float(cell % Size - Size / 2) * CellSize, 0, float(cell / Size - Size / 2) * CellSize};
+        return {float(cell % dimension - dimension / 2) * CellSize,
+                0,
+                float(cell / dimension - dimension / 2) * CellSize};
     }
 
     bool FarmingMap::Open(int x, int z) const
     {
-        return x >= 0 && z >= 0 && x < Size && z < Size && !blocked[z * Size + x];
+        return x >= 0 && z >= 0 && x < dimension && z < dimension && !blocked[z * dimension + x];
     }
 
     bool FarmingMap::CanStand(V3 p, float r) const
@@ -106,10 +116,9 @@ namespace proto
         return true;
     }
 
-    std::array<int, FarmingMap::Size * FarmingMap::Size> FarmingMap::Distances(V3 from) const
+    std::vector<int> FarmingMap::Distances(V3 from) const
     {
-        std::array<int, Size * Size> distances;
-        distances.fill(-1);
+        std::vector<int> distances(dimension * dimension, -1);
         int first = Cell(from.x, from.z);
         if (first < 0 || blocked[first])
         {
@@ -122,7 +131,7 @@ namespace proto
         {
             int current = queue.front();
             queue.pop();
-            int x = current % Size, z = current / Size;
+            int x = current % dimension, z = current / dimension;
             const int dx[] = {1, -1, 0, 0}, dz[] = {0, 0, 1, -1};
             for (int d = 0; d < 4; d++)
             {
@@ -131,7 +140,7 @@ namespace proto
                 {
                     continue;
                 }
-                int next = Z * Size + X;
+                int next = Z * dimension + X;
                 if (distances[next] >= 0)
                 {
                     continue;
@@ -146,7 +155,7 @@ namespace proto
     bool FarmingMap::Connected() const
     {
         auto distances = Distances(start);
-        for (int i = 0; i < Size * Size; i++)
+        for (int i = 0; i < dimension * dimension; i++)
         {
             if (!blocked[i] && (distances[i] < 0 || !CanStand(Center(i))))
             {
@@ -159,13 +168,17 @@ namespace proto
 
     ChunkData FarmingMap::Build(int cx, int cz) const
     {
+        if (campaign)
+        {
+            return BuildCampaign(cx, cz);
+        }
         ChunkData data;
         auto& g = data.vertices;
-        for (int z = -12; z < Size + 12; z++)
+        for (int z = -12; z < dimension + 12; z++)
         {
-            for (int x = -12; x < Size + 12; x++)
+            for (int x = -12; x < dimension + 12; x++)
             {
-                V3 p{float(x - Size / 2) * CellSize, 0, float(z - Size / 2) * CellSize};
+                V3 p{float(x - dimension / 2) * CellSize, 0, float(z - dimension / 2) * CellSize};
                 if (int(std::floor(p.x / ChunkSize)) != cx ||
                     int(std::floor(p.z / ChunkSize)) != cz)
                 {

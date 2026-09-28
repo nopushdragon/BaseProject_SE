@@ -1,6 +1,7 @@
 #pragma once
 #include "Actor.h"
 #include <functional>
+#include "BehaviorTree.h"
 
 namespace proto
 {
@@ -12,6 +13,7 @@ namespace proto
         {
         }
 
+        BehaviorTree behavior{true};
         void Animate(float clock, const std::function<bool(V3)>& canMove);
 
     private:
@@ -63,6 +65,10 @@ namespace proto
             position = p;
         }
 
+        BehaviorTree behavior;
+        int species = -1;
+        V3 home;
+        float moveSpeed = 1.65f, attackRange = 1.3f, attackDamage = 9, attackRadius = 1.5f;
         int spawnIndex;
         float hp, maxHp, cooldown, windup, flash;
         V3 strikePosition;

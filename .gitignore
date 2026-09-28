@@ -35,3 +35,6 @@ ipch/
 # Runtime mesh cache and profiling captures
 **/MeshCache/
 **/Logs/
+
+# Player campaign progress
+**/Saves/

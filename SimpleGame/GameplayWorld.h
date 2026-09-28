@@ -13,7 +13,7 @@ namespace proto
         virtual ~GameplayWorld();
         GameplayWorld(const GameplayWorld&) = delete;
         GameplayWorld& operator=(const GameplayWorld&) = delete;
-        void Update(float dt, float dx, float dz, const std::function<bool(V3)>& loaded);
+        virtual void Update(float dt, float dx, float dz, const std::function<bool(V3)>& loaded);
         void ToggleAutoFire();
         PlayerActor& Player();
         const PlayerActor& Player() const;
@@ -62,7 +62,7 @@ namespace proto
         virtual void UpdateScenario(float dt) = 0;
         void GainXp(int amount);
         void Hurt(float amount);
-        void Defeat(EnemyActor& enemy);
+        virtual void Defeat(EnemyActor& enemy);
         void Spawn(bool boss = false);
         void Collect(float dt);
         EnemyActor* Target();
@@ -72,6 +72,6 @@ namespace proto
         uint32_t random = 1;
         int nextId = 1;
         float shotTimer = 0, flowTimer = 0;
-        std::array<int, FarmingMap::Size * FarmingMap::Size> flow{};
+        std::vector<int> flow;
     };
 } // namespace proto

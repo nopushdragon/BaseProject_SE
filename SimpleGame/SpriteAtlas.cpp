@@ -217,7 +217,7 @@ namespace proto
         }
 
         // Enemies are vertical paper figures, authored at eye level in all eight directions.
-        for (int frame = 16; frame < SpriteRows; ++frame)
+        for (int frame = 16; frame < 32; ++frame)
         {
             for (int dir = 0; dir < 8; ++dir)
             {
@@ -297,6 +297,469 @@ namespace proto
                         rgba[offset + 3] = ink.a;
                     }
                 }
+            }
+        }
+
+        // Regional residents: 18 authored costumes, six idle/walk frames, eight views.
+        auto blit = [&](const Cell& c, int row, int dir)
+        {
+            for (int y = 0; y < 48; ++y)
+            {
+                for (int x = 0; x < 32; ++x)
+                {
+                    auto ink = c.pix[y * 32 + x];
+                    int offset = (((row % SpriteRows) * 48 + y) * W + (row / SpriteRows) * 256 +
+                                  dir * 32 + x) *
+                                 4;
+                    rgba[offset] = ink.r;
+                    rgba[offset + 1] = ink.g;
+                    rgba[offset + 2] = ink.b;
+                    rgba[offset + 3] = ink.a;
+                }
+            }
+        };
+        const Ink palettes[] = {{106, 137, 123},
+                                {175, 145, 77},
+                                {135, 92, 64},
+                                {73, 139, 157},
+                                {145, 126, 166},
+                                {154, 115, 81}};
+        const int jobs[] = {0, 1, 2, 3, 4, 5, 6, 2, 7, 8, 9, 10, 0, 11, 12, 5, 3, 5};
+        for (int style = 0; style < 18; ++style)
+        {
+            for (int frame = 0; frame < 6; ++frame)
+            {
+                for (int dir = 0; dir < 8; ++dir)
+                {
+                    Cell c;
+                    bool back = dir >= 3 && dir <= 5, side = dir == 2 || dir == 6;
+                    int sign = dir >= 1 && dir <= 3 ? 1 : dir >= 5 ? -1 : 0;
+                    int job = jobs[style], bob = frame % 2,
+                        stride = frame >= 2 ? (frame == 2   ? 2
+                                               : frame == 4 ? -2
+                                                            : 0)
+                                            : 0;
+                    int center = 16, head = 16 + sign, w = side ? 4 : 6;
+                    Ink cloth = palettes[style / 3],
+                        light{static_cast<unsigned char>(std::min(255, cloth.r + 35)),
+                              static_cast<unsigned char>(std::min(255, cloth.g + 32)),
+                              static_cast<unsigned char>(std::min(255, cloth.b + 24))};
+                    int shortness = job == 4 ? 6 : 0;
+                    c.line(13, 31 + shortness, 13 - stride, 42, 4, Outline);
+                    c.line(19, 31 + shortness, 19 + stride, 42, 4, Outline);
+                    c.line(13, 32 + shortness, 13 - stride, 40, 2, Leather);
+                    c.line(19, 32 + shortness, 19 + stride, 40, 2, Leather);
+                    c.ellipse(center, 28 + bob + shortness / 2, w + 1, 10 - shortness / 2, Outline);
+                    c.rect(center - w, 21 + bob + shortness, w * 2, 15 - shortness, cloth);
+                    c.line(center - w + 2, 22 + bob + shortness, center - w + 1, 34, 2, light);
+                    c.line(center - w,
+                           23 + shortness,
+                           center - w - 2 - stride / 2,
+                           32 + shortness,
+                           3,
+                           cloth);
+                    c.line(center + w,
+                           23 + shortness,
+                           center + w + 2 + stride / 2,
+                           32 + shortness,
+                           3,
+                           cloth);
+                    c.ellipse(head, 15 + bob + shortness, 5, 6, Outline);
+                    c.ellipse(head, 15 + bob + shortness, 4, 5, Skin);
+                    Ink hair = style % 3 == 0   ? Ink{86, 64, 48}
+                               : style % 3 == 1 ? Ink{153, 123, 85}
+                                                : Ink{181, 178, 160};
+                    c.rect(head - 4, 10 + bob + shortness, 8, 3, hair);
+                    if (back)
+                    {
+                        c.ellipse(head, 15 + bob + shortness, 4, 5, hair);
+                    }
+                    else
+                    {
+                        if (!side)
+                        {
+                            c.set(head - 2, 15 + bob + shortness, Outline);
+                        }
+                        c.set(head + 2, 15 + bob + shortness, Outline);
+                    }
+                    if (job == 0 || job == 12) // Scribe / pilgrim: hood and book.
+                    {
+                        c.line(head - 5, 18 + bob, head - 5, 11 + bob, 2, cloth);
+                        c.line(head - 5, 10 + bob, head + 5, 10 + bob, 3, cloth);
+                        if (!back)
+                        {
+                            c.rect(20, 25, 7, 9, Outline);
+                            c.rect(21, 26, 5, 7, {213, 195, 150});
+                            c.line(23, 27, 23, 32, 1, Leather);
+                        }
+                    }
+                    if (job == 1 || job == 9 || job == 10) // Shawls, satchel and herb bundle.
+                    {
+                        c.line(9, 21 + bob, 22, 28 + bob, 4, light);
+                        c.rect(20, 30, 5, 7, Leather);
+                        if (job == 10)
+                        {
+                            c.line(25, 34, 27, 23, 1, {88, 141, 72});
+                            c.ellipse(27, 24, 3, 4, {119, 153, 80});
+                        }
+                    }
+                    if (job == 2) // Cook with tall cap, apron and ladle.
+                    {
+                        c.rect(11, 7 + bob, 10, 5, {229, 219, 180});
+                        c.ellipse(16, 7 + bob, 6, 3, {229, 219, 180});
+                        if (!back)
+                        {
+                            c.rect(12, 23 + bob, 8, 12, {224, 208, 164});
+                        }
+                        c.line(25, 23, 25, 37, 1, Steel);
+                        c.ellipse(25, 23, 2, 3, Steel);
+                    }
+                    if (job == 3 || job == 4)
+                    {
+                        c.rect(head - 7, 10 + bob + shortness, 14, 2, {191, 158, 82});
+                        c.rect(head - 4, 6 + bob + shortness, 8, 4, {172, 135, 64});
+                    }
+                    if (job == 5) // Guard: helmet, spear and shield.
+                    {
+                        c.ellipse(head, 12 + bob, 6, 5, Steel);
+                        if (!back)
+                        {
+                            c.rect(head - 4, 14 + bob, 8, 2, Outline);
+                        }
+                        c.line(27, 12, 27, 43, 1, Leather);
+                        c.line(27, 6, 25, 13, 2, Steel);
+                        c.ellipse(7, 29, 4, 7, Outline);
+                        c.ellipse(7, 29, 3, 6, cloth);
+                        c.line(7, 25, 7, 32, 1, Steel);
+                    }
+                    if (job == 6 || job == 7 ||
+                        job == 11) // Smith / miner / mason: distinct work tools.
+                    {
+                        if (!back)
+                        {
+                            c.rect(12, 24, 8, 13, {76, 55, 41});
+                        }
+                        c.line(25, 22, 24, 39, 2, Leather);
+                        c.rect(job == 7 ? 20 : 22, 20, job == 7 ? 10 : 7, job == 7 ? 2 : 4, Steel);
+                        if (job == 7)
+                        {
+                            c.rect(11, 9 + bob, 10, 4, {109, 94, 62});
+                            c.rect(15, 9 + bob, 3, 3, {254, 214, 104});
+                        }
+                    }
+                    if (job == 8)
+                    {
+                        c.line(26, 9, 26, 43, 2, Leather);
+                        c.ellipse(26, 39, 2, 5, Leather);
+                        c.rect(10, 10 + bob, 12, 2, light);
+                    }
+                    blit(c, 32 + style * 6 + frame, dir);
+                }
+            }
+        }
+        // Different silhouettes, not player recolours. Four species and one boss per region.
+        const int families[] = {0,  1, 2,  3, 4, 5,  6,  7,  8,  9, 10, 11, 12, 13, 14,
+                                15, 7, 16, 0, 2, 10, 17, 11, 14, 1, 4,  10, 13, 16, 18};
+        for (int species = 0; species < 30; ++species)
+        {
+            for (int frame = 0; frame < 6; ++frame)
+            {
+                for (int dir = 0; dir < 8; ++dir)
+                {
+                    Cell c;
+                    int region = species < 24 ? species / 4 : species - 24;
+                    bool boss = species >= 24;
+                    bool back = dir >= 3 && dir <= 5, side = dir == 2 || dir == 6;
+                    int sign = dir >= 1 && dir <= 3 ? 1
+                               : dir >= 5           ? -1
+                                                    : 0,
+                        bob = frame % 2,
+                        stride = frame == 0   ? -2
+                                 : frame == 2 ? 2
+                                              : 0;
+                    int family = families[species], w = side ? 9 : 7;
+                    Ink base = palettes[region],
+                        light{static_cast<unsigned char>(std::min(255, base.r + 45)),
+                              static_cast<unsigned char>(std::min(255, base.g + 35)),
+                              static_cast<unsigned char>(std::min(255, base.b + 30))};
+                    Ink eye = boss ? Ink{255, 86, 61} : Ink{247, 194, 100};
+                    int hx = 16 + sign * 4;
+                    if (family == 0 || family == 1 || family == 6 ||
+                        family == 17) // Wolves, boars and rats.
+                    {
+                        c.ellipse(16, 30 + bob, w + 2, 8, Outline);
+                        c.ellipse(16, 30 + bob, w + 1, 7, base);
+                        for (int n : {-5, 5})
+                        {
+                            c.line(16 + n, 33, 16 + n + stride, 42, 3, base);
+                        }
+                        c.ellipse(hx, 23 + bob, family == 1 ? 7 : 5, 6, Outline);
+                        c.ellipse(hx, 23 + bob, family == 1 ? 6 : 4, 5, base);
+                        c.line(hx - 4, 21, hx - 5, 15, 3, base);
+                        c.line(hx + 4, 21, hx + 5, 15, 3, base);
+                        if (family == 1)
+                        {
+                            c.line(hx - 5, 27, hx - 7, 22, 2, {226, 214, 175});
+                            c.line(hx + 5, 27, hx + 7, 22, 2, {226, 214, 175});
+                        }
+                        if (family == 6)
+                        {
+                            c.line(7, 31, 2, 24, 2, light);
+                        }
+                        if (family == 17)
+                        {
+                            for (int y = 27; y < 37; y += 3)
+                            {
+                                c.rect(11, y, 10, 1, Steel);
+                            }
+                        }
+                    }
+                    else if (family == 2 || family == 8 ||
+                             family == 13) // Arthropods: eight legs / tail / claws.
+                    {
+                        c.ellipse(16, 29 + bob, 7, 8, Outline);
+                        c.ellipse(16, 29 + bob, 6, 7, base);
+                        for (int n = 0; n < 4; ++n)
+                        {
+                            for (int sideSign : {-1, 1})
+                            {
+                                c.line(16 + sideSign * 5,
+                                       26 + n * 3,
+                                       16 + sideSign * 12,
+                                       23 + n * 5 + stride,
+                                       2,
+                                       light);
+                            }
+                        }
+                        if (family == 8)
+                        {
+                            c.line(16, 24, 22, 13, 3, base);
+                            c.line(22, 13, 16, 8, 3, light);
+                        }
+                        if (family == 13)
+                        {
+                            c.ellipse(5, 21 + stride, 4, 5, base);
+                            c.ellipse(27, 21 - stride, 4, 5, base);
+                        }
+                        hx = 16;
+                    }
+                    else if (family == 4 || family == 7 ||
+                             family == 11) // Beak, moth antennae, bat wing fingers.
+                    {
+                        int wing = frame % 2 ? 9 : 4;
+                        c.line(14, 25, 3, 16 + wing, 6, base);
+                        c.line(18, 25, 29, 16 + wing, 6, base);
+                        c.line(3, 16 + wing, 6, 30, 2, light);
+                        c.line(29, 16 + wing, 26, 30, 2, light);
+                        c.ellipse(16, 28 + bob, 5, 9, Outline);
+                        c.ellipse(16, 28 + bob, 4, 8, base);
+                        c.ellipse(hx, 20 + bob, 5, 5, base);
+                        if (family == 4 && !back)
+                        {
+                            c.line(
+                                hx, 22, hx + sign * 5 + (sign == 0 ? 2 : 0), 25, 3, {201, 160, 70});
+                        }
+                        if (family == 7)
+                        {
+                            c.line(12, 19, 9, 12, 1, light);
+                            c.line(20, 19, 23, 12, 1, light);
+                        }
+                        if (family == 11)
+                        {
+                            c.line(12, 18, 11, 11, 3, base);
+                            c.line(20, 18, 21, 11, 3, base);
+                        }
+                    }
+                    else if (family == 12 || family == 15)
+                    {
+                        if (family == 12)
+                        {
+                            c.ellipse(16, 32 + bob, 10, 7, base);
+                            c.ellipse(8, 37, 5, 4, light);
+                            c.ellipse(24, 37, 5, 4, light);
+                            c.ellipse(11, 25, 4, 5, light);
+                            c.ellipse(21, 25, 4, 5, light);
+                        }
+                        else
+                        {
+                            for (int y = 20; y < 41; y += 2)
+                            {
+                                c.ellipse(
+                                    16 + int(std::sin(float(y + frame) * .3f) * 6), y, 4, 3, base);
+                            }
+                            c.ellipse(hx, 19, 5, 4, light);
+                        }
+                    }
+                    else // Stump, scarecrow, golem, armour, ghost, marionette, Arden.
+                    {
+                        int bw = family == 9 ? 9 : family == 3 ? 8 : 6;
+                        c.ellipse(16, 28 + bob, bw + 1, 12, Outline);
+                        c.rect(16 - bw, 20 + bob, bw * 2, 18, base);
+                        c.line(11, 34, 10 - stride, 43, 4, base);
+                        c.line(21, 34, 22 + stride, 43, 4, base);
+                        c.line(16 - bw, 22, 4, frame >= 4 ? 17 : 31 + stride, 3, light);
+                        c.line(16 + bw, 22, 28, frame >= 4 ? 17 : 31 - stride, 3, light);
+                        c.ellipse(hx, 15 + bob, 6, 7, Outline);
+                        c.ellipse(hx, 15 + bob, 5, 6, base);
+                        if (family == 3)
+                        {
+                            c.line(12, 12, 8, 3, 3, base);
+                            c.line(20, 12, 25, 5, 3, base);
+                        }
+                        if (family == 5)
+                        {
+                            c.rect(7, 10, 18, 2, light);
+                            c.rect(11, 5, 10, 5, base);
+                            c.line(16, 27, 16, 44, 2, Leather);
+                        }
+                        if (family == 9)
+                        {
+                            c.rect(10, 24, 12, 8, light);
+                            c.rect(14, 26, 4, 4, {246, 143, 67});
+                        }
+                        if (family == 10)
+                        {
+                            c.rect(10, 12, 12, 3, Steel);
+                            c.line(27, 15, 27, 39, 3, Steel);
+                            c.rect(24, 28, 6, 2, light);
+                        }
+                        if (family == 14)
+                        {
+                            for (int x = 9; x < 24; x += 4)
+                            {
+                                c.line(x, 32, x + stride, 43, 3, light);
+                            }
+                        }
+                        if (family == 16)
+                        {
+                            c.line(4, 10, 4, 29, 1, Steel);
+                            c.line(28, 10, 28, 29, 1, Steel);
+                            c.line(4, 10, 28, 10, 1, Steel);
+                        }
+                        if (family == 18)
+                        {
+                            c.line(8, 13, 5, 4, 3, light);
+                            c.line(24, 13, 27, 4, 3, light);
+                            c.rect(8, 12, 16, 3, {213, 177, 101});
+                            c.rect(12, 25, 8, 12, {86, 46, 62});
+                        }
+                    }
+                    if (!back)
+                    {
+                        int y = (family <= 2 || family == 8 || family == 13 || family == 17) ? 25
+                                : (family == 4 || family == 7 || family == 11 || family == 12 ||
+                                   family == 15)
+                                    ? 20
+                                    : 16;
+                        if (!side)
+                        {
+                            c.rect(hx - 3, y + bob, 2, 2, eye);
+                        }
+                        c.rect(hx + 2, y + bob, 2, 2, eye);
+                    }
+                    else
+                    {
+                        c.line(hx - 2, 18, hx + 2, 21, 2, light);
+                    }
+                    if (boss)
+                    {
+                        c.rect(9, 8, 14, 2, {213, 177, 101});
+                        c.rect(10, 5, 2, 4, eye);
+                        c.rect(20, 5, 2, 4, eye);
+                    }
+                    blit(c, 140 + species * 6 + frame, dir);
+                }
+            }
+        }
+
+        // Quest props have their own silhouettes: no sword placeholder for a cart or letter.
+        for (int item = 0; item < 18; ++item)
+        {
+            for (int dir = 0; dir < 8; ++dir)
+            {
+                Cell c;
+                int region = item % 6;
+                Ink accent = palettes[region];
+                if (item < 6)
+                {
+                    if (region == 0)
+                    {
+                        c.ellipse(8, 39, 4, 4, Outline);
+                        c.ellipse(25, 39, 4, 4, Outline);
+                        c.rect(4, 24, 25, 13, Leather);
+                        c.rect(5, 26, 23, 2, CloakLight);
+                        c.rect(7, 18, 8, 6, {183, 160, 110});
+                        c.rect(18, 17, 8, 7, {141, 140, 99});
+                    }
+                    else if (region == 3)
+                    {
+                        c.rect(7, 22, 18, 18, Outline);
+                        c.rect(9, 24, 14, 14, accent);
+                        c.ellipse(16, 30, 5, 5, Steel);
+                        c.ellipse(16, 30, 2, 2, Outline);
+                        c.line(16, 23, 25, 14, 2, Steel);
+                    }
+                    else
+                    {
+                        c.rect(7, 15, 18, 26, Outline);
+                        c.rect(
+                            9, 17, 14, 22, region == 2 ? Ink{101, 156, 176} : Ink{220, 199, 148});
+                        for (int y = 22; y < 37; y += 5)
+                        {
+                            c.line(12, y, 22, y, 1, Leather);
+                        }
+                        if (region == 5)
+                        {
+                            c.line(13, 33, 21, 24, 2, accent);
+                            c.line(16, 24, 21, 24, 2, accent);
+                        }
+                    }
+                }
+                else if (item < 12)
+                {
+                    if (region == 0 || region == 1)
+                    {
+                        c.line(8, 19, 24, 26, 5, accent);
+                        c.line(24, 24, 19, 39, 5, accent);
+                    }
+                    else if (region == 2)
+                    {
+                        c.line(15, 40, 19, 17, 2, Leather);
+                        for (int y = 18; y < 36; y += 6)
+                        {
+                            c.ellipse(13, y, 4, 2, {128, 167, 87});
+                            c.ellipse(22, y + 3, 4, 2, {102, 145, 74});
+                        }
+                    }
+                    else if (region == 3)
+                    {
+                        c.rect(5, 23, 23, 15, {222, 207, 170});
+                        c.line(5, 23, 16, 32, 1, Leather);
+                        c.line(28, 23, 16, 32, 1, Leather);
+                    }
+                    else if (region == 4)
+                    {
+                        c.rect(7, 18, 7, 22, Steel);
+                        c.rect(18, 20, 7, 22, accent);
+                    }
+                    else
+                    {
+                        c.ellipse(16, 29, 11, 9, Steel);
+                        c.ellipse(16, 29, 8, 6, {213, 205, 177});
+                        c.line(29, 19, 29, 41, 1, Steel);
+                    }
+                }
+                else
+                {
+                    c.rect(5, 16, 4, 26, Steel);
+                    c.rect(24, 16, 4, 26, Steel);
+                    c.line(6, 17, 16, 7, 4, Steel);
+                    c.line(26, 17, 16, 7, 4, Steel);
+                    c.line(11, 35, 16, 20, 2, accent);
+                    c.line(16, 20, 21, 35, 2, accent);
+                    c.line(11, 35, 21, 35, 2, accent);
+                }
+                blit(c, SpriteObjectFirst + item, dir);
             }
         }
         return rgba;

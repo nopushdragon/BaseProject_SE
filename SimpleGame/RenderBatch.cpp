@@ -120,7 +120,7 @@ void Renderer::InitializeBatches()
     {
         std::cerr << "[PROFILE] Cannot write profiling logs in " << root.string() << std::endl;
     }
-    profileLog << "schema=2 cache_version=" << CacheVersion
+    profileLog << "schema=3 cache_version=" << CacheVersion
                << " seed=" << (game ? game->map->seed : 0) << " gpu=" << glGetString(GL_RENDERER)
                << " gl=" << glGetString(GL_VERSION) << " build=" << __DATE__ << " " << __TIME__
                << " width=" << width << " height=" << height << std::endl;
@@ -128,7 +128,7 @@ void Renderer::InitializeBatches()
                 "rings,instance_upload_bytes,static_upload_bytes,batch_rebuilds,static_vertices,"
                 "prepare_cpu_ms,render_cpu_ms,monotonic_ms,generated_chunks,chunk_cache_hits,"
                 "source_mesh_bytes,static_batch_bytes,width,height,bloom,seed,fog,blur,vignette,"
-                "exposure\n";
+                "exposure,ui_calls,campaign_region,campaign_instance,main_stage,hope\n";
     actors = Upload(Primitive(root / "MeshCache" / "sprite-v1.mesh", false, profileLog));
     ringPrimitive = Upload(Primitive(root / "MeshCache" / "ring-v1.mesh", true, profileLog));
     staticBatch = Upload({}, true);
@@ -251,7 +251,8 @@ void Renderer::LogPerformance(const std::string& message)
 {
     std::ostringstream details;
     details << message << " | pass=" << shadowCalls << '/' << worldCalls << '/'
-            << drawCalls - shadowCalls - worldCalls << " | instances=" << frameInstances.size()
+            << drawCalls - shadowCalls - worldCalls - uiCalls << " ui=" << uiCalls
+            << " | instances=" << frameInstances.size()
             << " | instance_bytes=" << instanceUploadBytes
             << " | static_bytes=" << staticUploadBytes << " | rebuilds=" << batchRebuilds
             << " | prepare_ms=" << prepareMs;

@@ -2,6 +2,8 @@
 #include "RenderTypes.h"
 #include "World.h"
 #include "LevelOne.h"
+#include "CampaignWorld.h"
+#include "SpriteUI.h"
 #include "Dependencies/glew.h"
 #include <map>
 #include <string>
@@ -12,7 +14,13 @@ class Renderer
 {
 public:
 
-    Renderer(int width, int height, bool levelMode = true, uint32_t seed = 1);
+    Renderer(int width,
+             int height,
+             bool levelMode = true,
+             uint32_t seed = 1,
+             bool campaignMode = false,
+             bool persistence = false,
+             bool freshCampaign = false);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -36,6 +44,8 @@ public:
     bool Capture(const std::string& filename);
     bool SelfTest();
     bool LevelTest();
+    bool CampaignTest(const std::string& captures);
+    void Click(int x, int y);
     bool PlayTest(const std::string& outputPrefix);
     bool ShutdownTest();
     void SetPostComparison(bool enabled);
@@ -81,6 +91,12 @@ private:
     uint64_t drawCalls = 0;
     void Overlay();
     void LevelOverlay();
+    void CampaignOverlay();
+    void SyncCampaignScene();
+    proto::CampaignWorld* Campaign() const;
+    std::unique_ptr<SpriteUI> ui;
+    int sceneRevision = 0;
+    uint64_t uiCalls = 0;
     void ResetLevel(uint32_t seed);
     std::shared_ptr<proto::SceneGraph> scene = std::make_shared<proto::SceneGraph>();
     std::unique_ptr<proto::LevelOne> game;

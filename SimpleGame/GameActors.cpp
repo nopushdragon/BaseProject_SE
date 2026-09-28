@@ -7,7 +7,9 @@ namespace proto
     void NpcActor::Animate(float clock, const std::function<bool(V3)>& canMove)
     {
         V3 p = home;
-        bool walk = index == 1 || index == 4;
+        BtContext context;
+        context.walking = index == 1 || index == 4;
+        bool walk = behavior.Tick(context) == BtAction::Patrol;
         facing = (index * 3) % 8;
         if (walk)
         {
@@ -101,16 +103,25 @@ namespace proto
         EmitSpriteInstance(output,
                            {},
                            facing,
-                           (boss ? 24 : 16) + int(context.clock * 6 + spawnIndex) % 4,
+                           (species >= 0
+                                ? 140 + species * 6 +
+                                      (windup > 0 ? 4 + int(context.clock * 8) % 2
+                                                  : int(context.clock * 6 + spawnIndex) % 4)
+                                : (boss ? 24 : 16) + int(context.clock * 6 + spawnIndex) % 4),
                            flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
                            boss ? 2.25f : 1.05f);
         if (windup > 0)
         {
             V3 local = TransformPoint(InverseAffine(WorldMatrix()), strikePosition);
-            EmitRingInstance(output, local, boss ? 3.6f : 1.5f, {.9f, .17f, .10f}, .11f);
             EmitRingInstance(output,
                              local,
-                             (boss ? 3.6f : 1.5f) * (1 - windup / (boss ? 1.1f : .48f)),
+                             species >= 0 ? attackRadius : (boss ? 3.6f : 1.5f),
+                             {.9f, .17f, .10f},
+                             .11f);
+            EmitRingInstance(output,
+                             local,
+                             (species >= 0 ? attackRadius : (boss ? 3.6f : 1.5f)) *
+                                 (1 - windup / (boss ? 1.1f : .48f)),
                              {.8f, .32f, .10f},
                              .08f);
         }

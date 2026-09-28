@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GameplayWorld.h"
+#include "CampaignData.h"
 
 namespace proto
 {
@@ -101,26 +102,59 @@ namespace proto
             e.flash = std::max(0.f, e.flash - dt);
             e.cooldown = std::max(0.f, e.cooldown - dt);
             float distance = Distance(e.WorldPosition(), Player().WorldPosition());
-            if (e.windup > 0)
+            bool authored = e.species >= 0;
+            float range = authored ? e.attackRange : (e.boss ? 8.f : 1.3f);
+            BtContext context;
+            context.winding = e.windup > 0;
+            context.leashed = authored && !e.boss && Distance(e.WorldPosition(), e.home) > 12;
+            context.threat = distance <= (e.boss ? 23.f : 19.f);
+            if (authored && !e.boss &&
+                (Distance(Player().WorldPosition(), e.home) > 15 ||
+                 Distance(Player().WorldPosition(), TownPosition(e.species / 4)) < 14))
+            {
+                context.threat = false;
+                context.leashed = Distance(e.WorldPosition(), e.home) > 1;
+            }
+            context.inRange = distance < range;
+            context.canAttack = e.cooldown <= 0;
+            auto behavior = e.behavior.Tick(context);
+            if (behavior == BtAction::ResolveAttack)
             {
                 e.windup = std::max(0.f, e.windup - dt);
                 if (e.windup == 0)
                 {
-                    float radius = e.boss ? 3.6f : 1.5f;
+                    float radius = authored ? e.attackRadius : (e.boss ? 3.6f : 1.5f);
                     if (Distance(Player().WorldPosition(), e.strikePosition) < radius &&
                         map->LineOfSight(e.WorldPosition(), Player().WorldPosition()))
                     {
-                        Hurt(e.boss ? 24.f : 9.f);
+                        Hurt(authored ? e.attackDamage : (e.boss ? 24.f : 9.f));
                     }
                     e.cooldown = e.boss ? (e.hp < e.maxHp * .5f ? 1.55f : 2.35f) : 1.25f;
                 }
                 continue;
             }
-            if (distance > (e.boss ? 23.f : 19.f))
+            if (behavior == BtAction::ReturnHome || behavior == BtAction::Patrol)
             {
+                if (authored)
+                {
+                    V3 target = e.home;
+                    if (behavior == BtAction::Patrol)
+                    {
+                        target = target + V3{std::sin(elapsed * .4f + e.spawnIndex) * 1.5f,
+                                             0,
+                                             std::cos(elapsed * .3f + e.spawnIndex) * 1.5f};
+                    }
+                    V3 direction = Unit(target - e.WorldPosition());
+                    V3 next = e.WorldPosition() + direction * (dt * e.moveSpeed * .65f);
+                    if (map->CanStand(next, .36f))
+                    {
+                        e.SetWorldPosition(next);
+                    }
+                    e.facing = Direction(direction.x, direction.z);
+                }
                 continue;
             }
-            if (distance < (e.boss ? 8.f : 1.3f) && e.cooldown <= 0)
+            if (behavior == BtAction::Attack)
             {
                 e.windup = e.boss ? 1.10f : .48f;
                 e.strikePosition =
@@ -139,7 +173,7 @@ namespace proto
                 {
                     continue;
                 }
-                int best = cell, x = cell % FarmingMap::Size, z = cell / FarmingMap::Size;
+                int best = cell, x = cell % map->dimension, z = cell / map->dimension;
                 for (auto offset : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
                 {
                     int X = x + offset.first, Z = z + offset.second;
@@ -147,7 +181,7 @@ namespace proto
                     {
                         continue;
                     }
-                    int candidate = Z * FarmingMap::Size + X;
+                    int candidate = Z * map->dimension + X;
                     if (flow[candidate] >= 0 && (flow[best] < 0 || flow[candidate] < flow[best]))
                     {
                         best = candidate;
@@ -160,7 +194,8 @@ namespace proto
                 }
             }
             V3 direction = Unit(destination - e.WorldPosition());
-            float speed = e.boss ? (e.hp < e.maxHp * .5f ? 1.85f : 1.45f) : 1.65f;
+            float speed =
+                authored ? e.moveSpeed : (e.boss ? (e.hp < e.maxHp * .5f ? 1.85f : 1.45f) : 1.65f);
             V3 next = e.WorldPosition() + direction * (speed * dt);
             if (map->CanStand(next, .36f) && (!e.boss || Distance(next, map->bossRoom) < 8.f))
             {

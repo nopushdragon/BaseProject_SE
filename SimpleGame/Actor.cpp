@@ -85,7 +85,10 @@ namespace proto
     void EmitSpriteInstance(
         RenderInstances& output, V3 p, int dir, int row, V3 tint, float scale, float material)
     {
-        float u0 = (dir * 32 + .5f) / 256, u1 = (dir * 32 + 31.5f) / 256;
+        int column = (row / SpriteRows) * 8 + dir;
+        row %= SpriteRows;
+        float u0 = (column * 32 + .5f) / float(SpriteWidth * SpriteColumns),
+              u1 = (column * 32 + 31.5f) / float(SpriteWidth * SpriteColumns);
         float v0 = (row * 48 + .5f) / float(SpriteHeight * SpriteRows),
               v1 = (row * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
         RenderInstance instance;

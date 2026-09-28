@@ -282,7 +282,14 @@ bool Renderer::Targets()
     return ok;
 }
 
-Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), height(h)
+Renderer::Renderer(int w,
+                   int h,
+                   bool levelMode,
+                   uint32_t seed,
+                   bool campaignMode,
+                   bool persistence,
+                   bool freshCampaign)
+    : width(w), height(h)
 {
     try
     {
@@ -298,7 +305,7 @@ Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), heig
         glTexImage2D(GL_TEXTURE_2D,
                      0,
                      GL_RGBA8,
-                     SpriteWidth * 8,
+                     SpriteWidth * SpriteColumns,
                      SpriteHeight * SpriteRows,
                      0,
                      GL_RGBA,
@@ -341,7 +348,16 @@ Renderer::Renderer(int w, int h, bool levelMode, uint32_t seed) : width(w), heig
 
         if (levelMode)
         {
-            game = std::make_unique<LevelOne>(seed, scene);
+            if (campaignMode)
+            {
+                game = std::make_unique<CampaignWorld>(seed, scene, persistence, !freshCampaign);
+                showRange = false;
+                ui = std::make_unique<SpriteUI>(Program("UI.vs", "UI.fs"));
+            }
+            else
+            {
+                game = std::make_unique<LevelOne>(seed, scene);
+            }
             player = game->Player().WorldPosition();
             cameraTarget = player + V3{0, 0, -1};
         }
@@ -387,6 +403,7 @@ void Renderer::Shutdown()
 
     pendingChunks.clear();
     initialized = false;
+    ui.reset();
 
     for (auto& kv : chunks)
     {
@@ -685,6 +702,7 @@ void Renderer::Update(float dt, float dx, float dz)
                      {
                          return CanMove(p.x, p.z);
                      });
+        SyncCampaignScene();
         player = game->Player().WorldPosition();
         facing = game->Player().facing;
         moving = game->Player().moving;
@@ -769,6 +787,19 @@ void Renderer::Update(float dt, float dx, float dz)
 
 void Renderer::Command(unsigned char key)
 {
+    if (auto* campaign = Campaign())
+    {
+        if (key == 'e' || key == '\r' || key == ' ')
+        {
+            campaign->Interact();
+            SyncCampaignScene();
+        }
+        if (key == '1' || key == '2')
+        {
+            campaign->Choose(key - '1');
+        }
+        return;
+    }
     if (game)
     {
         if (key == 'r' || key == 'n')
@@ -915,7 +946,9 @@ void Renderer::Actors()
     FrameContext frame{clock, showRange, game && game->cleared};
     for (const auto& actor : scene->Query<GeometryActor>())
     {
-        if (!scene->Visible(actor.Id()))
+        if (!scene->Visible(actor.Id()) ||
+            (Campaign() &&
+             Dot(actor.WorldPosition() - player, actor.WorldPosition() - player) > 90 * 90))
         {
             continue;
         }
@@ -971,7 +1004,7 @@ void Renderer::DrawArrays(GLenum mode, GLint first, GLsizei count)
 
 void Renderer::Draw()
 {
-    drawCalls = 0;
+    drawCalls = uiCalls = 0;
 
     if (!initialized)
     {
@@ -1113,14 +1146,18 @@ void Renderer::Draw()
             sourceBytes += size_t(entry.second.count) * sizeof(Vertex);
         }
         frameLog << ++profileFrame << ',' << clock << ',' << drawCalls << ',' << shadowCalls << ','
-                 << worldCalls << ',' << drawCalls - shadowCalls - worldCalls << ','
+                 << worldCalls << ',' << drawCalls - shadowCalls - worldCalls - uiCalls << ','
                  << spriteInstances.size() << ',' << ringInstances.size() << ','
                  << instanceUploadBytes << ',' << staticUploadBytes << ',' << batchRebuilds << ','
                  << staticBatch.count << ',' << prepareMs << ',' << renderMs << ',' << std::fixed
                  << monotonicMs << ',' << generatedChunks << ',' << cacheHits << ',' << sourceBytes
                  << ',' << size_t(staticBatch.count) * sizeof(Vertex) << ',' << width << ','
                  << height << ',' << bloom << ',' << (game ? game->map->seed : 0) << ',' << fog
-                 << ',' << blur << ',' << vignette << ',' << exposure << '\n';
+                 << ',' << blur << ',' << vignette << ',' << exposure << ',' << uiCalls << ','
+                 << (Campaign() ? Campaign()->Region() : -1) << ','
+                 << (Campaign() ? Campaign()->instance : -1) << ','
+                 << (Campaign() ? Campaign()->mainStage[Campaign()->Region()] : -1) << ','
+                 << (Campaign() ? Campaign()->hope : 0) << '\n';
         if (profileFrame % 60 == 0)
         {
             frameLog.flush();
@@ -1130,6 +1167,11 @@ void Renderer::Draw()
 
 void Renderer::Overlay()
 {
+    if (Campaign())
+    {
+        CampaignOverlay();
+        return;
+    }
     glUseProgram(0);
     glBindVertexArray(0);
     glActiveTexture(GL_TEXTURE1);
@@ -1228,8 +1270,9 @@ void Renderer::Overlay()
         {
             for (int d = 0; d < 8; d++)
             {
-                float x = gx + 78 + d * 64, y = gy + 58 + row * 77, u0 = (d * 32 + .5f) / 256,
-                      u1 = (d * 32 + 31.5f) / 256,
+                float x = gx + 78 + d * 64, y = gy + 58 + row * 77,
+                      u0 = (d * 32 + .5f) / float(SpriteWidth * SpriteColumns),
+                      u1 = (d * 32 + 31.5f) / float(SpriteWidth * SpriteColumns),
                       v0 = (frames[row] * 48 + .5f) / float(SpriteHeight * SpriteRows),
                       v1 = (frames[row] * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
                 glColor4f(1, 1, 1, 1);

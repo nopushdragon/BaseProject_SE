@@ -199,15 +199,28 @@ namespace
 int main(int argc, char** argv)
 {
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
-    bool village = false, levelTest = false, playTest = false;
-    uint32_t seed = uint32_t(std::chrono::system_clock::now().time_since_epoch().count());
+    bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
+         newGame = false;
+    uint32_t seed = 911;
     std::string capture;
 
     for (int i = 1; i < argc; ++i)
     {
         std::string arg = argv[i];
 
-        if (arg == "--self-test")
+        if (arg == "--campaign-test")
+        {
+            campaignTest = true;
+        }
+        else if (arg == "--legacy-level")
+        {
+            legacy = true;
+        }
+        else if (arg == "--new-game")
+        {
+            newGame = true;
+        }
+        else if (arg == "--self-test")
         {
             selfTest = true;
         }
@@ -262,7 +275,7 @@ int main(int argc, char** argv)
         {
             std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
                          "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
-                         "number]\n";
+                         "number] [--campaign-test] [--legacy-level] [--new-game]\n";
 
             return 2;
         }
@@ -278,7 +291,7 @@ int main(int argc, char** argv)
     glutInitWindowPosition(80, 60);
     int window = glutCreateWindow(village || selfTest || gallery
                                       ? "The Last Lantern | Jaeul - rendering prototype"
-                                      : "The Last Lantern | Level 1 - The Ashen Grove");
+                                      : "The Last Lantern | The Lantern Road");
 
     if (hidden)
     {
@@ -302,7 +315,14 @@ int main(int argc, char** argv)
 
     std::cout << "OpenGL: " << glGetString(GL_VERSION) << "\nGPU: " << glGetString(GL_RENDERER)
               << "\n";
-    renderer = std::make_unique<Renderer>(1600, 900, !(village || selfTest || gallery), seed);
+    bool campaignMode = !(village || selfTest || gallery || levelTest || playTest || legacy);
+    renderer = std::make_unique<Renderer>(1600,
+                                          900,
+                                          !(village || selfTest || gallery),
+                                          seed,
+                                          campaignMode,
+                                          campaignMode && !campaignTest && capture.empty(),
+                                          newGame);
 
     if (!renderer->IsInitialized())
     {
@@ -319,9 +339,15 @@ int main(int argc, char** argv)
 
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 
-    if (selfTest || levelTest || playTest || !capture.empty())
+    if (selfTest || levelTest || playTest || campaignTest || !capture.empty())
     {
         bool ok = !selfTest || (proto::LevelOne::SelfTest() && renderer->SelfTest());
+        if (campaignTest)
+        {
+            ok = renderer->CampaignTest(
+                     capture.empty() ? "" : capture.substr(0, capture.find_last_of('.'))) &&
+                 ok;
+        }
         if (levelTest)
         {
             ok = renderer->LevelTest() && ok;
@@ -369,6 +395,14 @@ int main(int argc, char** argv)
         renderer->SetPostComparison(false);
     }
 
+    glutMouseFunc(
+        [](int button, int state, int x, int y)
+        {
+            if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN && renderer)
+            {
+                renderer->Click(x, y);
+            }
+        });
     glutDisplayFunc(Display);
     glutReshapeFunc(Resize);
     glutKeyboardFunc(Key);
