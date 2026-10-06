@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "CampaignWorld.h"
 #include "SpriteAtlas.h"
+#include "MonitorServer.h"
 #include <Windows.h>
 #include <iostream>
 #include <fstream>
@@ -39,6 +40,65 @@ namespace proto
         check(spritesValid,
               "all new eight-direction animation and prop cells are populated across atlas pages");
         CampaignWorld world(911);
+        bool placementValid = true, populationValid = true;
+        for (const auto& npc : world.scene->Query<TownNpc>())
+        {
+            populationValid = populationValid && world.map->CanStand(npc.WorldPosition());
+        }
+        for (int r = 0; r < RegionCount; ++r)
+        {
+            const auto& houses = VillageBuildings(r);
+            const size_t coreCounts[] = {3, 4, 5, 3, 4, 5};
+            placementValid = placementValid && houses.size() == coreCounts[r] + 8 + r * 2;
+            for (size_t i = 0; i < houses.size(); ++i)
+            {
+                for (size_t j = i + 1; j < houses.size(); ++j)
+                {
+                    auto d = houses[i].position - houses[j].position;
+                    placementValid =
+                        placementValid &&
+                        (std::abs(d.x) >= (houses[i].width + houses[j].width) * .5f + 1 ||
+                         std::abs(d.z) >= (houses[i].depth + houses[j].depth) * .5f + 1);
+                }
+            }
+            int townX = int(std::floor(TownPosition(r).x / ChunkSize));
+            for (int z = -4; z <= 3; ++z)
+            {
+                for (int x = townX - 4; x <= townX + 3; ++x)
+                {
+                    auto chunk = world.map->BuildCampaign(x, z);
+                    for (const auto& object : chunk.objects)
+                    {
+                        if (object.name != "Regional vegetation" &&
+                            object.name != "Reeds and grass")
+                        {
+                            continue;
+                        }
+                        V3 low{1e9f, 1e9f, 1e9f}, high{-1e9f, -1e9f, -1e9f};
+                        for (size_t i = object.first; i < object.first + object.count; ++i)
+                        {
+                            auto p = chunk.vertices[i].p;
+                            low.x = std::min(low.x, p.x);
+                            low.z = std::min(low.z, p.z);
+                            high.x = std::max(high.x, p.x);
+                            high.z = std::max(high.z, p.z);
+                        }
+                        for (const auto& house : houses)
+                        {
+                            auto center = TownPosition(r) + house.position;
+                            placementValid =
+                                placementValid && (high.x < center.x - house.width * .5f - .5f ||
+                                                   low.x > center.x + house.width * .5f + .5f ||
+                                                   high.z < center.z - house.depth * .5f - .5f ||
+                                                   low.z > center.z + house.depth * .5f + .5f);
+                        }
+                    }
+                }
+            }
+        }
+        check(placementValid, "all town house counts, spacing and vegetation geometry clearance");
+        check(populationValid,
+              "all 54 residents spawn on walkable terrain after house layout changes");
         auto close = [&]()
         {
             while (world.dialogOpen)
@@ -69,7 +129,65 @@ namespace proto
             }
         }
         check(connected, "all villages, fields and quest locations have traversable routes");
-        check(world.scene->Query<TownNpc>().size() == 18 && world.Enemies().size() == 72,
+        bool openFields = true, singlePasses = true;
+        for (int r = 0; r < RegionCount; ++r)
+        {
+            auto town = TownPosition(r);
+            for (V3 p : {town + V3{0, 0, -100},
+                         town + V3{0, 0, 100},
+                         V3{town.x - 100, 0, RoadZ(town.x - 100)},
+                         V3{town.x + 120, 0, RoadZ(town.x + 120)}})
+            {
+                int c = world.map->Cell(p.x, p.z);
+                openFields = openFields && c >= 0 && reach[c] >= 0 && world.map->CanStand(p);
+            }
+            if (r == RegionCount - 1)
+            {
+                continue;
+            }
+            FarmingMap sealed = *world.map;
+            auto gate = GatePosition(r);
+            for (int i = 0; i < int(sealed.blocked.size()); ++i)
+            {
+                auto p = sealed.Center(i);
+                if (std::abs(p.x - RidgeX(r, p.z)) < 4 && std::abs(p.z - gate.z) <= 5)
+                {
+                    sealed.blocked[i] = 1;
+                }
+            }
+            auto distances = sealed.Distances(town);
+            auto next = TownPosition(r + 1);
+            singlePasses = singlePasses && distances[sealed.Cell(next.x, next.z)] < 0;
+        }
+        check(openFields, "fields extend over 100m in all four directions around each town");
+        check(singlePasses,
+              "sealing each mountain pass disconnects the next region; no edge bypass");
+        auto limited = world.map->Distances(world.map->start, 48);
+        auto nextTown = TownPosition(1);
+        check(limited[world.map->Cell(nextTown.x, nextTown.z)] < 0 &&
+                  limited[world.map->Cell(world.map->start.x, world.map->start.z)] == 0,
+              "combat flow has bounded search radius on the rectangular grid");
+        bool seededRoutes = true;
+        for (uint32_t seed : {1u, 8237u})
+        {
+            FarmingMap variant(seed, true);
+            auto reachable = variant.Distances(variant.start);
+            for (int r = 0; r < RegionCount; ++r)
+            {
+                for (auto p :
+                     {TownPosition(r), CluePosition(r), EntrancePosition(r), SidePosition(r)})
+                {
+                    seededRoutes = seededRoutes && variant.CanStand(p) &&
+                                   reachable[variant.Cell(p.x, p.z)] >= 0;
+                }
+            }
+        }
+        check(seededRoutes, "quest routes remain accessible across terrain seeds");
+        std::filesystem::create_directories("artifacts");
+        std::ofstream("artifacts/monitor-overworld.json") << CampaignSnapshot(world, 1);
+
+        check(world.scene->Query<TownNpc>().size() == RegionCount * ResidentsPerTown &&
+                  world.Enemies().size() == RegionCount * MonstersPerRegion,
               "distinct regional population");
         world.Player().SetWorldPosition(TownPosition(1));
         world.Update(.016f,
@@ -79,7 +197,7 @@ namespace proto
                      {
                          return true;
                      });
-        check(world.Player().WorldPosition().x <= TownPosition(0).x + 46,
+        check(world.Player().WorldPosition().x <= GatePosition(0).x - 4,
               "unfinished story gate blocks next village");
         for (int r = 0; r < 6; ++r)
         {
@@ -116,6 +234,13 @@ namespace proto
             check(world.instance == r && world.Enemies().size() == 1 &&
                       world.scene->Query<TownNpc>().empty(),
                   "boss instance isolates overworld actors");
+            check(world.scene->Query<TownNpc>(world.Root(), true).size() ==
+                      RegionCount * ResidentsPerTown,
+                  "inactive overworld population remains observable in boss instances");
+            if (r == 0)
+            {
+                std::ofstream("artifacts/monitor-dungeon.json") << CampaignSnapshot(world, 2);
+            }
             auto* boss = const_cast<EnemyActor*>(world.Boss());
             check(boss && boss->species == 24 + r, "region-specific boss configured");
             if (boss)
@@ -138,6 +263,7 @@ namespace proto
         }
         check(world.hope == 9 && !world.cleared,
               "ending preserves explorable world and optional quests");
+        std::ofstream("artifacts/monitor-completed.json") << CampaignSnapshot(world, 3);
         CampaignWorld combat(911);
         combat.mainStage[0] = 3;
         combat.EnterDungeon(0);
@@ -165,7 +291,7 @@ namespace proto
         auto walkTo = [&](V3 target)
         {
             auto distances = journey.map->Distances(target);
-            for (int tick = 0; tick < 2400 && !journey.Player().dead; ++tick)
+            for (int tick = 0; tick < 7000 && !journey.Player().dead; ++tick)
             {
                 V3 p = journey.Player().WorldPosition();
                 if (Dot(p - target, p - target) < 2.1f * 2.1f)
@@ -228,6 +354,9 @@ namespace proto
                                    return true;
                                });
             }
+            auto p = journey.Player().WorldPosition();
+            std::cout << "Walk failed from " << p.x << "," << p.z << " to " << target.x << ","
+                      << target.z << '\n';
             return false;
         };
         bool journeyOk = true;
@@ -239,9 +368,19 @@ namespace proto
                 {
                     if (npc.region == r && npc.role == 0)
                     {
-                        if (!walkTo(npc.WorldPosition()))
+                        // The longer trip allows the resident to walk away from its earlier
+                        // position.
+                        for (int attempt = 0; attempt < 4; ++attempt)
                         {
-                            return false;
+                            if (!walkTo(npc.WorldPosition()))
+                            {
+                                return false;
+                            }
+                            auto delta = npc.WorldPosition() - journey.Player().WorldPosition();
+                            if (Dot(delta, delta) < 3.5f * 3.5f)
+                            {
+                                break;
+                            }
                         }
                         journey.Interact(npc.Id());
                         advanceDialogue();

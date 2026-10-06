@@ -169,7 +169,7 @@ namespace proto
         return data;
     }
 
-    std::vector<HouseSpec> VillageBuildings(int region)
+    static std::vector<HouseSpec> VillageCore(int region)
     {
         switch (region)
         {
@@ -202,29 +202,176 @@ namespace proto
         }
     }
 
+    static std::vector<HouseSpec> BuildVillage(int region)
+    {
+        auto houses = VillageCore(region);
+        for (size_t i = 0; i < houses.size(); ++i)
+        {
+            houses[i].variant = int(i % 3);
+        }
+        // Streets stay open through the centre; outlying homes dissolve into the field.
+        int placed = 0;
+        for (int attempt = 0; attempt < 320 && placed < 8 + region * 2; ++attempt)
+        {
+            int n = placed;
+            float a = .35f + attempt * 2.39996f;
+            float radius = 23.f + (attempt % 4) * 8.f;
+            V3 p{std::cos(a) * radius, 0, std::sin(a) * radius};
+            HouseSpec candidate{p, 5.f + n % 3, 4.f + n % 2, 3.f + (region == 2 ? 2 : n % 2)};
+            candidate.variant = int(houses.size() % 3);
+            if (TrailDistance(TownPosition(region) + p) < candidate.depth * .5f + 4.f)
+            {
+                continue;
+            }
+            bool overlaps = false;
+            for (const auto& other : houses)
+            {
+                overlaps = overlaps || (std::abs(p.x - other.position.x) <
+                                            (candidate.width + other.width) * .5f + 3.f &&
+                                        std::abs(p.z - other.position.z) <
+                                            (candidate.depth + other.depth) * .5f + 5.f);
+                auto screenBounds = [](const HouseSpec& house)
+                {
+                    // Conservative envelope of the three sprite shapes in the fixed game camera.
+                    const float aspect[] = {.98f, 1.48f, .78f};
+                    float bottom = -.628f * (house.position.z + house.depth * .5f);
+                    return std::pair<float, float>{
+                        bottom, bottom + (house.width + 1) * aspect[house.variant]};
+                };
+                auto aBounds = screenBounds(candidate), bBounds = screenBounds(other);
+                overlaps = overlaps || (std::abs(p.x - other.position.x) <
+                                            (candidate.width + other.width) * .5f + 2.f &&
+                                        aBounds.first < bBounds.second + 1 &&
+                                        bBounds.first < aBounds.second + 1);
+            }
+            if (!overlaps)
+            {
+                houses.push_back(candidate);
+                ++placed;
+            }
+        }
+        for (size_t i = 0; i < houses.size(); ++i)
+        {
+            houses[i].variant = int(i % 3);
+        }
+        return houses;
+    }
+
+    const std::vector<HouseSpec>& VillageBuildings(int region)
+    {
+        static const auto buildings = []
+        {
+            std::array<std::vector<HouseSpec>, RegionCount> result;
+            for (int r = 0; r < RegionCount; ++r)
+            {
+                result[r] = BuildVillage(r);
+            }
+            return result;
+        }();
+        return buildings.at(region);
+    }
+
+    bool BuildingFootprint(V3 p, int region)
+    {
+        V3 local = p - TownPosition(region);
+        for (const auto& house : VillageBuildings(region))
+        {
+            if (std::abs(local.x - house.position.x) < house.width * .5f + .4f &&
+                std::abs(local.z - house.position.z) < house.depth * .5f + .4f)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool BuildingClearance(V3 p, int region)
+    {
+        V3 local = p - TownPosition(region);
+        for (const auto& house : VillageBuildings(region))
+        {
+            V3 d = local - house.position;
+            // Include canopy/rock radius, the backward-leaning sprite and a clear doorway approach.
+            if (std::abs(d.x) < house.width * .5f + 3.f && d.z > -house.depth * .5f - 4.f &&
+                d.z < house.depth * .5f + 4.f)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    float RoadZ(float x)
+    {
+        return 18.f * std::sin((x + RegionSpacing * 2.5f) * Pi / RegionSpacing);
+    }
+
+    V3 GatePosition(int r)
+    {
+        float x = TownPosition(r).x + RegionSpacing * .5f;
+        return {x, 0, RoadZ(x)};
+    }
+
+    float RidgeX(int r, float z)
+    {
+        auto gate = GatePosition(r);
+        return gate.x + 6.f * std::sin((z - gate.z) * .04f);
+    }
+
+    float VillageBlend(V3 p, int r)
+    {
+        V3 d = p - TownPosition(r);
+        float radius = 33.f + 6.f * std::sin(std::atan2(d.z, d.x) * 3 + r);
+        return std::clamp((radius + 14.f - std::sqrt(Dot(d, d))) / 28.f, 0.f, 1.f);
+    }
+
+    float TrailDistance(V3 p)
+    {
+        int r = RegionAt(p.x);
+        auto town = TownPosition(r);
+        float distance = std::abs(p.z - RoadZ(p.x));
+        auto segment = [&](V3 a, V3 b)
+        {
+            V3 d = b - a;
+            float t = std::clamp(Dot(p - a, d) / Dot(d, d), 0.f, 1.f);
+            V3 delta = p - (a + d * t);
+            distance = std::min(distance, std::sqrt(Dot(delta, delta)));
+        };
+        for (auto target : {CluePosition(r),
+                            SidePosition(r),
+                            EntrancePosition(r),
+                            town + V3{0, 0, 116},
+                            town + V3{0, 0, -116}})
+        {
+            segment(town, target);
+        }
+        return distance;
+    }
+
     V3 TownPosition(int r)
     {
-        return {-150.f + r * 60.f, 0, 0};
+        return {RegionSpacing * (r - 2.5f), 0, 0};
     }
 
     V3 CluePosition(int r)
     {
-        return TownPosition(r) + V3{25, 0, -5};
+        return TownPosition(r) + V3{62, 0, -30};
     }
 
     V3 EntrancePosition(int r)
     {
-        return TownPosition(r) + V3{38, 0, -8};
+        return TownPosition(r) + V3{104, 0, -46};
     }
 
     V3 SidePosition(int r)
     {
-        return TownPosition(r) + V3{21, 0, 7};
+        return TownPosition(r) + V3{-54, 0, 42};
     }
 
     int RegionAt(float x)
     {
-        return std::clamp(int(std::floor((x + 162) / 60)), 0, RegionCount - 1);
+        return std::clamp(
+            int(std::floor((x + WorldHalfWidth) / RegionSpacing)), 0, RegionCount - 1);
     }
 
     const wchar_t* MonsterName(int kind)

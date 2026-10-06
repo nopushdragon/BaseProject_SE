@@ -6,6 +6,10 @@ in vec2 v_UV;
 in float v_Material;
 in vec4 v_Shadow;
 uniform sampler2D u_Atlas;
+uniform sampler2D u_HouseAtlas;
+uniform sampler2DArray u_GroundAtlas;
+uniform float u_RegionSpacing;
+uniform float u_WorldHalfWidth;
 uniform sampler2D u_ShadowMap;
 uniform float u_Time;
 uniform vec3 u_Player;
@@ -27,6 +31,12 @@ float visibility(vec3 normal)
     }
 
     float bias = max(.0012 * (1 - dot(normal, normalize(vec3(-.6, 1, .4)))), .00035), s = 0;
+    if (v_Material > 9.5)
+    {
+        // PCF neighbours lie on different depths on a sloped receiver plane.
+        // Keep the new flat-color assets free of diagonal self-shadow striping.
+        bias = max(bias, .0009);
+    }
 
     for (int x = -1; x <= 1; x++)
     {
@@ -39,13 +49,23 @@ float visibility(vec3 normal)
     return s / 9;
 }
 
+vec3 regionalGround(int region)
+{
+    float layer = float(region * 4);
+    vec3 soil = texture(u_GroundAtlas, vec3(v_UV, layer)).rgb;
+    vec3 grass = texture(u_GroundAtlas, vec3(v_UV, layer + 1)).rgb;
+    vec3 path = texture(u_GroundAtlas, vec3(v_UV, layer + 2)).rgb;
+    vec3 stones = texture(u_GroundAtlas, vec3(v_UV, layer + 3)).rgb;
+    return mix(mix(mix(soil, grass, v_Color.r), path, v_Color.g), stones, v_Color.b);
+}
+
 void main()
 {
     float mat = v_Material;
     vec3 c = v_Color, n = normalize(v_Normal);
 
     // Dither foliage between the camera and player; keep terrain and collision unchanged.
-    if (u_Level && ((mat > 6.5 && mat < 7.5) || (mat > 3.5 && mat < 4.5)))
+    if (u_Level && ((mat > 6.5 && mat < 7.5) || (mat > 3.5 && mat < 4.5) || mat > 10.5))
     {
         vec3 relative = v_Position - (u_Player + vec3(0, 1, 0));
         vec2 projected = vec2(relative.x, relative.y * .779 - relative.z * .627);
@@ -56,7 +76,25 @@ void main()
         }
     }
 
-    if (mat > 7.5)
+    if (mat > 10.5)
+    {
+        vec4 tex = texture(u_HouseAtlas, v_UV);
+        if (tex.a < .5)
+        {
+            discard;
+        }
+        c = tex.rgb;
+    }
+    else if (mat > 9.5)
+    {
+        float regionX = (v_Position.x + u_WorldHalfWidth) / u_RegionSpacing - .5;
+        int left = clamp(int(floor(regionX)), 0, 5);
+        int right = min(left + 1, 5);
+        float gateX = (float(left) - 2.0) * u_RegionSpacing;
+        float t = smoothstep(gateX - 32, gateX + 32, v_Position.x);
+        c = mix(regionalGround(left), regionalGround(right), t) * .80;
+    }
+    else if (mat > 7.5)
     {
         vec4 tex = texture(u_Atlas, v_UV);
 
@@ -111,7 +149,17 @@ void main()
     // Authored material/sprite colors are display-space colors. Light in linear HDR.
     c = pow(max(c, vec3(0)), vec3(2.2)) * light * 1.35;
 
-    if (mat > 8.5)
+    // Warm painted windows share the lantern accent without brightening the entire house.
+    if (mat > 10.5)
+    {
+        vec3 paint = texture(u_HouseAtlas, v_UV).rgb;
+        if (paint.r > .7 && paint.g > .55 && paint.b < .4)
+        {
+            c = pow(paint, vec3(2.2)) * 2.1;
+        }
+    }
+
+    if (mat > 8.5 && mat < 9.5)
     {
         c *= 2.3;
     }

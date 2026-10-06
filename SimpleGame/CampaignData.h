@@ -6,6 +6,17 @@
 namespace proto
 {
     constexpr int RegionCount = 6;
+    constexpr float RegionSpacing = 320.f;
+    constexpr float WorldHalfWidth = RegionCount * RegionSpacing * .5f;
+    constexpr float WorldHalfDepth = 144.f;
+    constexpr float TownSafeRadius = 44.f;
+    constexpr int ResidentsPerTown = 9;
+    constexpr int MonstersPerRegion = 60;
+    float RoadZ(float x);
+    V3 GatePosition(int region);
+    float RidgeX(int region, float z);
+    float TrailDistance(V3 p);
+    float VillageBlend(V3 p, int region);
 
     struct RegionSpec
     {
@@ -35,9 +46,12 @@ namespace proto
     {
         V3 position;
         float width, depth, height;
+        int variant = 0;
     };
 
-    std::vector<HouseSpec> VillageBuildings(int region);
+    const std::vector<HouseSpec>& VillageBuildings(int region);
+    bool BuildingFootprint(V3 p, int region);
+    bool BuildingClearance(V3 p, int region);
     const std::array<RegionSpec, RegionCount>& Regions();
     V3 TownPosition(int region);
     V3 CluePosition(int region);

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "EnvironmentArt.h"
 #include "Renderer.h"
 #include <iostream>
 #include <fstream>
@@ -266,7 +267,8 @@ bool Renderer::CampaignTest(const std::string& captures)
     {
         return false;
     }
-    bool ok = CampaignWorld::SelfTest();
+    bool ok = EnvironmentArtTest();
+    ok = CampaignWorld::SelfTest() && ok;
     if (!captures.empty())
     {
         ok = SpriteContactSheet(captures + "-npcs.bmp", true) &&
@@ -290,6 +292,16 @@ bool Renderer::CampaignTest(const std::string& captures)
         }
         if (r == 0)
         {
+            bool batchStable = true;
+            for (int frame = 0; frame < 120; ++frame)
+            {
+                Draw();
+                batchStable = batchStable && staticUploadBytes == 0 && drawCalls == 14 &&
+                              glGetError() == GL_NO_ERROR;
+            }
+            std::cout << "ENVIRONMENT BATCH " << (batchStable ? "PASS" : "FAIL")
+                      << ": 120 warm frames, 14 draws/frame, zero static uploads\n";
+            ok = batchStable && ok;
             campaign->Player().SetWorldPosition(TownPosition(0) + V3{-3, 0, 5});
             Click(width * 1300 / 1600, height * 810 / 900);
             Draw();
@@ -298,6 +310,23 @@ bool Renderer::CampaignTest(const std::string& captures)
                 ok = Capture(captures + "-dialogue.bmp") && ok;
             }
             campaign->Choose(0);
+        }
+        if (r == 0)
+        {
+            for (auto sample :
+                 {std::pair<const char*, V3>{"wilderness", TownPosition(0) + V3{0, 0, 100}},
+                  {"pass", GatePosition(0) + V3{-8, 0, 0}}})
+            {
+                campaign->Player().SetWorldPosition(sample.second);
+                ++campaign->mapRevision;
+                SyncCampaignScene();
+                Draw();
+                ok = ok && glGetError() == GL_NO_ERROR && chunks.size() <= 49;
+                if (!captures.empty())
+                {
+                    ok = Capture(captures + "-" + sample.first + ".bmp") && ok;
+                }
+            }
         }
         campaign->mainStage[r] = 3;
         campaign->EnterDungeon(r);

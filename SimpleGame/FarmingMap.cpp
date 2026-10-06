@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "FarmingMap.h"
+#include "CampaignData.h"
 #include <queue>
 #include <iostream>
 #include <stdexcept>
@@ -32,15 +33,16 @@ namespace proto
         : seed(seedValue), campaign(campaignWorld), dungeon(dungeonRegion >= 0),
           campaignRegion(dungeonRegion)
     {
-        dimension = campaign && !dungeon ? 201 : Size;
-        blocked.resize(dimension * dimension);
+        dimension = campaign && !dungeon ? int(WorldHalfWidth * 2 / CellSize) + 1 : Size;
+        rows = campaign && !dungeon ? int(WorldHalfDepth * 2 / CellSize) + 1 : Size;
+        blocked.resize(dimension * rows);
         if (campaign)
         {
             GenerateCampaign();
             return;
         }
         uint32_t rng = seed;
-        for (int z = 0; z < dimension; z++)
+        for (int z = 0; z < rows; z++)
         {
             for (int x = 0; x < dimension; x++)
             {
@@ -55,7 +57,7 @@ namespace proto
         }
         // Only retain floor connected to the start. Never spawn in a discarded pocket.
         auto connected = Distances(start);
-        for (int i = 0; i < dimension * dimension; i++)
+        for (int i = 0; i < dimension * rows; i++)
         {
             if (connected[i] < 0)
             {
@@ -67,8 +69,8 @@ namespace proto
     int FarmingMap::Cell(float x, float z) const
     {
         int ix = int(std::floor(x / CellSize + .5f)) + dimension / 2;
-        int iz = int(std::floor(z / CellSize + .5f)) + dimension / 2;
-        if (ix < 0 || iz < 0 || ix >= dimension || iz >= dimension)
+        int iz = int(std::floor(z / CellSize + .5f)) + rows / 2;
+        if (ix < 0 || iz < 0 || ix >= dimension || iz >= rows)
         {
             return -1;
         }
@@ -79,12 +81,12 @@ namespace proto
     {
         return {float(cell % dimension - dimension / 2) * CellSize,
                 0,
-                float(cell / dimension - dimension / 2) * CellSize};
+                float(cell / dimension - rows / 2) * CellSize};
     }
 
     bool FarmingMap::Open(int x, int z) const
     {
-        return x >= 0 && z >= 0 && x < dimension && z < dimension && !blocked[z * dimension + x];
+        return x >= 0 && z >= 0 && x < dimension && z < rows && !blocked[z * dimension + x];
     }
 
     bool FarmingMap::CanStand(V3 p, float r) const
@@ -116,9 +118,9 @@ namespace proto
         return true;
     }
 
-    std::vector<int> FarmingMap::Distances(V3 from) const
+    std::vector<int> FarmingMap::Distances(V3 from, int maxSteps) const
     {
-        std::vector<int> distances(dimension * dimension, -1);
+        std::vector<int> distances(dimension * rows, -1);
         int first = Cell(from.x, from.z);
         if (first < 0 || blocked[first])
         {
@@ -131,6 +133,10 @@ namespace proto
         {
             int current = queue.front();
             queue.pop();
+            if (maxSteps >= 0 && distances[current] >= maxSteps)
+            {
+                continue;
+            }
             int x = current % dimension, z = current / dimension;
             const int dx[] = {1, -1, 0, 0}, dz[] = {0, 0, 1, -1};
             for (int d = 0; d < 4; d++)
@@ -155,7 +161,7 @@ namespace proto
     bool FarmingMap::Connected() const
     {
         auto distances = Distances(start);
-        for (int i = 0; i < dimension * dimension; i++)
+        for (int i = 0; i < dimension * rows; i++)
         {
             if (!blocked[i] && (distances[i] < 0 || !CanStand(Center(i))))
             {
@@ -174,7 +180,7 @@ namespace proto
         }
         ChunkData data;
         auto& g = data.vertices;
-        for (int z = -12; z < dimension + 12; z++)
+        for (int z = -12; z < rows + 12; z++)
         {
             for (int x = -12; x < dimension + 12; x++)
             {

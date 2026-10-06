@@ -3,6 +3,7 @@
 재울에서 시작해 여섯 마을과 연결 필드를 거쳐 마왕에게 가는 성장형 RPG 프로토타입이다. NPC에 접근해 클릭하거나 대화 버튼을 누른다. 기존 파밍 테스트는 `--legacy-level`로 실행한다.
 
 - [캠페인 구성·조작·구현 구조·검증](docs/campaign-prototype.md)
+- [단순한 픽셀 환경 그래픽·집 18종·지면 24종](docs/environment-art.md)
 - [성능 분석 이력](docs/performance-journal.md)
 
 # BaseProject_SE — 마지막 등불 (가제)
@@ -33,7 +34,7 @@
 1. Visual Studio에서 `SimpleGame.sln`을 연다. C++ 데스크톱 개발 도구, MSVC v143 및 Windows SDK가 필요하다.
 2. `Release / x64` 구성을 선택해 빌드한다. C++17 및 OpenGL 3.3 호환 프로필이 필요하다.
 3. `x64/Release/SimpleGame.exe`를 실행한다. 작업 디렉터리는 자유롭게 지정할 수 있다.
-4. 셰이더와 필요한 `freeglut.dll`, `glew32.dll`은 빌드 후 출력 폴더에 복사된다. 실행 파일만 다른 곳으로 옮길 경우 이 파일과 `Shaders` 폴더도 함께 옮긴다.
+4. 셰이더, 환경 PNG, 모니터 페이지와 필요한 `freeglut.dll`, `glew32.dll`은 빌드 후 출력 폴더에 복사된다. 배포할 때 DLL과 `Shaders`, `Assets`, `Monitor` 폴더도 함께 옮긴다.
 
 레벨 1: WASD/방향키 이동, 자동 공격 기본 활성화. Space/J 자동 공격 전환, C 사거리·습득 범위, R 같은 맵 재시작, N 새 랜덤 맵. 일반 적 12마리를 처치하면 북쪽 보스가 깨어난다.
 `--village`에서는 J/K/L 모션 미리보기와 G 8방향 모션 보기를 지원한다. 공통으로 F는 거리 안개, B는 배경·가장자리 블러, H는 블룸, V는 비네트, [/]는 노출 조절, P는 효과 일괄 비교, +/-는 확대·축소, Tab은 상태 보기, Esc는 종료다.
@@ -55,3 +56,7 @@ HDR 색 버퍼를 사용해 밝기 정보를 보존하고 SDR 화면으로 톤 �
 
 - [렌더링 배치·메시 캐시·성능 로그 보고서](docs/render-batching-report.md)
 - [성능 분석 이력](docs/performance-journal.md)
+
+### 확대 월드 · 로컬 모니터
+
+기본 캠페인은 마을 간격 320m, 전체 외곽 1,920×288m이며 각 마을 주변 사방에 필드가 이어집니다. 게임 실행 후 [로컬 모니터](http://127.0.0.1:8765/)에서 NPC/마을 상태와 개체 수, FPS/draw call을 확인할 수 있습니다. `--monitor-port 8766`으로 포트를 바꾸거나 `--monitor-port 0`으로 끕니다. [JSON API와 사용법](docs/world-monitor.md).

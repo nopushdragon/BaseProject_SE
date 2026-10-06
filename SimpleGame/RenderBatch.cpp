@@ -124,6 +124,12 @@ void Renderer::InitializeBatches()
                << " seed=" << (game ? game->map->seed : 0) << " gpu=" << glGetString(GL_RENDERER)
                << " gl=" << glGetString(GL_VERSION) << " build=" << __DATE__ << " " << __TIME__
                << " width=" << width << " height=" << height << std::endl;
+    if (houseAtlas && groundAtlas)
+    {
+        profileLog
+            << "environment_art=alpha_houses_18+ground_array_24 grid_metres=2 repeat_metres=4 "
+               "cpu_bytes=12582912 gpu_bytes=14680032 static_batch=shared texture_upload=once\n";
+    }
     frameLog << "frame,simulation_seconds,draw_calls,shadow_calls,world_calls,post_calls,sprites,"
                 "rings,instance_upload_bytes,static_upload_bytes,batch_rebuilds,static_vertices,"
                 "prepare_cpu_ms,render_cpu_ms,monotonic_ms,generated_chunks,chunk_cache_hits,"

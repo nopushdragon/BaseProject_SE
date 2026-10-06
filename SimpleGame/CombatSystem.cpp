@@ -103,6 +103,11 @@ namespace proto
             e.cooldown = std::max(0.f, e.cooldown - dt);
             float distance = Distance(e.WorldPosition(), Player().WorldPosition());
             bool authored = e.species >= 0;
+            // Distant ecology stays resident but does not run movement/pathfinding each frame.
+            if (authored && !e.boss && distance > 90.f)
+            {
+                continue;
+            }
             float range = authored ? e.attackRange : (e.boss ? 8.f : 1.3f);
             BtContext context;
             context.winding = e.windup > 0;
@@ -110,7 +115,7 @@ namespace proto
             context.threat = distance <= (e.boss ? 23.f : 19.f);
             if (authored && !e.boss &&
                 (Distance(Player().WorldPosition(), e.home) > 15 ||
-                 Distance(Player().WorldPosition(), TownPosition(e.species / 4)) < 14))
+                 Distance(Player().WorldPosition(), TownPosition(e.species / 4)) < TownSafeRadius))
             {
                 context.threat = false;
                 context.leashed = Distance(e.WorldPosition(), e.home) > 1;

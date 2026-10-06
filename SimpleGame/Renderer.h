@@ -4,6 +4,8 @@
 #include "LevelOne.h"
 #include "CampaignWorld.h"
 #include "SpriteUI.h"
+#include "MonitorServer.h"
+#include <chrono>
 #include "Dependencies/glew.h"
 #include <map>
 #include <string>
@@ -50,8 +52,19 @@ public:
     bool ShutdownTest();
     void SetPostComparison(bool enabled);
     void Shutdown();
+    void StartMonitoring(unsigned short port);
+    void UpdateMonitoring();
+
+    void MonitorPresentedFrame()
+    {
+        ++monitorFrames;
+    }
 
 private:
+
+    std::unique_ptr<MonitorServer> monitor;
+    std::chrono::steady_clock::time_point monitorSampleTime;
+    uint64_t monitorSequence = 0, monitorFrames = 0;
 
     struct Mesh
     {
@@ -125,6 +138,7 @@ private:
 
     std::vector<BatchEntry> batchEntries;
     void InitializeBatches();
+    void InitializeEnvironmentArt();
     void PrepareStaticBatch();
     void UploadInstances(Mesh& mesh, GLuint buffer, const proto::RenderInstances& instances);
     bool staticBatchDirty = true;
@@ -135,6 +149,7 @@ private:
     std::ofstream frameLog;
     GLuint worldProgram = 0, shadowProgram = 0, postProgram = 0, atmosphereProgram = 0,
            bloomProgram = 0, atlas = 0;
+    GLuint houseAtlas = 0, groundAtlas = 0;
     GLuint sceneFbo = 0, sceneColor = 0, sceneDepth = 0, shadowFbo = 0, shadowDepth = 0,
            emptyVao = 0;
     GLuint atmosphereFbo = 0, atmosphereColor = 0, bloomFbo[2] = {}, bloomColor[2] = {};

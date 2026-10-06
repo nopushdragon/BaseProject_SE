@@ -315,6 +315,10 @@ Renderer::Renderer(int w,
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        if (campaignMode)
+        {
+            InitializeEnvironmentArt();
+        }
         glGenFramebuffers(1, &shadowFbo);
         glGenTextures(1, &shadowDepth);
         glBindTexture(GL_TEXTURE_2D, shadowDepth);
@@ -388,6 +392,7 @@ Renderer::~Renderer()
 
 void Renderer::Shutdown()
 {
+    monitor.reset();
     // Workers produce CPU data only. Join them before destroying the owning renderer.
     for (auto& job : pendingChunks)
     {
@@ -434,6 +439,9 @@ void Renderer::Shutdown()
     {
         glDeleteTextures(1, &atlas);
     }
+    glDeleteTextures(1, &houseAtlas);
+    glDeleteTextures(1, &groundAtlas);
+    houseAtlas = groundAtlas = 0;
 
     if (emptyVao)
     {
@@ -1033,6 +1041,10 @@ void Renderer::Draw()
     glDepthFunc(GL_LESS);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, atlas);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, groundAtlas);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_2D, houseAtlas);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo);
     glViewport(0, 0, 2048, 2048);
     glClear(GL_DEPTH_BUFFER_BIT);
@@ -1041,6 +1053,7 @@ void Renderer::Draw()
     UniformMatrix(shadowProgram, "u_LightProjection", light);
     glUniform1f(glGetUniformLocation(shadowProgram, "u_Time"), clock);
     IntUniform(shadowProgram, "u_Atlas", 0);
+    IntUniform(shadowProgram, "u_HouseAtlas", 3);
     DrawMeshes(shadowProgram);
     shadowCalls = drawCalls;
     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
@@ -1052,6 +1065,10 @@ void Renderer::Draw()
     UniformMatrix(worldProgram, "u_LightProjection", light);
     glUniform1f(glGetUniformLocation(worldProgram, "u_Time"), clock);
     IntUniform(worldProgram, "u_Atlas", 0);
+    IntUniform(worldProgram, "u_GroundAtlas", 2);
+    IntUniform(worldProgram, "u_HouseAtlas", 3);
+    glUniform1f(glGetUniformLocation(worldProgram, "u_RegionSpacing"), RegionSpacing);
+    glUniform1f(glGetUniformLocation(worldProgram, "u_WorldHalfWidth"), WorldHalfWidth);
     IntUniform(worldProgram, "u_ShadowMap", 1);
     IntUniform(worldProgram, "u_Level", game != nullptr);
     glUniform3f(glGetUniformLocation(worldProgram, "u_Player"), player.x, player.y, player.z);

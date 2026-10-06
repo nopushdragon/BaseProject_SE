@@ -11,8 +11,9 @@ namespace proto
     {
     public:
 
-        TownNpc(int region, int role);
+        TownNpc(int region, int role, int resident = 0);
         int region, role;
+        int resident = 0;
         V3 home;
         BehaviorTree behavior{true};
         std::wstring DisplayName() const;

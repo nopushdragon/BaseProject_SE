@@ -1,0 +1,97 @@
+"""Validate the running game's JSON monitor and campaign-test snapshots (stdlib only)."""
+import argparse
+import json
+import socket
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def validate(data):
+    assert data['schemaVersion'] == 1 and data['ready'] is True
+    assert data['world']['width'] == 1920 and data['world']['depth'] == 288
+    assert data['sequence'] > 0 and data['sampledAtUnixMs'] > 0
+    assert len(data['regions']) == 6
+    npcs, enemies, counts = data['npcs'], data['enemies'], data['counts']
+    assert len({n['id'] for n in npcs + enemies}) == len(npcs) + len(enemies)
+    assert counts['npcs'] == len(npcs) == sum(r['npcs'] for r in data['regions'])
+    assert counts['npcsActive'] == sum(n['active'] for n in npcs)
+    assert counts['monsters'] == sum(not e['boss'] for e in enemies)
+    assert counts['monsters'] == sum(r['monsters'] for r in data['regions'])
+    assert counts['spawnedBosses'] == sum(e['boss'] for e in enemies)
+    assert counts['enemiesActive'] == sum(e['active'] for e in enemies)
+    assert counts['enemiesSimulating'] == sum(e['simulating'] for e in enemies)
+    for r in data['regions']:
+        assert r['npcs'] == sum(n['region'] == r['id'] for n in npcs)
+        assert r['monsters'] == sum(e['region'] == r['id'] and not e['boss'] for e in enemies)
+        assert 0 <= r['mainStage'] <= 5 and 0 <= r['sideStage'] <= 3
+    for n in npcs:
+        assert n['name'] and 0 <= n['facing'] < 8 and n['health'] is None
+        assert not n['simulating'] or n['active']
+    assert all(e['hp'] > 0 for e in enemies)
+
+
+def read(url):
+    with urllib.request.urlopen(url, timeout=3) as response:
+        assert response.headers['Content-Type'] == 'application/json; charset=utf-8'
+        assert response.headers['Cache-Control'] == 'no-store'
+        assert response.headers.get('Access-Control-Allow-Origin') is None
+        raw = response.read().decode('utf-8')
+        return json.loads(raw, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--url', default='http://127.0.0.1:8765')
+    parser.add_argument('--snapshots', type=Path, default=Path('artifacts'))
+    args = parser.parse_args()
+    for phase in ('overworld', 'dungeon', 'completed'):
+        data = json.loads((args.snapshots / f'monitor-{phase}.json').read_text(encoding='utf-8'))
+        validate(data)
+        assert data['counts']['npcs'] == 54
+        if phase == 'dungeon':
+            assert data['instance'] == 0
+            assert data['counts']['npcsActive'] == 0
+            assert data['counts']['monsters'] == 360
+            assert data['counts']['spawnedBosses'] == 1
+            assert data['counts']['enemiesActive'] == 1
+        elif phase == 'completed':
+            assert all(r['mainStage'] == 5 and r['bossDefeated'] for r in data['regions'])
+        print(f'PASS snapshot {phase}: counts, Korean UTF-8, regions, inactive actors')
+    first = read(args.url + '/api/state')
+    validate(first)
+    time.sleep(1.1)
+    second = read(args.url + '/api/state')
+    validate(second)
+    assert second['processId'] == first['processId'] and second['sequence'] > first['sequence']
+    assert second['sampledAtUnixMs'] > first['sampledAtUnixMs']
+    assert second['npcs'] != first['npcs'], 'NPC behavior/position should update'
+    assert '미라' in [n['name'] for n in second['npcs']]
+    print('PASS live JSON sequence, timestamps, behavior updates')
+    with urllib.request.urlopen(args.url, timeout=3) as response:
+        assert response.headers['Content-Type'] == 'text/html; charset=utf-8'
+        assert '등불이 머무는 세계' in response.read().decode('utf-8-sig')
+    for path, headers, method, code in [('/missing', {}, 'GET', 404),
+                                         ('/api/state', {'Host': 'example.invalid'}, 'GET', 403),
+                                         ('/api/state', {}, 'POST', 404)]:
+        request = urllib.request.Request(args.url + path, headers=headers, method=method)
+        try:
+            urllib.request.urlopen(request, timeout=3)
+        except urllib.error.HTTPError as error:
+            assert error.code == code
+        else:
+            raise AssertionError(f'Expected HTTP {code}')
+    endpoint = urllib.parse.urlsplit(args.url)
+    # A client stalled halfway through a request must not block subsequent readers.
+    with socket.create_connection((endpoint.hostname, endpoint.port), timeout=3) as client:
+        client.sendall(b'GET /api/state HTTP/1.1\r\n')
+        before = time.monotonic()
+        validate(read(args.url + '/api/state'))
+        assert time.monotonic() - before < 2
+    print('PASS HTML, loopback Host, unknown path, method and stalled-client handling')
+    print(json.dumps({'performance': second['performance'], 'counts': second['counts']}, ensure_ascii=True))
+
+
+if __name__ == '__main__':
+    main()

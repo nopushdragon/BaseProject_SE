@@ -95,7 +95,8 @@ namespace proto
         void Visit(const std::function<void(const Actor&, const M4&)>& visitor) const;
         bool IsWithin(ActorId id, ActorId ancestor) const;
 
-        template <class T> ActorView<T> Query(ActorId ancestor = 0) const
+        template <class T>
+        ActorView<T> Query(ActorId ancestor = 0, bool includeInactive = false) const
         {
             ActorView<T> result;
             const auto type = std::type_index(typeid(T));
@@ -119,7 +120,8 @@ namespace proto
             }
             for (auto id : found->second.actors)
             {
-                if (Active(id) && (!ancestor || IsWithin(id, ancestor)))
+                if (!nodes.at(id)->pendingDestroy && (includeInactive || Active(id)) &&
+                    (!ancestor || IsWithin(id, ancestor)))
                 {
                     result.values.push_back(static_cast<T*>(nodes.at(id).get()));
                 }

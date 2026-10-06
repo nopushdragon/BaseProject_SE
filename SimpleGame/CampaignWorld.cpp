@@ -16,11 +16,17 @@ namespace proto
         }
     } // namespace
 
-    TownNpc::TownNpc(int r, int type) : SpriteActor("Town resident"), region(r), role(type)
+    TownNpc::TownNpc(int r, int type, int number)
+        : SpriteActor("Town resident"), region(r), role(type), resident(number)
     {
         home = TownPosition(r) + (role == 0   ? V3{-3, 0, 3}
                                   : role == 1 ? V3{3, 0, 4}
                                               : V3{0, 0, -3});
+        if (resident > 0)
+        {
+            float a = resident * Pi / 3;
+            home = TownPosition(r) + V3{std::cos(a) * 27, 0, std::sin(a) * 27};
+        }
         position = home;
         frame = 32 + (region * 3 + role) * 6;
         tint = {1, 1, 1};
@@ -42,7 +48,8 @@ namespace proto
                                          L"약초꾼 온",
                                          L"순례자 여울",
                                          L"원정대원 솔"};
-        return names[region];
+        return resident ? std::wstring(names[region]) + L"의 동료 " + std::to_wstring(resident)
+                        : names[region];
     }
 
     void TownNpc::Tick(float dt, float time, V3 player, const FarmingMap& map, bool threat)
@@ -115,12 +122,28 @@ namespace proto
             {
                 scene->Spawn<TownNpc>(overworld, r, role);
             }
+            for (int resident = 1; resident <= ResidentsPerTown - 3; ++resident)
+            {
+                auto& npc = scene->Spawn<TownNpc>(overworld, r, 2, resident);
+                V3 desired = npc.home;
+                for (int offset = 0; offset < 100; ++offset)
+                {
+                    V3 p = offset == 0
+                               ? desired
+                               : desired + V3{float(offset % 10 - 5), 0, float(offset / 10 - 5)};
+                    if (map->CanStand(p))
+                    {
+                        npc.home = npc.position = p;
+                        break;
+                    }
+                }
+            }
             scene->Spawn<CampaignPoint>(overworld, r, 0, CluePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 1, SidePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 2, EntrancePosition(r));
             if (r < 5)
             {
-                scene->Spawn<CampaignPoint>(overworld, r, 3, TownPosition(r) + V3{47, 0, 0});
+                scene->Spawn<CampaignPoint>(overworld, r, 3, GatePosition(r) + V3{-4, 0, 0});
             }
         }
         wchar_t exe[MAX_PATH] = {};
@@ -165,8 +188,9 @@ namespace proto
         {
             return Regions()[r].dungeon;
         }
-        return Distance(Player().WorldPosition(), TownPosition(r)) < 15 ? Regions()[r].name
-                                                                        : Regions()[r].field;
+        return Distance(Player().WorldPosition(), TownPosition(r)) < TownSafeRadius
+                   ? Regions()[r].name
+                   : Regions()[r].field;
     }
 
     void CampaignWorld::Show(const std::wstring& name,
@@ -489,18 +513,49 @@ namespace proto
 
     void CampaignWorld::Populate()
     {
-        // Fixed ecology: four distinct species per field; no arena wave loop.
+        // Twelve encounters along the main route, with forty-eight in the surrounding wilderness.
         for (int r = 0; r < RegionCount; ++r)
         {
-            for (int i = 0; i < 12; ++i)
+            std::vector<V3> occupied;
+            for (int i = 0; i < MonstersPerRegion; ++i)
             {
-                V3 p = TownPosition(r) + V3{18.f + (i % 4) * 6.f, 0, (i / 4 - 1) * 9.f};
-                if (!map->CanStand(p))
+                V3 desired;
+                if (i < 12)
                 {
-                    p.z = 0;
+                    desired = TownPosition(r) + V3{54.f + (i % 4) * 23.f, 0, (i / 4 - 1) * 10.f};
+                    desired.z += RoadZ(desired.x);
                 }
-                auto& e = scene->Spawn<EnemyActor>(overworld, nextId++, p);
-                Configure(e, r * 4 + i % 4, p);
+                else
+                {
+                    int n = i - 12;
+                    float a = n % 16 * Pi / 8 + .12f;
+                    float radius = 62.f + (n / 16) * 26.f;
+                    desired = TownPosition(r) + V3{std::cos(a) * radius, 0, std::sin(a) * radius};
+                }
+                for (int attempt = 0; attempt < 225; ++attempt)
+                {
+                    V3 p =
+                        desired + V3{float(attempt % 15 - 7) * 2, 0, float(attempt / 15 - 7) * 2};
+                    if (attempt == 0)
+                    {
+                        p = desired;
+                    }
+                    if (!map->CanStand(p, .5f) ||
+                        Distance(p, TownPosition(r)) < TownSafeRadius + 5 ||
+                        std::any_of(occupied.begin(),
+                                    occupied.end(),
+                                    [&](V3 other)
+                                    {
+                                        return Distance(other, p) < 4;
+                                    }))
+                    {
+                        continue;
+                    }
+                    auto& e = scene->Spawn<EnemyActor>(overworld, nextId++, p);
+                    Configure(e, r * 4 + i % 4, p);
+                    occupied.push_back(p);
+                    break;
+                }
             }
         }
     }
@@ -624,7 +679,15 @@ namespace proto
             health.push_back({enemy.Id(), enemy.hp, enemy.WorldPosition()});
         }
         float oldHp = Player().hp;
-        GameplayWorld::Update(dt, dx, dz, loaded);
+        GameplayWorld::Update(dt,
+                              dx,
+                              dz,
+                              [&](V3 p)
+                              {
+                                  int gate = UnlockedRegion();
+                                  return loaded(p) && (instance >= 0 || gate == RegionCount - 1 ||
+                                                       p.x <= RidgeX(gate, p.z) - 4.f);
+                              });
         for (auto& text : damageTexts)
         {
             text.time -= dt;
@@ -652,13 +715,13 @@ namespace proto
         {
             int unlocked = UnlockedRegion();
             auto p = Player().WorldPosition();
-            if (unlocked < 5 && p.x > TownPosition(unlocked).x + 46)
+            if (unlocked < 5 && p.x > RidgeX(unlocked, p.z) - 4.f)
             {
-                p.x = TownPosition(unlocked).x + 46;
+                p = GatePosition(unlocked) + V3{-6, 0, 0};
                 Player().SetWorldPosition(p);
             }
             int r = Region();
-            if (Distance(p, TownPosition(r)) < 12)
+            if (Distance(p, TownPosition(r)) < TownSafeRadius)
             {
                 checkpoint = r;
                 if (!Player().dead)
@@ -666,12 +729,19 @@ namespace proto
                     Player().hp = std::min(MaxHp(), Player().hp + dt * 10);
                 }
             }
+            std::vector<V3> enemyPositions;
+            for (const auto& enemy : Enemies())
+            {
+                enemyPositions.push_back(enemy.WorldPosition());
+            }
             for (auto& npc : scene->Query<TownNpc>(overworld))
             {
                 bool threat = false;
-                for (const auto& enemy : Enemies())
+                const V3 npcPosition = npc.WorldPosition();
+                for (V3 enemyPosition : enemyPositions)
                 {
-                    if (Distance(enemy.WorldPosition(), npc.WorldPosition()) < 7)
+                    const V3 delta = enemyPosition - npcPosition;
+                    if (Dot(delta, delta) < 7 * 7)
                     {
                         threat = true;
                         break;

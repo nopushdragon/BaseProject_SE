@@ -42,6 +42,7 @@ namespace
 
             renderer->Draw();
             glutSwapBuffers();
+            renderer->MonitorPresentedFrame();
 
             const auto now = Clock::now();
             const auto draws = renderer->DrawCalls();
@@ -89,6 +90,10 @@ namespace
             return;
         }
 
+        if (renderer)
+        {
+            renderer->UpdateMonitoring();
+        }
         glutPostRedisplay();
         glutTimerFunc(16, Tick, 0);
     }
@@ -204,6 +209,7 @@ int main(int argc, char** argv)
     uint32_t seed = 911;
     std::string capture;
 
+    unsigned short monitorPort = 8765;
     for (int i = 1; i < argc; ++i)
     {
         std::string arg = argv[i];
@@ -235,6 +241,25 @@ int main(int argc, char** argv)
         else if (arg == "--level-test")
         {
             levelTest = true;
+        }
+        else if (arg == "--monitor-port" && i + 1 < argc)
+        {
+            try
+            {
+                std::string value = argv[++i];
+                size_t used = 0;
+                auto parsed = std::stoul(value, &used);
+                if (value.empty() || value[0] == '-' || used != value.size() || parsed > 65535)
+                {
+                    throw std::invalid_argument("port");
+                }
+                monitorPort = static_cast<unsigned short>(parsed);
+            }
+            catch (...)
+            {
+                std::cerr << "Monitor port must be 0..65535 (0 disables it).\n";
+                return 2;
+            }
         }
         else if (arg == "--seed" && i + 1 < argc)
         {
@@ -275,7 +300,8 @@ int main(int argc, char** argv)
         {
             std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
                          "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
-                         "number] [--campaign-test] [--legacy-level] [--new-game]\n";
+                         "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
+                         "0..65535]\n";
 
             return 2;
         }
@@ -394,6 +420,8 @@ int main(int argc, char** argv)
     {
         renderer->SetPostComparison(false);
     }
+
+    renderer->StartMonitoring(monitorPort);
 
     glutMouseFunc(
         [](int button, int state, int x, int y)

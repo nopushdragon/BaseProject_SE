@@ -62,7 +62,8 @@ namespace proto
         flowTimer -= dt;
         if (flowTimer <= 0)
         {
-            flow = map->Distances(Player().WorldPosition());
+            flow =
+                map->Distances(Player().WorldPosition(), map->campaign && !map->dungeon ? 48 : -1);
             flowTimer = .20f;
         }
         UpdateProjectiles(dt);

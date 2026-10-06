@@ -162,7 +162,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Actor.h" />
+    <ClInclude Include="MonitorServer.h" />
     <ClInclude Include="CampaignData.h" />
+    <ClInclude Include="EnvironmentArt.h" />
     <ClInclude Include="BehaviorTree.h" />
     <ClInclude Include="CampaignWorld.h" />
     <ClInclude Include="SpriteUI.h" />
@@ -179,6 +181,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Actor.cpp" />
+    <ClCompile Include="MonitorServer.cpp" />
+    <ClCompile Include="CampaignMonitoring.cpp" />
     <ClCompile Include="SceneGraph.cpp" />
     <ClCompile Include="GameActors.cpp" />
     <ClCompile Include="FarmingMap.cpp" />
@@ -190,6 +194,8 @@
     <ClCompile Include="LevelOne.cpp" /><ClCompile Include="Renderer.cpp" />
     <ClCompile Include="RenderBatch.cpp" />
     <ClCompile Include="CampaignData.cpp" />
+    <ClCompile Include="EnvironmentArt.cpp" />
+    <ClCompile Include="EnvironmentRender.cpp" />
     <ClCompile Include="CampaignMap.cpp" />
     <ClCompile Include="BehaviorTree.cpp" />
     <ClCompile Include="CampaignWorld.cpp" />
@@ -208,6 +214,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <None Include="Monitor\index.html" />
+    <None Include="Assets\village-houses-simple.png" />
+    <None Include="Assets\regional-ground-simple.png" />
     <None Include="Shaders\UI.vs" /><None Include="Shaders\UI.fs" />
     <None Include="Shaders\World.vs" />
     <None Include="Shaders\World.fs" />
@@ -219,12 +228,15 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
+    <PrototypeArt Include="Assets\village-houses-simple.png;Assets\regional-ground-simple.png" />
     <PrototypeShader Include="Shaders\UI.vs;Shaders\UI.fs;Shaders\World.vs;Shaders\World.fs;Shaders\Shadow.vs;Shaders\Atmosphere.vs;Shaders\Bloom.vs;Shaders\Shadow.fs;Shaders\Post.vs;Shaders\Post.fs;Shaders\Atmosphere.fs;Shaders\Bloom.fs" />
     <PrototypeRuntime Include="..\x64\Debug\freeglut.dll;..\x64\Debug\glew32.dll" Condition="'$(Platform)'=='x64'" />
     <PrototypeRuntime Include="..\Debug\freeglut.dll;..\Debug\glew32.dll" Condition="'$(Platform)'=='Win32'" />
   </ItemGroup>
   <Target Name="CopyPrototypeAssets" AfterTargets="Build">
-    <MakeDir Directories="$(OutDir)Shaders" />
+    <MakeDir Directories="$(OutDir)Shaders;$(OutDir)Monitor;$(OutDir)Assets" />
+    <Copy SourceFiles="Monitor\index.html" DestinationFolder="$(OutDir)Monitor" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(PrototypeArt)" DestinationFolder="$(OutDir)Assets" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PrototypeShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PrototypeRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>

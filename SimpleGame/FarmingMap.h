@@ -9,7 +9,7 @@ namespace proto
         static constexpr int Size = 41;
         static constexpr float CellSize = 2.f;
         uint32_t seed = 1;
-        int dimension = Size;
+        int dimension = Size, rows = Size;
         int campaignRegion = -1;
         bool campaign = false, dungeon = false;
         std::vector<unsigned char> blocked;
@@ -24,7 +24,7 @@ namespace proto
         bool Open(int x, int z) const;
         bool CanStand(V3 position, float radius = .32f) const;
         bool LineOfSight(V3 from, V3 to, float radius = .08f) const;
-        std::vector<int> Distances(V3 from) const;
+        std::vector<int> Distances(V3 from, int maxSteps = -1) const;
         bool Connected() const;
         ChunkData Build(int cx, int cz) const;
     };

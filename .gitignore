@@ -38,3 +38,15 @@ ipch/
 
 # Player campaign progress
 **/Saves/
+
+# Copied local monitoring dashboard
+/x64/Debug/Monitor/
+/x64/Release/Monitor/
+/Debug/Monitor/
+/Release/Monitor/
+
+# Copied environment sprite atlases
+/x64/Debug/Assets/
+/x64/Release/Assets/
+/Debug/Assets/
+/Release/Assets/
