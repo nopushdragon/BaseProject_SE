@@ -10,6 +10,59 @@ namespace proto
         {
             return std::sqrt(Dot(a - b, a - b));
         }
+
+        V3 HomeWaypoint(EnemyActor& e, const FarmingMap& map)
+        {
+            if (map.LineOfSight(e.WorldPosition(), e.home, .36f))
+            {
+                e.returnRoute.clear();
+                e.returnWaypoint = 0;
+                return e.home;
+            }
+            if (e.returnRoute.empty() && e.routeRetry <= 0)
+            {
+                e.routeRetry = 1.f;
+                auto distance = map.Distances(e.home, 16);
+                int cell = map.Cell(e.WorldPosition().x, e.WorldPosition().z);
+                if (cell >= 0 && distance[cell] >= 0)
+                {
+                    e.returnRoute.push_back(map.Center(cell));
+                    for (int step = 0; step < 64 && distance[cell] > 0; ++step)
+                    {
+                        int best = cell;
+                        for (auto delta : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                        {
+                            int x = cell % map.dimension + delta.first,
+                                z = cell / map.dimension + delta.second;
+                            if (!map.Open(x, z))
+                            {
+                                continue;
+                            }
+                            int next = z * map.dimension + x;
+                            if (distance[next] >= 0 && distance[next] < distance[best])
+                            {
+                                best = next;
+                            }
+                        }
+                        if (best == cell)
+                        {
+                            break;
+                        }
+                        cell = best;
+                        e.returnRoute.push_back(map.Center(cell));
+                    }
+                    e.returnRoute.push_back(e.home);
+                    e.returnWaypoint = 0;
+                }
+            }
+            while (e.returnWaypoint < e.returnRoute.size() &&
+                   Distance(e.WorldPosition(), e.returnRoute[e.returnWaypoint]) < .03f)
+            {
+                ++e.returnWaypoint;
+            }
+            return e.returnWaypoint < e.returnRoute.size() ? e.returnRoute[e.returnWaypoint]
+                                                           : e.WorldPosition();
+        }
     } // namespace
 
     void GameplayWorld::UpdateProjectiles(float dt)
@@ -99,6 +152,10 @@ namespace proto
         auto enemies = scene->Query<EnemyActor>(root);
         for (auto& e : enemies)
         {
+            e.moving = false;
+            e.dormant = false;
+            e.facingHold = std::max(0.f, e.facingHold - dt);
+            e.routeRetry = std::max(0.f, e.routeRetry - dt);
             e.flash = std::max(0.f, e.flash - dt);
             e.cooldown = std::max(0.f, e.cooldown - dt);
             float distance = Distance(e.WorldPosition(), Player().WorldPosition());
@@ -106,23 +163,107 @@ namespace proto
             // Distant ecology stays resident but does not run movement/pathfinding each frame.
             if (authored && !e.boss && distance > 90.f)
             {
+                e.dormant = true;
+                e.windup = 0;
+                e.behavior.Tick({});
                 continue;
             }
             float range = authored ? e.attackRange : (e.boss ? 8.f : 1.3f);
             BtContext context;
             context.winding = e.windup > 0;
-            context.leashed = authored && !e.boss && Distance(e.WorldPosition(), e.home) > 12;
             context.threat = distance <= (e.boss ? 23.f : 19.f);
-            if (authored && !e.boss &&
-                (Distance(Player().WorldPosition(), e.home) > 15 ||
-                 Distance(Player().WorldPosition(), TownPosition(e.species / 4)) < TownSafeRadius))
+            if (authored && !e.boss)
             {
-                context.threat = false;
-                context.leashed = Distance(e.WorldPosition(), e.home) > 1;
+                float homeDistance = Distance(e.WorldPosition(), e.home);
+                bool safeTown = Distance(Player().WorldPosition(), TownPosition(e.species / 4)) <
+                                TownSafeRadius;
+                bool detected =
+                    !safeTown && distance < (e.alerted ? 22.f : 18.f) &&
+                    Distance(Player().WorldPosition(), e.home) < (e.alerted ? 17.f : 15.f);
+                if (detected && !e.alerted)
+                {
+                    detected = map->LineOfSight(e.WorldPosition(), Player().WorldPosition(), .36f);
+                }
+                if (homeDistance > 12 || (e.alerted && !detected))
+                {
+                    e.returningHome = true;
+                    e.patrolActive = false;
+                }
+                if (e.returningHome && homeDistance <= .35f)
+                {
+                    e.returningHome = false;
+                    e.returnRoute.clear();
+                    e.returnWaypoint = 0;
+                    e.restTime = 2.f;
+                }
+                context.leashed = e.returningHome;
+                context.threat = detected && !e.returningHome;
+                e.alerted = context.threat;
+                if (context.threat)
+                {
+                    e.patrolActive = false;
+                    e.restTime = 1.5f;
+                }
+                else if (!e.returningHome && !context.winding)
+                {
+                    e.restTime = std::max(0.f, e.restTime - dt);
+                    if (!e.patrolActive && e.restTime <= 0)
+                    {
+                        // One persistent destination per excursion; no moving sine target.
+                        for (int attempt = 0; attempt < 8; ++attempt)
+                        {
+                            uint32_t sample = Hash(e.spawnIndex, int(++e.patrolVisit), map->seed);
+                            float angle = float(sample % 1024) * (2 * Pi / 1024);
+                            float radius = 2.f + float((sample >> 10) % 20) * .1f;
+                            V3 target =
+                                e.home + V3{std::sin(angle) * radius, 0, std::cos(angle) * radius};
+                            if (map->CanStand(target, .36f) &&
+                                map->LineOfSight(e.WorldPosition(), target, .36f) &&
+                                Distance(e.WorldPosition(), target) > .8f)
+                            {
+                                e.patrolTarget = target;
+                                e.patrolActive = true;
+                                break;
+                            }
+                        }
+                        if (!e.patrolActive)
+                        {
+                            e.restTime = 2.f;
+                        }
+                    }
+                    context.walking = e.patrolActive;
+                }
             }
             context.inRange = distance < range;
             context.canAttack = e.cooldown <= 0;
             auto behavior = e.behavior.Tick(context);
+            auto moveToward = [&](V3 target, float speed)
+            {
+                V3 old = e.WorldPosition(), delta = target - old;
+                float remaining = Distance(target, old);
+                if (remaining < .02f)
+                {
+                    return false;
+                }
+                V3 direction = delta * (1.f / remaining);
+                V3 next = old + direction * std::min(remaining, speed * dt);
+                if (!map->CanStand(next, .36f) || (e.boss && Distance(next, map->bossRoom) >= 8.f))
+                {
+                    return false;
+                }
+                e.SetWorldPosition(next);
+                e.moving = true;
+                e.walkTime += dt;
+                // Keep facing while stopped/blocked; hysteresis stabilizes adjacent 8-way sectors.
+                float angle = e.facing * Pi / 4;
+                V3 facingVector{std::sin(angle), 0, std::cos(angle)};
+                if (e.facingHold <= 0 && Dot(facingVector, direction) < std::cos(Pi * 32.f / 180.f))
+                {
+                    e.facing = Direction(direction.x, direction.z);
+                    e.facingHold = .18f;
+                }
+                return true;
+            };
             if (behavior == BtAction::ResolveAttack)
             {
                 e.windup = std::max(0.f, e.windup - dt);
@@ -142,21 +283,22 @@ namespace proto
             {
                 if (authored)
                 {
-                    V3 target = e.home;
-                    if (behavior == BtAction::Patrol)
+                    V3 target =
+                        behavior == BtAction::Patrol ? e.patrolTarget : HomeWaypoint(e, *map);
+                    bool moved = moveToward(target, e.moveSpeed * .65f);
+                    if (behavior == BtAction::Patrol &&
+                        (!moved || Distance(target, e.WorldPosition()) < .12f))
                     {
-                        target = target + V3{std::sin(elapsed * .4f + e.spawnIndex) * 1.5f,
-                                             0,
-                                             std::cos(elapsed * .3f + e.spawnIndex) * 1.5f};
+                        e.patrolActive = false;
+                        e.restTime =
+                            1.2f +
+                            float(Hash(e.spawnIndex, int(e.patrolVisit), map->seed) % 24) * .1f;
                     }
-                    V3 direction = Unit(target - e.WorldPosition());
-                    V3 next = e.WorldPosition() + direction * (dt * e.moveSpeed * .65f);
-                    if (map->CanStand(next, .36f))
-                    {
-                        e.SetWorldPosition(next);
-                    }
-                    e.facing = Direction(direction.x, direction.z);
                 }
+                continue;
+            }
+            if (behavior == BtAction::Idle)
+            {
                 continue;
             }
             if (behavior == BtAction::Attack)
@@ -198,15 +340,9 @@ namespace proto
                     destination = map->Center(cell);
                 }
             }
-            V3 direction = Unit(destination - e.WorldPosition());
             float speed =
                 authored ? e.moveSpeed : (e.boss ? (e.hp < e.maxHp * .5f ? 1.85f : 1.45f) : 1.65f);
-            V3 next = e.WorldPosition() + direction * (speed * dt);
-            if (map->CanStand(next, .36f) && (!e.boss || Distance(next, map->bossRoom) < 8.f))
-            {
-                e.SetWorldPosition(next);
-            }
-            e.facing = Direction(direction.x, direction.z);
+            moveToward(destination, speed);
         }
     }
 } // namespace proto

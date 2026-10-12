@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def validate(data):
-    assert data['schemaVersion'] == 1 and data['ready'] is True
+    assert data['schemaVersion'] == 2 and data['ready'] is True and data['sessionId']
     assert data['world']['width'] == 1920 and data['world']['depth'] == 288
     assert data['sequence'] > 0 and data['sampledAtUnixMs'] > 0
     assert len(data['regions']) == 6
@@ -26,10 +26,17 @@ def validate(data):
         assert r['npcs'] == sum(n['region'] == r['id'] for n in npcs)
         assert r['monsters'] == sum(e['region'] == r['id'] and not e['boss'] for e in enemies)
         assert 0 <= r['mainStage'] <= 5 and 0 <= r['sideStage'] <= 3
+        assert r['settlementType'] and r['ethos'] and r['situation']
     for n in npcs:
         assert n['name'] and 0 <= n['facing'] < 8 and n['health'] is None
         assert not n['simulating'] or n['active']
     assert all(e['hp'] > 0 for e in enemies)
+    assert all(0 <= e['facing'] < 8 and e['restSeconds'] >= 0 for e in enemies)
+    events = data['events']
+    assert len(events) <= 200
+    assert [int(e['id']) for e in events] == sorted({int(e['id']) for e in events})
+    assert data['eventMonitoring']['total'] == len(events) + data['eventMonitoring']['dropped']
+    assert data['eventMonitoring']['npcMurderGameplay'] is False
 
 
 def read(url):
@@ -58,13 +65,17 @@ def main():
             assert data['counts']['enemiesActive'] == 1
         elif phase == 'completed':
             assert all(r['mainStage'] == 5 and r['bossDefeated'] for r in data['regions'])
+            assert sum(e['kind'] == 'rumor' for e in data['events']) == 2
         print(f'PASS snapshot {phase}: counts, Korean UTF-8, regions, inactive actors')
     first = read(args.url + '/api/state')
+    health = read(args.url + '/api/health')
+    assert health['running'] and health['published'] > 0 and health['requests'] > 0
     validate(first)
     time.sleep(1.1)
     second = read(args.url + '/api/state')
     validate(second)
     assert second['processId'] == first['processId'] and second['sequence'] > first['sequence']
+    assert second['sessionId'] == first['sessionId']
     assert second['sampledAtUnixMs'] > first['sampledAtUnixMs']
     assert second['npcs'] != first['npcs'], 'NPC behavior/position should update'
     assert '미라' in [n['name'] for n in second['npcs']]

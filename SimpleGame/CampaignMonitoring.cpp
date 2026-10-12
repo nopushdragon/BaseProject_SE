@@ -118,11 +118,14 @@ namespace proto
         auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
                        std::chrono::system_clock::now().time_since_epoch())
                        .count();
-        out << "{\"schemaVersion\":1,\"ready\":true,\"sequence\":" << sequence
-            << ",\"sampledAtUnixMs\":" << now << ",\"processId\":" << GetCurrentProcessId()
-            << ",\"seed\":" << world.map->seed << ",\"simulationSeconds\":" << world.elapsed
-            << ",\"paused\":" << world.dialogOpen << ",\"instance\":" << world.instance
-            << ",\"hope\":" << world.hope << ",\"player\":{\"position\":";
+        static const auto session =
+            std::to_string(GetCurrentProcessId()) + "-" + std::to_string(now);
+        out << "{\"schemaVersion\":2,\"ready\":true,\"sessionId\":\"" << session
+            << "\",\"sequence\":" << sequence << ",\"sampledAtUnixMs\":" << now
+            << ",\"processId\":" << GetCurrentProcessId() << ",\"seed\":" << world.map->seed
+            << ",\"simulationSeconds\":" << world.elapsed << ",\"paused\":" << world.dialogOpen
+            << ",\"instance\":" << world.instance << ",\"hope\":" << world.hope
+            << ",\"player\":{\"position\":";
         Position(out, world.Player().WorldPosition());
         out << ",\"region\":" << world.Region() << ",\"location\":" << Json(world.Location())
             << ",\"level\":" << world.Player().level << ",\"hp\":" << world.Player().hp
@@ -146,6 +149,11 @@ namespace proto
             const auto& spec = Regions()[r];
             out << "{\"id\":" << r << ",\"name\":" << Json(spec.name)
                 << ",\"mood\":" << Json(spec.mood) << ",\"field\":" << Json(spec.field)
+                << ",\"settlementType\":" << Json(world.SettlementType(r))
+                << ",\"ethos\":" << Json(world.SettlementEthos(r))
+                << ",\"situation\":" << Json(world.SettlementSituation(r))
+                << ",\"rumorsHeard\":" << world.EventCount(r, WorldEventKind::Rumor)
+                << ",\"murdersRecorded\":" << world.EventCount(r, WorldEventKind::Murder)
                 << ",\"position\":";
             Position(out, TownPosition(r));
             out << ",\"gate\":";
@@ -212,9 +220,47 @@ namespace proto
                     (enemy.boss || Dot(delta, delta) <= 90 * 90))
                 << ",\"name\":" << Json(MonsterName(enemy.species)) << ",\"hp\":" << enemy.hp
                 << ",\"maxHp\":" << enemy.maxHp << ",\"behavior\":\""
-                << Action(enemy.behavior.Current()) << "\",\"position\":";
+                << Action(enemy.behavior.Current()) << "\",\"facing\":" << enemy.facing
+                << ",\"moving\":" << enemy.moving << ",\"returningHome\":" << enemy.returningHome
+                << ",\"restSeconds\":" << enemy.restTime << ",\"position\":";
             Position(out, enemy.WorldPosition());
+            out << ",\"home\":";
+            Position(out, enemy.home);
+            out << ",\"patrolTarget\":";
+            if (enemy.patrolActive)
+            {
+                Position(out, enemy.patrolTarget);
+            }
+            else
+            {
+                out << "null";
+            }
             out << '}';
+        }
+        out << "],\"eventMonitoring\":{\"scope\":\"session\",\"capacity\":200,\"total\":"
+            << world.EventCount() << ",\"dropped\":" << world.EventCount() - world.Events().size()
+            << ",\"npcMurderGameplay\":false,\"rumorSource\":\"story_dialogue\"},\"events\":[";
+        first = true;
+        const char* kinds[] = {"session",
+                               "quest",
+                               "rumor",
+                               "monster_defeated",
+                               "boss_defeated",
+                               "player_death",
+                               "birth",
+                               "murder"};
+        for (const auto& event : world.Events())
+        {
+            if (!first)
+            {
+                out << ',';
+            }
+            first = false;
+            out << "{\"id\":\"" << event.id << "\",\"time\":" << event.time << ",\"kind\":\""
+                << kinds[int(event.kind)] << "\",\"region\":" << event.region << ",\"actorId\":\""
+                << event.actor << "\",\"subjectId\":\"" << event.subject
+                << "\",\"title\":" << Json(event.title) << ",\"detail\":" << Json(event.detail)
+                << '}';
         }
         return out.str() + "]}";
     }
@@ -224,6 +270,8 @@ void Renderer::StartMonitoring(unsigned short port)
 {
     if (!Campaign() || !port)
     {
+        std::cout << "[MONITOR] OFF: "
+                  << (!Campaign() ? "campaign mode required" : "--monitor-port 0") << std::endl;
         return;
     }
     monitor = std::make_unique<MonitorServer>(port);
@@ -240,6 +288,12 @@ void Renderer::StartMonitoring(unsigned short port)
                 << " enemies=" << scene->Query<proto::EnemyActor>(game->Root(), true).size();
         std::cout << message.str() << std::endl;
         profileLog << message.str() << std::endl;
+    }
+    else
+    {
+        std::cerr << "[MONITOR] FAILED: dashboard unavailable. See startup error above; try "
+                     "--monitor-port 8766."
+                  << std::endl;
     }
 }
 

@@ -1,760 +1,1102 @@
 <!doctype html>
 <html lang="ko">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>등불의 세계 · 라이브 모니터</title>
-        <style>
-            :root {
-                color-scheme: dark;
-                --bg: #0c1315;
-                --panel: #141f22;
-                --line: #2a393d;
-                --text: #e7efeb;
-                --muted: #9cafa9;
-                --mint: #a9d7b4;
-                --gold: #e4be79;
-                --red: #ed9c8d;
-            }
-            * {
-                box-sizing: border-box;
-            }
-            body {
-                margin: 0;
-                background: var(--bg);
-                color: var(--text);
-                font:
-                    14px/1.6 "Malgun Gothic",
-                    system-ui,
-                    sans-serif;
-            }
-            main {
-                max-width: 1520px;
-                margin: auto;
-                padding: 34px 40px 70px;
-            }
-            header {
-                display: flex;
-                justify-content: space-between;
-                gap: 24px;
-                align-items: center;
-                margin-bottom: 26px;
-            }
-            .eyebrow {
-                font-size: 11px;
-                letter-spacing: 3px;
-                color: var(--mint);
-                font-weight: bold;
-            }
-            h1 {
-                font-size: 30px;
-                letter-spacing: -1px;
-                margin: 5px 0;
-            }
-            h2 {
-                font-size: 18px;
-                margin: 0;
-            }
-            p {
-                margin: 5px 0;
-                color: var(--muted);
-            }
-            .status {
-                border: 1px solid var(--line);
-                border-radius: 24px;
-                padding: 8px 15px;
-                color: var(--gold);
-                white-space: nowrap;
-            }
-            .status.live {
-                color: var(--mint);
-            }
-            .status.off {
-                color: var(--red);
-            }
-            .metrics {
-                display: grid;
-                grid-template-columns: repeat(5, 1fr);
-                gap: 14px;
-                margin-bottom: 24px;
-            }
-            .metric,
-            .region {
-                background: var(--panel);
-                border: 1px solid var(--line);
-                border-radius: 12px;
-                padding: 18px 20px;
-            }
-            .metric label {
-                display: block;
-                color: var(--muted);
-                font-size: 12px;
-            }
-            .value {
-                font-size: 32px;
-                line-height: 1.4;
-                font-variant-numeric: tabular-nums;
-            }
-            .metric small {
-                font-size: 11px;
-                color: var(--muted);
-            }
-            .row {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 16px;
-                margin: 26px 0 12px;
-            }
-            .row p {
-                font-size: 12px;
-            }
-            .map-panel {
-                border: 1px solid var(--line);
-                border-radius: 12px;
-                background: linear-gradient(140deg, #172526, #111a1e);
-                padding: 20px;
-                overflow: hidden;
-            }
-            .map-panel svg {
-                width: 100%;
-                display: block;
-                min-height: 140px;
-            }
-            .legend {
-                display: flex;
-                gap: 20px;
-                font-size: 12px;
-                color: var(--muted);
-            }
-            .legend b {
-                color: var(--mint);
-            }
-            .legend .enemy {
-                color: var(--red);
-            }
-            .legend .player {
-                color: var(--gold);
-            }
-            .regions {
-                display: grid;
-                grid-template-columns: repeat(3, 1fr);
-                gap: 14px;
-            }
-            .region {
-                border-top: 2px solid var(--gold);
-            }
-            .region.locked {
-                border-top-color: #4d6060;
-            }
-            .region.clear {
-                border-top-color: var(--mint);
-            }
-            .region-title {
-                display: flex;
-                justify-content: space-between;
-                gap: 12px;
-            }
-            .region h3 {
-                margin: 0;
-                font-size: 18px;
-            }
-            .tag {
-                border-radius: 5px;
-                background: #223430;
-                font-size: 11px;
-                color: var(--mint);
-                padding: 3px 7px;
-            }
-            .locked .tag {
-                color: var(--muted);
-                background: #243035;
-            }
-            .region p {
-                font-size: 12px;
-                min-height: 20px;
-            }
-            .quest {
-                border-top: 1px solid var(--line);
-                padding-top: 10px;
-                margin-top: 12px;
-                font-size: 12px;
-            }
-            .quest span {
-                color: var(--gold);
-            }
-            .region-footer {
-                margin-top: 10px;
-                font-size: 12px;
-                color: var(--muted);
-            }
-            input,
-            select,
-            button {
-                font: inherit;
-                background: #162125;
-                color: var(--text);
-                border: 1px solid #425354;
-                border-radius: 7px;
-                padding: 9px 12px;
-            }
-            input {
-                width: 230px;
-            }
-            input:focus,
-            select:focus,
-            button:focus {
-                outline: 2px solid var(--mint);
-                outline-offset: 2px;
-            }
-            .filters {
-                display: flex;
-                gap: 10px;
-                flex-wrap: wrap;
-            }
-            .table-wrap {
-                max-height: 500px;
-                overflow: auto;
-                border: 1px solid var(--line);
-                border-radius: 10px;
-            }
-            table {
-                width: 100%;
-                border-collapse: collapse;
-                text-align: left;
-                font-size: 12px;
-            }
-            th {
-                position: sticky;
-                top: 0;
-                background: #1a292d;
-                color: var(--muted);
-                font-weight: normal;
-                z-index: 1;
-            }
-            td,
-            th {
-                padding: 12px 18px;
-                border-bottom: 1px solid #253336;
-            }
-            td {
-                font-variant-numeric: tabular-nums;
-            }
-            td strong {
-                font-size: 13px;
-            }
-            tbody tr:hover {
-                background: #182a2c;
-            }
-            .dim {
-                color: var(--muted);
-            }
-            .badge {
-                display: inline-block;
-                background: #253b32;
-                border-radius: 4px;
-                color: var(--mint);
-                padding: 2px 8px;
-            }
-            .badge.sleep {
-                background: #293138;
-                color: #b1bbc8;
-            }
-            details {
-                margin-top: 22px;
-                color: var(--muted);
-            }
-            summary {
-                cursor: pointer;
-            }
-            pre {
-                max-height: 300px;
-                overflow: auto;
-                background: #111b1e;
-                padding: 18px;
-                font-size: 11px;
-            }
-            footer {
-                display: flex;
-                justify-content: space-between;
-                gap: 16px;
-                border-top: 1px solid var(--line);
-                margin-top: 25px;
-                padding-top: 15px;
-                color: var(--muted);
-                font-size: 11px;
-            }
-            a {
-                color: var(--mint);
-            }
-            #notice {
-                padding: 10px 15px;
-                border-left: 3px solid var(--gold);
-                background: #24291f;
-                margin-bottom: 20px;
-            }
-            #notice[hidden] {
-                display: none;
-            }
-            @media (max-width: 1000px) {
-                main {
-                    padding: 20px;
-                }
-                .metrics {
-                    grid-template-columns: repeat(3, 1fr);
-                }
-                .regions {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-                .row {
-                    align-items: flex-start;
-                    flex-direction: column;
-                }
-            }
-            @media (max-width: 620px) {
-                header {
-                    align-items: flex-start;
-                    flex-direction: column;
-                }
-                .metrics {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-                .regions {
-                    grid-template-columns: 1fr;
-                }
-                .metric {
-                    padding: 12px;
-                }
-                h1 {
-                    font-size: 25px;
-                }
-                .table-wrap {
-                    max-height: 440px;
-                }
-                .filters {
-                    width: 100%;
-                }
-                input {
-                    width: 100%;
-                }
-                footer {
-                    flex-direction: column;
-                }
-            }
-        </style>
-    </head>
-    <body>
-        <main>
-            <header>
-                <div>
-                    <div class="eyebrow">THE LAST LANTERN / WORLD OBSERVATORY</div>
-                    <h1>등불이 머무는 세계</h1>
-                    <p>마을의 변화와 살아 있는 이들의 현재를 살펴봅니다.</p>
-                </div>
-                <div id="connection" class="status" role="status" aria-live="polite">
-                    ● 연결 대기
-                </div>
-            </header>
-            <div id="notice">
-                게임의 JSON 메시지를 기다리고 있습니다. 게임 실행 후 자동으로 연결됩니다.
-            </div>
-            <section class="metrics" aria-label="월드 전체 통계">
-                <div class="metric">
-                    <label>전체 NPC</label>
-                    <div class="value" id="npcCount">—</div>
-                    <small id="npcActive">—</small>
-                </div>
-                <div class="metric">
-                    <label>살아 있는 일반 몬스터</label>
-                    <div class="value" id="mobCount">—</div>
-                    <small id="mobActive">—</small>
-                </div>
-                <div class="metric">
-                    <label>토벌한 보스</label>
-                    <div class="value" id="bossCount">—</div>
-                    <small id="bossActive">—</small>
-                </div>
-                <div class="metric">
-                    <label>이어진 희망</label>
-                    <div class="value" id="hope">—</div>
-                    <small id="player">—</small>
-                </div>
-                <div class="metric">
-                    <label>렌더링 · FPS</label>
-                    <div class="value" id="fps">—</div>
-                    <small id="drawCalls">—</small>
-                </div>
-            </section>
-            <div class="row">
-                <h2>하나로 이어진 땅</h2>
-                <p id="worldSize">—</p>
-            </div>
-            <section class="map-panel" aria-label="월드 개체 분포">
-                <svg
-                    id="worldMap"
-                    viewBox="-980 -175 1960 350"
-                    role="img"
-                    aria-label="여섯 마을과 주변 필드의 NPC, 몬스터, 플레이어 위치"
-                ></svg>
-                <div class="legend">
-                    <span><b>●</b> NPC</span><span><b class="enemy">●</b> 몬스터</span
-                    ><span><b class="player">◆</b> 플레이어</span
-                    ><span>세로 점선: 지역 사이 산길</span>
-                </div>
-            </section>
-            <div class="row">
-                <h2>마을별 현재 상황</h2>
-                <p>퀘스트 진행 · 거주 인구 · 주변 위협</p>
-            </div>
-            <section class="regions" id="regions" aria-label="마을 상태"></section>
-            <div class="row">
-                <div>
-                    <h2>주민 상태</h2>
-                    <p id="rowCount">개별 행동과 현재 좌표</p>
-                </div>
-                <div class="filters">
-                    <input
-                        id="search"
-                        type="search"
-                        placeholder="NPC 이름 또는 ID 검색"
-                        aria-label="NPC 이름 또는 ID 검색"
-                    /><select id="regionFilter" aria-label="마을 필터">
-                        <option value="all">모든 마을</option></select
-                    ><select id="stateFilter" aria-label="활동 필터">
-                        <option value="all">모든 상태</option>
-                        <option value="active">활동 중</option>
-                        <option value="sleep">일시 정지 / 비활성</option>
-                    </select>
-                </div>
-            </div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>주민 / ID</th>
-                            <th>마을</th>
-                            <th>역할</th>
-                            <th>현재 행동</th>
-                            <th>시뮬레이션</th>
-                            <th>위치 X / Z</th>
-                            <th>시선</th>
-                        </tr>
-                    </thead>
-                    <tbody id="npcs">
-                        <tr>
-                            <td colspan="7">수신 대기 중</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <details id="raw">
-                <summary>수신한 JSON 메시지 보기</summary>
-                <pre id="payload"></pre>
-            </details>
-            <footer>
-                <span id="sample">수신 기록 없음</span
-                ><span
-                    >로컬 전용 · 500ms 간격 JSON 수신 ·
-                    <a href="/api/state" target="_blank" rel="noopener">JSON API 열기</a></span
-                >
-            </footer>
-        </main>
-        <script>
-            "use strict";
-            const $ = (id) => document.getElementById(id);
-            const actions = {
-                idle: "대기",
-                resolve_attack: "공격 판정",
-                attack: "공격 준비",
-                chase: "추격",
-                return_home: "귀환",
-                flee: "대피",
-                talk: "대화",
-                patrol: "순찰",
-                work: "작업",
-            };
-            const roles = { main: "메인 퀘스트", side: "서브 퀘스트", resident: "주민" };
-            const stages = ["의뢰 전", "현장 조사", "발견 보고", "보스 토벌", "승리 보고", "완료"];
-            const sides = ["의뢰 전", "물품 수색", "선택 / 전달", "완료"];
-            const facing = ["남", "남동", "동", "북동", "북", "북서", "서", "남서"];
-            let latest = null,
-                lastReceived = 0;
-            function el(tag, text = "", cls = "") {
-                const e = document.createElement(tag);
-                e.textContent = text;
-                if (cls) e.className = cls;
-                return e;
-            }
-            function svg(tag, attrs, label) {
-                const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-                for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-                if (label) {
-                    const t = svg("title", {});
-                    t.textContent = label;
-                    e.append(t);
-                }
-                return e;
-            }
-            function drawMap(d) {
-                const nodes = [];
-                const w = d.world.width / 2,
-                    dep = d.world.depth / 2;
-                $("worldMap").setAttribute(
-                    "viewBox",
-                    `${-w - 20} ${-dep - 31} ${w * 2 + 40} ${dep * 2 + 62}`,
-                );
-                for (const r of d.regions) {
-                    nodes.push(
-                        svg("ellipse", {
-                            cx: r.position.x,
-                            cy: r.position.z,
-                            rx: d.world.townRadius,
-                            ry: d.world.townRadius,
-                            fill: "#30443a",
-                            opacity: r.unlocked ? ".8" : ".4",
-                        }),
-                    );
-                    if (r.gate)
-                        nodes.push(
-                            svg("path", {
-                                d: `M ${r.gate.x} ${-dep} V ${r.gate.z - 7} M ${r.gate.x} ${r.gate.z + 7} V ${dep}`,
-                                stroke: "#587071",
-                                "stroke-width": 2,
-                                "stroke-dasharray": "4 5",
-                                fill: "none",
-                            }),
-                        );
-                    const t = svg("text", {
-                        x: r.position.x,
-                        y: -dep - 10,
-                        fill: r.unlocked ? "#e7efeb" : "#9cafa9",
-                        "text-anchor": "middle",
-                        "font-size": 17,
-                    });
-                    t.textContent = r.name;
-                    nodes.push(t);
-                }
-                let path = "";
-                for (let x = -w; x <= w; x += 4) {
-                    let z =
-                        18 *
-                        Math.sin(
-                            ((x + d.world.regionSpacing * 2.5) * Math.PI) / d.world.regionSpacing,
-                        );
-                    path += `${x === -w ? "M" : "L"}${x} ${z} `;
-                }
-                nodes.push(
-                    svg("path", {
-                        d: path,
-                        fill: "none",
-                        stroke: "#b19a6f",
-                        "stroke-width": 2,
-                        opacity: ".5",
-                    }),
-                );
-                for (const e of d.enemies) {
-                    if (e.boss) continue;
-                    nodes.push(
-                        svg(
-                            "circle",
-                            {
-                                cx: e.position.x,
-                                cy: e.position.z,
-                                r: 2.7,
-                                fill: "#ed9c8d",
-                                opacity: e.simulating ? 1 : 0.5,
-                            },
-                            `${e.name} · ${e.hp}/${e.maxHp}`,
-                        ),
-                    );
-                }
-                for (const n of d.npcs)
-                    nodes.push(
-                        svg(
-                            "circle",
-                            { cx: n.position.x, cy: n.position.z, r: 3, fill: "#a9d7b4" },
-                            n.name,
-                        ),
-                    );
-                const p = d.instance < 0 ? d.player.position : d.regions[d.instance].position;
-                nodes.push(
-                    svg(
-                        "path",
-                        {
-                            d: "M 0 -8 L 6 0 L 0 8 L -6 0 Z",
-                            transform: `translate(${p.x} ${p.z})`,
-                            fill: "#ffd18a",
-                            stroke: "#121b1c",
-                            "stroke-width": 1.5,
-                        },
-                        d.instance < 0 ? "플레이어" : `플레이어: ${d.player.location} 안`,
-                    ),
-                );
-                $("worldMap").replaceChildren(...nodes);
-            }
-            function drawNpcs() {
-                if (!latest) return;
-                const d = latest,
-                    q = $("search").value.trim().toLocaleLowerCase(),
-                    region = $("regionFilter").value,
-                    state = $("stateFilter").value;
-                const filtered = d.npcs.filter(
-                    (n) =>
-                        (region === "all" || n.region === Number(region)) &&
-                        (state === "all" || (state === "active" ? n.simulating : !n.simulating)) &&
-                        (!q || n.name.toLocaleLowerCase().includes(q) || n.id.includes(q)),
-                );
-                const rows = filtered.map((n) => {
-                    const tr = el("tr"),
-                        name = el("td");
-                    name.append(el("strong", n.name), el("div", `#${n.id}`, "dim"));
-                    tr.append(
-                        name,
-                        el("td", d.regions[n.region].name),
-                        el("td", roles[n.role]),
-                        el("td", actions[n.behavior] || n.behavior),
-                    );
-                    const status = el("td");
-                    status.append(
-                        el(
-                            "span",
-                            n.simulating ? "활동 중" : n.active ? "일시 정지" : "비활성",
-                            `badge ${n.simulating ? "" : "sleep"}`,
-                        ),
-                    );
-                    tr.append(
-                        status,
-                        el("td", `${n.position.x.toFixed(1)} / ${n.position.z.toFixed(1)}`),
-                        el("td", facing[n.facing] || "—"),
-                    );
-                    return tr;
-                });
-                if (!rows.length) {
-                    const tr = el("tr"),
-                        td = el("td", "일치하는 주민이 없습니다.");
-                    td.colSpan = 7;
-                    tr.append(td);
-                    rows.push(tr);
-                }
-                $("npcs").replaceChildren(...rows);
-                $("rowCount").textContent =
-                    `전체 ${d.npcs.length}명 중 ${filtered.length}명 표시 · NPC는 현재 피해 / 체력 시스템 미적용`;
-            }
-            function render(d) {
-                latest = d;
-                $("npcCount").textContent = d.counts.npcs;
-                $("npcActive").textContent = `씬 활성 ${d.counts.npcsActive}명 · 보존된 주민 포함`;
-                $("mobCount").textContent = d.counts.monsters;
-                $("mobActive").textContent =
-                    `AI 갱신 ${d.counts.enemiesSimulating}마리 (보스 포함)`;
-                $("bossCount").textContent =
-                    `${d.regions.filter((r) => r.bossDefeated).length} / ${d.regions.length}`;
-                $("bossActive").textContent = `생성된 생존 보스 ${d.counts.spawnedBosses}마리`;
-                $("hope").textContent = d.hope;
-                $("player").textContent = `Lv.${d.player.level} · ${d.player.location}`;
-                $("fps").textContent = d.performance.fps.toFixed(1);
-                $("drawCalls").textContent = `glDraw ${d.performance.drawCalls}회 / 프레임`;
-                $("worldSize").textContent =
-                    `${d.world.width.toLocaleString()} × ${d.world.depth}m · 마을 간 ${d.world.regionSpacing}m · 상주 청크 ${d.performance.loadedChunks}`;
-                const cards = d.regions.map((r) => {
-                    const card = el(
-                        "article",
-                        "",
-                        `region ${!r.unlocked ? "locked" : r.mainStage === 5 ? "clear" : ""}`,
-                    );
-                    const title = el("div", "", "region-title");
-                    title.append(
-                        el("h3", r.name),
-                        el(
-                            "span",
-                            !r.unlocked
-                                ? "미개방"
-                                : r.mainStage === 5
-                                  ? "길이 열림"
-                                  : "이야기 진행",
-                            "tag",
-                        ),
-                    );
-                    const main = el("div", "", "quest");
-                    main.append(el("div", r.mainQuest), el("span", stages[r.mainStage]));
-                    const side = el("div", `${r.sideQuest} · ${sides[r.sideStage]}`, "dim");
-                    card.append(
-                        title,
-                        el("p", r.mood),
-                        main,
-                        side,
-                        el(
-                            "div",
-                            `${r.bossName} · ${r.bossDefeated ? "토벌 완료" : "위협 잔존"}`,
-                            "quest",
-                        ),
-                        el(
-                            "div",
-                            `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리`,
-                            "region-footer",
-                        ),
-                    );
-                    return card;
-                });
-                $("regions").replaceChildren(...cards);
-                if ($("regionFilter").options.length === 1) {
-                    for (const r of d.regions) {
-                        const option = el("option", r.name);
-                        option.value = r.id;
-                        $("regionFilter").append(option);
-                    }
-                }
-                drawMap(d);
-                drawNpcs();
-                if ($("raw").open) $("payload").textContent = JSON.stringify(d, null, 2);
-                $("sample").textContent =
-                    `메시지 #${d.sequence} · ${new Date(d.sampledAtUnixMs).toLocaleTimeString("ko-KR")} · seed ${d.seed} · PID ${d.processId}`;
-            }
-            function connection(ok, message) {
-                $("connection").textContent = `● ${message}`;
-                $("connection").className = `status ${ok ? "live" : "off"}`;
-            }
-            async function receive() {
-                const controller = new AbortController();
-                const timeout = setTimeout(() => controller.abort(), 2000);
-                try {
-                    const res = await fetch("/api/state", {
-                        cache: "no-store",
-                        signal: controller.signal,
-                    });
-                    if (!res.ok) throw Error(`HTTP ${res.status}`);
-                    const d = await res.json();
-                    if (d.schemaVersion !== 1 || !d.ready) throw Error("메시지 준비 중");
-                    render(d);
-                    lastReceived = Date.now();
-                    const stale = Date.now() - d.sampledAtUnixMs > 3000;
-                    connection(!stale, stale ? "갱신 지연" : "실시간 연결");
-                    $("notice").hidden = !stale && !d.paused && !d.player.dead;
-                    $("notice").textContent = stale
-                        ? "게임의 새 메시지가 지연되고 있습니다. 아래는 마지막으로 받은 상태입니다."
-                        : d.paused
-                          ? "대화 중 · 게임 시뮬레이션이 잠시 멈췄습니다."
-                          : d.player.dead
-                            ? "플레이어 사망 · 전승을 기다리고 있습니다."
-                            : "";
-                } catch (e) {
-                    connection(false, "연결 끊김 · 재연결 중");
-                    $("notice").hidden = false;
-                    $("notice").textContent = lastReceived
-                        ? "게임에 연결할 수 없습니다. 아래 값은 마지막 수신 상태이며 자동으로 재연결합니다."
-                        : "게임을 실행해 주세요. 이 페이지와 같은 포트의 로컬 모니터에 자동 연결됩니다.";
-                } finally {
-                    clearTimeout(timeout);
-                    setTimeout(receive, 500);
-                }
-            }
-            for (const id of ["search", "regionFilter", "stateFilter"])
-                $(id).addEventListener("input", drawNpcs);
-            $("raw").addEventListener("toggle", () => {
-                if (latest && $("raw").open)
-                    $("payload").textContent = JSON.stringify(latest, null, 2);
-            });
-            receive();
-        </script>
-    </body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>등불의 세계 · 라이브 모니터</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0c1315;
+        --panel: #141f22;
+        --line: #2a393d;
+        --text: #e7efeb;
+        --muted: #9cafa9;
+        --mint: #a9d7b4;
+        --gold: #e4be79;
+        --red: #ed9c8d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.6 "Malgun Gothic",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1520px;
+        margin: auto;
+        padding: 34px 40px 70px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        align-items: center;
+        margin-bottom: 26px;
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: var(--mint);
+        font-weight: bold;
+      }
+      h1 {
+        font-size: 30px;
+        letter-spacing: -1px;
+        margin: 5px 0;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0;
+      }
+      p {
+        margin: 5px 0;
+        color: var(--muted);
+      }
+      .status {
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 8px 15px;
+        color: var(--gold);
+        white-space: nowrap;
+      }
+      .status.live {
+        color: var(--mint);
+      }
+      .status.off {
+        color: var(--red);
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 14px;
+        margin-bottom: 24px;
+      }
+      .metric,
+      .region {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+      }
+      .metric label {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .value {
+        font-size: 32px;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
+      }
+      .metric small {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 26px 0 12px;
+      }
+      .row p {
+        font-size: 12px;
+      }
+      .map-panel {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: linear-gradient(140deg, #172526, #111a1e);
+        padding: 20px;
+        overflow: hidden;
+      }
+      .map-panel svg {
+        width: 100%;
+        display: block;
+        min-height: 140px;
+      }
+      .legend {
+        display: flex;
+        gap: 20px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .legend b {
+        color: var(--mint);
+      }
+      .legend .enemy {
+        color: var(--red);
+      }
+      .legend .player {
+        color: var(--gold);
+      }
+      .regions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .region {
+        border-top: 2px solid var(--gold);
+      }
+      .region.locked {
+        border-top-color: #4d6060;
+      }
+      .region.clear {
+        border-top-color: var(--mint);
+      }
+      .region-title {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .region h3 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .tag {
+        border-radius: 5px;
+        background: #223430;
+        font-size: 11px;
+        color: var(--mint);
+        padding: 3px 7px;
+      }
+      .locked .tag {
+        color: var(--muted);
+        background: #243035;
+      }
+      .region p {
+        font-size: 12px;
+        min-height: 20px;
+      }
+      .quest {
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+        margin-top: 12px;
+        font-size: 12px;
+      }
+      .quest span {
+        color: var(--gold);
+      }
+      .region-footer {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        background: #162125;
+        color: var(--text);
+        border: 1px solid #425354;
+        border-radius: 7px;
+        padding: 9px 12px;
+      }
+      input {
+        width: 230px;
+      }
+      input:focus,
+      select:focus,
+      button:focus {
+        outline: 2px solid var(--mint);
+        outline-offset: 2px;
+      }
+      .filters {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .table-wrap {
+        max-height: 500px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 12px;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: #1a292d;
+        color: var(--muted);
+        font-weight: normal;
+        z-index: 1;
+      }
+      td,
+      th {
+        padding: 12px 18px;
+        border-bottom: 1px solid #253336;
+      }
+      td {
+        font-variant-numeric: tabular-nums;
+      }
+      td strong {
+        font-size: 13px;
+      }
+      tbody tr:hover {
+        background: #182a2c;
+      }
+      .dim {
+        color: var(--muted);
+      }
+      .badge {
+        display: inline-block;
+        background: #253b32;
+        border-radius: 4px;
+        color: var(--mint);
+        padding: 2px 8px;
+      }
+      .badge.sleep {
+        background: #293138;
+        color: #b1bbc8;
+      }
+      details {
+        margin-top: 22px;
+        color: var(--muted);
+      }
+      summary {
+        cursor: pointer;
+      }
+      pre {
+        max-height: 300px;
+        overflow: auto;
+        background: #111b1e;
+        padding: 18px;
+        font-size: 11px;
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        border-top: 1px solid var(--line);
+        margin-top: 25px;
+        padding-top: 15px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      a {
+        color: var(--mint);
+      }
+      #notice {
+        padding: 10px 15px;
+        border-left: 3px solid var(--gold);
+        background: #24291f;
+        margin-bottom: 20px;
+      }
+      #notice[hidden] {
+        display: none;
+      }
+      .health {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+      .health strong {
+        display: block;
+        font-size: 18px;
+        color: var(--mint);
+      }
+      .health small {
+        display: block;
+        color: var(--muted);
+      }
+      .event {
+        border-bottom: 1px solid var(--line);
+        padding: 12px 18px;
+      }
+      .event p {
+        white-space: pre-wrap;
+      }
+      #events {
+        max-height: 350px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      body[data-connection="offline"] .health strong {
+        color: var(--red);
+      }
+      body[data-connection="stale"] .health strong {
+        color: var(--gold);
+      }
+      @media (max-width: 1000px) {
+        main {
+          padding: 20px;
+        }
+        .metrics {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .regions {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .row {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+      }
+      @media (max-width: 620px) {
+        .health {
+          grid-template-columns: 1fr;
+        }
+        header {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        .metrics {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .regions {
+          grid-template-columns: 1fr;
+        }
+        .metric {
+          padding: 12px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        .table-wrap {
+          max-height: 440px;
+        }
+        .filters {
+          width: 100%;
+        }
+        input {
+          width: 100%;
+        }
+        footer {
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="eyebrow">THE LAST LANTERN / WORLD OBSERVATORY</div>
+          <h1>등불이 머무는 세계</h1>
+          <p>마을의 변화와 살아 있는 이들의 현재를 살펴봅니다.</p>
+        </div>
+        <div id="connection" class="status" role="status" aria-live="polite">
+          ● 연결 대기
+        </div>
+      </header>
+      <div id="notice">
+        게임의 JSON 메시지를 기다리고 있습니다. 게임 실행 후 자동으로
+        연결됩니다.
+      </div>
+      <section class="health" aria-label="모니터 동작 확인">
+        <div class="metric">
+          <label>1 · 서버 연결</label
+          ><strong id="serverHealth">연결 대기</strong
+          ><small id="endpoint"></small>
+        </div>
+        <div class="metric">
+          <label>2 · JSON 메시지 갱신</label
+          ><strong id="streamHealth">수신 대기</strong
+          ><small id="heartbeat">아직 받은 메시지가 없습니다.</small>
+        </div>
+        <div class="metric">
+          <label>3 · 게임 시뮬레이션</label
+          ><strong id="simulationHealth">확인 대기</strong
+          ><small id="session"></small>
+        </div>
+      </section>
+      <p>
+        <button id="reconnect" type="button">지금 다시 확인</button> ·
+        <a href="http://127.0.0.1:8765/" id="monitorLink"
+          >브라우저에서 모니터 열기</a
+        >
+        ·
+        <a href="/api/health" target="_blank" rel="noopener">서버 진단 JSON</a>
+      </p>
+      <section class="metrics" aria-label="월드 전체 통계">
+        <div class="metric">
+          <label>전체 NPC</label>
+          <div class="value" id="npcCount">—</div>
+          <small id="npcActive">—</small>
+        </div>
+        <div class="metric">
+          <label>살아 있는 일반 몬스터</label>
+          <div class="value" id="mobCount">—</div>
+          <small id="mobActive">—</small>
+        </div>
+        <div class="metric">
+          <label>토벌한 보스</label>
+          <div class="value" id="bossCount">—</div>
+          <small id="bossActive">—</small>
+        </div>
+        <div class="metric">
+          <label>이어진 희망</label>
+          <div class="value" id="hope">—</div>
+          <small id="player">—</small>
+        </div>
+        <div class="metric">
+          <label>렌더링 · FPS</label>
+          <div class="value" id="fps">—</div>
+          <small id="drawCalls">—</small>
+        </div>
+      </section>
+      <div class="row">
+        <h2>하나로 이어진 땅</h2>
+        <p id="worldSize">—</p>
+      </div>
+      <section class="map-panel" aria-label="월드 개체 분포">
+        <svg
+          id="worldMap"
+          viewBox="-980 -175 1960 350"
+          role="img"
+          aria-label="여섯 마을과 주변 필드의 NPC, 몬스터, 플레이어 위치"
+        ></svg>
+        <div class="legend">
+          <span><b>●</b> NPC</span><span><b class="enemy">●</b> 몬스터</span
+          ><span><b class="player">◆</b> 플레이어</span
+          ><span>세로 점선: 지역 사이 산길</span>
+        </div>
+      </section>
+      <div class="row">
+        <h2>마을별 현재 상황</h2>
+        <p>퀘스트 진행 · 거주 인구 · 주변 위협</p>
+      </div>
+      <section class="regions" id="regions" aria-label="마을 상태"></section>
+      <div class="row">
+        <div>
+          <h2>사건 기록</h2>
+          <p id="eventSummary">실제 게임 사건을 기다립니다.</p>
+        </div>
+        <div class="filters">
+          <select id="eventRegion" aria-label="사건 마을 필터">
+            <option value="all">모든 마을</option>
+          </select>
+          <select id="eventKind" aria-label="사건 종류 필터">
+            <option value="all">모든 사건</option>
+            <option value="rumor">소문</option>
+            <option value="murder">살인</option>
+            <option value="quest">퀘스트</option>
+            <option value="monster_defeated">일반 몬스터 토벌</option>
+            <option value="boss_defeated">보스 토벌</option>
+            <option value="player_death">플레이어 사망</option>
+            <option value="birth">탄생</option>
+          </select>
+        </div>
+      </div>
+      <p id="eventCoverage"></p>
+      <section id="events" aria-label="현재 실행 세션의 사건"></section>
+      <div class="row">
+        <div>
+          <h2>주민 상태</h2>
+          <p id="rowCount">개별 행동과 현재 좌표</p>
+        </div>
+        <div class="filters">
+          <input
+            id="search"
+            type="search"
+            placeholder="NPC 이름 또는 ID 검색"
+            aria-label="NPC 이름 또는 ID 검색"
+          /><select id="regionFilter" aria-label="마을 필터">
+            <option value="all">모든 마을</option></select
+          ><select id="stateFilter" aria-label="활동 필터">
+            <option value="all">모든 상태</option>
+            <option value="active">활동 중</option>
+            <option value="sleep">일시 정지 / 비활성</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>주민 / ID</th>
+              <th>마을</th>
+              <th>역할</th>
+              <th>현재 행동</th>
+              <th>시뮬레이션</th>
+              <th>위치 X / Z</th>
+              <th>시선</th>
+            </tr>
+          </thead>
+          <tbody id="npcs">
+            <tr>
+              <td colspan="7">수신 대기 중</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="row">
+        <div>
+          <h2>몬스터 행동</h2>
+          <p id="enemySummary">대기 · 순찰 · 추격 · 귀환 상태 확인</p>
+        </div>
+        <div class="filters">
+          <input
+            id="enemySearch"
+            type="search"
+            placeholder="몬스터 이름 또는 ID"
+            aria-label="몬스터 검색"
+          />
+          <select id="enemyState" aria-label="몬스터 행동 필터">
+            <option value="all">모든 행동</option>
+            <option value="idle">대기</option>
+            <option value="patrol">순찰</option>
+            <option value="chase">추격</option>
+            <option value="return_home">귀환</option>
+            <option value="sleep">비활성 / 휴면</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>몬스터 / ID</th>
+              <th>마을</th>
+              <th>행동</th>
+              <th>체력</th>
+              <th>이동 / 시선</th>
+              <th>위치 X / Z</th>
+              <th>순찰 목적지 / 휴식</th>
+            </tr>
+          </thead>
+          <tbody id="enemies"></tbody>
+        </table>
+      </div>
+      <details id="raw">
+        <summary>수신한 JSON 메시지 보기</summary>
+        <pre id="payload"></pre>
+      </details>
+      <footer>
+        <span id="sample">수신 기록 없음</span
+        ><span
+          >로컬 전용 · 500ms 간격 JSON 수신 ·
+          <a href="/api/state" target="_blank" rel="noopener"
+            >JSON API 열기</a
+          ></span
+        >
+      </footer>
+    </main>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const actions = {
+        idle: "대기",
+        resolve_attack: "공격 판정",
+        attack: "공격 준비",
+        chase: "추격",
+        return_home: "귀환",
+        flee: "대피",
+        talk: "대화",
+        patrol: "순찰",
+        work: "작업",
+      };
+      const roles = {
+        main: "메인 퀘스트",
+        side: "서브 퀘스트",
+        resident: "주민",
+      };
+      const stages = [
+        "의뢰 전",
+        "현장 조사",
+        "발견 보고",
+        "보스 토벌",
+        "승리 보고",
+        "완료",
+      ];
+      const sides = ["의뢰 전", "물품 수색", "선택 / 전달", "완료"];
+      const facing = ["남", "남동", "동", "북동", "북", "북서", "서", "남서"];
+      let latest = null,
+        lastReceived = 0;
+      let lastAdvanced = 0,
+        lastSequence = null,
+        sessionId = null,
+        received = 0;
+      let polling = false,
+        pollTimer = null,
+        connected = false;
+      const eventKinds = {
+        session: "관측 시작",
+        quest: "퀘스트",
+        rumor: "소문",
+        murder: "살인",
+        monster_defeated: "일반 몬스터 토벌",
+        boss_defeated: "보스 토벌",
+        player_death: "사망",
+        birth: "탄생",
+      };
+      function el(tag, text = "", cls = "") {
+        const e = document.createElement(tag);
+        e.textContent = text;
+        if (cls) e.className = cls;
+        return e;
+      }
+      function svg(tag, attrs, label) {
+        const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        if (label) {
+          const t = svg("title", {});
+          t.textContent = label;
+          e.append(t);
+        }
+        return e;
+      }
+      function drawMap(d) {
+        const nodes = [];
+        const w = d.world.width / 2,
+          dep = d.world.depth / 2;
+        $("worldMap").setAttribute(
+          "viewBox",
+          `${-w - 20} ${-dep - 31} ${w * 2 + 40} ${dep * 2 + 62}`,
+        );
+        for (const r of d.regions) {
+          nodes.push(
+            svg("ellipse", {
+              cx: r.position.x,
+              cy: r.position.z,
+              rx: d.world.townRadius,
+              ry: d.world.townRadius,
+              fill: "#30443a",
+              opacity: r.unlocked ? ".8" : ".4",
+            }),
+          );
+          if (r.gate)
+            nodes.push(
+              svg("path", {
+                d: `M ${r.gate.x} ${-dep} V ${r.gate.z - 7} M ${r.gate.x} ${r.gate.z + 7} V ${dep}`,
+                stroke: "#587071",
+                "stroke-width": 2,
+                "stroke-dasharray": "4 5",
+                fill: "none",
+              }),
+            );
+          const t = svg("text", {
+            x: r.position.x,
+            y: -dep - 10,
+            fill: r.unlocked ? "#e7efeb" : "#9cafa9",
+            "text-anchor": "middle",
+            "font-size": 17,
+          });
+          t.textContent = r.name;
+          nodes.push(t);
+        }
+        let path = "";
+        for (let x = -w; x <= w; x += 4) {
+          let z =
+            18 *
+            Math.sin(
+              ((x + d.world.regionSpacing * 2.5) * Math.PI) /
+                d.world.regionSpacing,
+            );
+          path += `${x === -w ? "M" : "L"}${x} ${z} `;
+        }
+        nodes.push(
+          svg("path", {
+            d: path,
+            fill: "none",
+            stroke: "#b19a6f",
+            "stroke-width": 2,
+            opacity: ".5",
+          }),
+        );
+        for (const e of d.enemies) {
+          if (e.boss) continue;
+          nodes.push(
+            svg(
+              "circle",
+              {
+                cx: e.position.x,
+                cy: e.position.z,
+                r: 2.7,
+                fill: "#ed9c8d",
+                opacity: e.simulating ? 1 : 0.5,
+              },
+              `${e.name} · ${e.hp}/${e.maxHp}`,
+            ),
+          );
+        }
+        for (const n of d.npcs)
+          nodes.push(
+            svg(
+              "circle",
+              { cx: n.position.x, cy: n.position.z, r: 3, fill: "#a9d7b4" },
+              n.name,
+            ),
+          );
+        const p =
+          d.instance < 0 ? d.player.position : d.regions[d.instance].position;
+        nodes.push(
+          svg(
+            "path",
+            {
+              d: "M 0 -8 L 6 0 L 0 8 L -6 0 Z",
+              transform: `translate(${p.x} ${p.z})`,
+              fill: "#ffd18a",
+              stroke: "#121b1c",
+              "stroke-width": 1.5,
+            },
+            d.instance < 0 ? "플레이어" : `플레이어: ${d.player.location} 안`,
+          ),
+        );
+        $("worldMap").replaceChildren(...nodes);
+      }
+      function drawNpcs() {
+        if (!latest) return;
+        const d = latest,
+          q = $("search").value.trim().toLocaleLowerCase(),
+          region = $("regionFilter").value,
+          state = $("stateFilter").value;
+        const filtered = d.npcs.filter(
+          (n) =>
+            (region === "all" || n.region === Number(region)) &&
+            (state === "all" ||
+              (state === "active" ? n.simulating : !n.simulating)) &&
+            (!q || n.name.toLocaleLowerCase().includes(q) || n.id.includes(q)),
+        );
+        const rows = filtered.map((n) => {
+          const tr = el("tr"),
+            name = el("td");
+          name.append(el("strong", n.name), el("div", `#${n.id}`, "dim"));
+          tr.append(
+            name,
+            el("td", d.regions[n.region].name),
+            el("td", roles[n.role]),
+            el("td", actions[n.behavior] || n.behavior),
+          );
+          const status = el("td");
+          status.append(
+            el(
+              "span",
+              n.simulating ? "활동 중" : n.active ? "일시 정지" : "비활성",
+              `badge ${n.simulating ? "" : "sleep"}`,
+            ),
+          );
+          tr.append(
+            status,
+            el("td", `${n.position.x.toFixed(1)} / ${n.position.z.toFixed(1)}`),
+            el("td", facing[n.facing] || "—"),
+          );
+          return tr;
+        });
+        if (!rows.length) {
+          const tr = el("tr"),
+            td = el("td", "일치하는 주민이 없습니다.");
+          td.colSpan = 7;
+          tr.append(td);
+          rows.push(tr);
+        }
+        $("npcs").replaceChildren(...rows);
+        $("rowCount").textContent =
+          `전체 ${d.npcs.length}명 중 ${filtered.length}명 표시 · NPC는 현재 피해 / 체력 시스템 미적용`;
+      }
+      function render(d) {
+        latest = d;
+        $("npcCount").textContent = d.counts.npcs;
+        $("npcActive").textContent =
+          `씬 활성 ${d.counts.npcsActive}명 · 보존된 주민 포함`;
+        $("mobCount").textContent = d.counts.monsters;
+        $("mobActive").textContent =
+          `AI 갱신 ${d.counts.enemiesSimulating}마리 (보스 포함)`;
+        $("bossCount").textContent =
+          `${d.regions.filter((r) => r.bossDefeated).length} / ${d.regions.length}`;
+        $("bossActive").textContent =
+          `생성된 생존 보스 ${d.counts.spawnedBosses}마리`;
+        $("hope").textContent = d.hope;
+        $("player").textContent = `Lv.${d.player.level} · ${d.player.location}`;
+        $("fps").textContent = d.performance.fps.toFixed(1);
+        $("drawCalls").textContent =
+          `glDraw ${d.performance.drawCalls}회 / 프레임`;
+        $("worldSize").textContent =
+          `${d.world.width.toLocaleString()} × ${d.world.depth}m · 마을 간 ${d.world.regionSpacing}m · 상주 청크 ${d.performance.loadedChunks}`;
+        const cards = d.regions.map((r) => {
+          const card = el(
+            "article",
+            "",
+            `region ${!r.unlocked ? "locked" : r.mainStage === 5 ? "clear" : ""}`,
+          );
+          const title = el("div", "", "region-title");
+          title.append(
+            el("h3", r.name),
+            el(
+              "span",
+              !r.unlocked
+                ? "미개방"
+                : r.mainStage === 5
+                  ? "길이 열림"
+                  : "이야기 진행",
+              "tag",
+            ),
+          );
+          const main = el("div", "", "quest");
+          main.append(el("div", r.mainQuest), el("span", stages[r.mainStage]));
+          const side = el(
+            "div",
+            `${r.sideQuest} · ${sides[r.sideStage]}`,
+            "dim",
+          );
+          card.append(
+            title,
+            el("p", r.mood),
+            el("p", `${r.settlementType} · ${r.ethos}`),
+            el("p", r.situation),
+            el("p", `들은 소문 ${r.rumorsHeard}건`),
+            main,
+            side,
+            el(
+              "div",
+              `${r.bossName} · ${r.bossDefeated ? "토벌 완료" : "위협 잔존"}`,
+              "quest",
+            ),
+            el(
+              "div",
+              `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리`,
+              "region-footer",
+            ),
+          );
+          return card;
+        });
+        $("regions").replaceChildren(...cards);
+        if ($("regionFilter").options.length === 1) {
+          for (const r of d.regions) {
+            const option = el("option", r.name);
+            option.value = r.id;
+            $("regionFilter").append(option);
+            const eventOption = el("option", r.name);
+            eventOption.value = r.id;
+            $("eventRegion").append(eventOption);
+          }
+        }
+        drawMap(d);
+        drawNpcs();
+        drawEvents();
+        drawEnemies();
+        if ($("raw").open)
+          $("payload").textContent = JSON.stringify(d, null, 2);
+        $("sample").textContent =
+          `메시지 #${d.sequence} · ${new Date(d.sampledAtUnixMs).toLocaleTimeString("ko-KR")} · seed ${d.seed} · PID ${d.processId}`;
+      }
+      function connection(ok, message) {
+        $("connection").textContent = `● ${message}`;
+        $("connection").className = `status ${ok ? "live" : "off"}`;
+      }
+      function drawEvents() {
+        if (!latest) return;
+        const d = latest,
+          region = $("eventRegion").value,
+          kind = $("eventKind").value;
+        const list = d.events.filter(
+          (e) =>
+            (region === "all" || e.region === Number(region)) &&
+            (kind === "all" || e.kind === kind),
+        );
+        const nodes = list
+          .slice()
+          .reverse()
+          .map((e) => {
+            const card = el("article", "", "event");
+            card.append(
+              el("strong", `${eventKinds[e.kind] || e.kind} · ${e.title}`),
+              el(
+                "div",
+                `${d.regions[e.region].name} · 게임 ${e.time.toFixed(1)}초 · #${e.id} · 관련 Actor ${e.actorId} / ${e.subjectId}`,
+                "dim",
+              ),
+              el("p", e.detail),
+            );
+            return card;
+          });
+        if (!nodes.length)
+          nodes.push(
+            el(
+              "p",
+              kind === "murder" && !d.eventMonitoring.npcMurderGameplay
+                ? "NPC 피해·살인 게임 로직은 아직 연결되지 않았습니다. 살인 사건으로 기록된 입력은 없습니다."
+                : "이 조건의 기록된 사건이 없습니다.",
+              "event",
+            ),
+          );
+        $("events").replaceChildren(...nodes);
+        $("eventSummary").textContent =
+          `현재 세션 총 ${d.eventMonitoring.total}건 · 최근 ${d.events.length}건 보관 · ${list.length}건 표시 · 이전 ${d.eventMonitoring.dropped}건 제외`;
+        $("eventCoverage").textContent =
+          "소문은 실제 스토리 대화에서 들은 내용입니다. NPC 피해·살인 로직과 자율 소문 전파는 아직 미구현입니다. 게임 재실행 시 사건 목록은 새로 시작합니다.";
+      }
+      function drawEnemies() {
+        if (!latest) return;
+        const d = latest,
+          state = $("enemyState").value,
+          q = $("enemySearch").value.trim().toLocaleLowerCase();
+        const filtered = d.enemies.filter(
+          (e) =>
+            (state === "all" ||
+              (state === "sleep"
+                ? !e.simulating
+                : e.simulating && e.behavior === state)) &&
+            (!q || e.name.toLocaleLowerCase().includes(q) || e.id.includes(q)),
+        );
+        const rows = filtered.map((e) => {
+          const row = el("tr");
+          row.append(
+            el("td", `${e.name} #${e.id}`),
+            el("td", d.regions[e.region].name),
+            el(
+              "td",
+              e.simulating
+                ? actions[e.behavior]
+                : e.active
+                  ? "휴면 / 일시 정지"
+                  : "비활성",
+            ),
+            el("td", `${e.hp} / ${e.maxHp}`),
+            el(
+              "td",
+              `${e.moving && e.simulating ? "이동" : "정지"} · ${facing[e.facing]}`,
+            ),
+            el("td", `${e.position.x.toFixed(1)} / ${e.position.z.toFixed(1)}`),
+            el(
+              "td",
+              e.patrolTarget
+                ? `${e.patrolTarget.x.toFixed(1)} / ${e.patrolTarget.z.toFixed(1)}`
+                : `${e.restSeconds.toFixed(1)}초`,
+            ),
+          );
+          return row;
+        });
+        if (!rows.length) {
+          const row = el("tr"),
+            cell = el("td", "일치하는 몬스터가 없습니다.");
+          cell.colSpan = 7;
+          row.append(cell);
+          rows.push(row);
+        }
+        $("enemies").replaceChildren(...rows);
+        $("enemySummary").textContent =
+          `총 ${d.enemies.length}마리 중 ${filtered.length}마리 표시 · 휴면 중에는 마지막 시선을 유지합니다.`;
+      }
+      function updateHealth() {
+        const age = lastAdvanced
+          ? (performance.now() - lastAdvanced) / 1000
+          : null;
+        const stale = connected && age !== null && age > 3;
+        document.body.dataset.connection = connected
+          ? stale
+            ? "stale"
+            : "live"
+          : "offline";
+        $("serverHealth").textContent = connected ? "응답 중" : "연결되지 않음";
+        $("streamHealth").textContent = latest
+          ? stale
+            ? "갱신 멈춤"
+            : connected
+              ? "정상 수신"
+              : "수신 중단"
+          : "메시지 없음";
+        $("heartbeat").textContent = latest
+          ? `메시지 #${lastSequence} · 새 데이터 ${age.toFixed(1)}초 전 · 응답 ${received}회`
+          : "아직 받은 메시지가 없습니다.";
+        $("simulationHealth").textContent = latest
+          ? !connected || stale
+            ? "마지막 상태 보관"
+            : latest.paused
+              ? "대화로 일시 정지"
+              : latest.player.dead
+                ? "사망 · 전승 대기"
+                : "실행 중"
+          : "확인 대기";
+        $("session").textContent = latest
+          ? `PID ${latest.processId} · 게임 ${latest.simulationSeconds.toFixed(1)}초`
+          : "게임을 실행한 뒤 연결을 확인하세요.";
+        if (stale) {
+          connection(false, "서버 연결됨 · JSON 갱신 지연");
+          $("notice").hidden = false;
+          $("notice").textContent =
+            "서버는 응답하지만 새 메시지가 3초 이상 생성되지 않았습니다. 아래는 마지막 상태입니다.";
+        }
+      }
+      async function receive() {
+        if (polling || location.protocol === "file:") return;
+        clearTimeout(pollTimer);
+        polling = true;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
+        try {
+          const res = await fetch("/api/state", {
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (!res.ok) throw Error(`HTTP ${res.status}`);
+          const d = await res.json();
+          if (!d.ready) throw Error("게임의 첫 메시지 준비 중");
+          if (d.schemaVersion !== 2)
+            throw Error("구버전 게임입니다. 다시 빌드하고 실행하세요.");
+          const newSession = d.sessionId !== sessionId;
+          if (newSession || d.sequence > lastSequence) {
+            lastAdvanced = performance.now();
+            lastSequence = d.sequence;
+            sessionId = d.sessionId;
+          } else if (d.sequence < lastSequence)
+            throw Error("메시지 순서가 역전되었습니다.");
+          render(d);
+          connected = true;
+          ++received;
+          lastReceived = Date.now();
+          const stale = performance.now() - lastAdvanced > 3000;
+          connection(!stale, stale ? "갱신 지연" : "실시간 연결");
+          $("notice").hidden = !stale && !d.paused && !d.player.dead;
+          $("notice").textContent = stale
+            ? "게임의 새 메시지가 지연되고 있습니다. 아래는 마지막으로 받은 상태입니다."
+            : d.paused
+              ? "대화 중 · 게임 시뮬레이션이 잠시 멈췄습니다."
+              : d.player.dead
+                ? "플레이어 사망 · 전승을 기다리고 있습니다."
+                : "";
+        } catch (e) {
+          connected = false;
+          connection(false, "연결 끊김 · 재연결 중");
+          $("notice").hidden = false;
+          $("notice").textContent = lastReceived
+            ? "게임에 연결할 수 없습니다. 아래 값은 마지막 수신 상태이며 자동으로 재연결합니다."
+            : `게임을 실행해 주세요. ${location.origin} 포트로 연결을 재시도합니다. (${e.message})`;
+        } finally {
+          clearTimeout(timeout);
+          polling = false;
+          updateHealth();
+          pollTimer = setTimeout(receive, 500);
+        }
+      }
+      for (const id of ["search", "regionFilter", "stateFilter"])
+        $(id).addEventListener("input", drawNpcs);
+      for (const id of ["eventRegion", "eventKind"])
+        $(id).addEventListener("input", drawEvents);
+      for (const id of ["enemySearch", "enemyState"])
+        $(id).addEventListener("input", drawEnemies);
+      $("reconnect").addEventListener("click", receive);
+      $("endpoint").textContent =
+        location.protocol === "file:"
+          ? "http://127.0.0.1:8765/ 로 접속하세요."
+          : location.origin;
+      if (location.protocol !== "file:")
+        $("monitorLink").href = location.origin;
+      $("raw").addEventListener("toggle", () => {
+        if (latest && $("raw").open)
+          $("payload").textContent = JSON.stringify(latest, null, 2);
+      });
+      if (location.protocol === "file:") {
+        connection(false, "HTML 직접 실행 · 서버 주소 필요");
+        $("notice").textContent =
+          "이 파일을 직접 열면 JSON을 받을 수 없습니다. 게임을 실행하고 위의 ‘브라우저에서 모니터 열기’를 누르세요. 포트를 변경했다면 해당 포트 주소로 접속하세요.";
+      } else {
+        receive();
+        setInterval(updateHealth, 250);
+      }
+    </script>
+  </body>
 </html>

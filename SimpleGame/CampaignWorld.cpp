@@ -156,6 +156,10 @@ namespace proto
         }
         Populate();
         flow = map->Distances(Player().WorldPosition());
+        RecordEvent(WorldEventKind::Session,
+                    Region(),
+                    L"월드 관측 시작",
+                    L"현재 실행 세션의 실제 사건을 기록합니다.");
     }
 
     CampaignWorld::~CampaignWorld()
@@ -236,6 +240,12 @@ namespace proto
             if (mainStage[r] == 0)
             {
                 mainStage[r] = 1;
+                RecordEvent(WorldEventKind::Quest, r, L"메인 의뢰 수락", d.quest, npc.Id());
+                if (r == 1 || r == 3)
+                {
+                    RecordEvent(
+                        WorldEventKind::Rumor, r, L"주민에게 소문을 들음", d.request, npc.Id());
+                }
                 Show(d.giver, d.request);
             }
             else if (mainStage[r] == 1)
@@ -248,6 +258,10 @@ namespace proto
                 {
                     mainChoice[r] = option + 1;
                     mainStage[r] = 3;
+                    RecordEvent(WorldEventKind::Quest,
+                                r,
+                                L"조사 결과 보고 · 던전 개방",
+                                Regions()[r].discovery);
                     Player().hp = MaxHp();
                     Show(Regions()[r].giver,
                          r == 1 ? (option == 0 ? L"병자들을 공개적으로 받아들이겠습니다. 이제 "
@@ -291,6 +305,7 @@ namespace proto
             else if (mainStage[r] == 4)
             {
                 mainStage[r] = 5;
+                RecordEvent(WorldEventKind::Quest, r, L"마을 문제 해결", d.conclusion, npc.Id());
                 ++hope;
                 GainXp(45 + r * 20);
                 Player().hp = MaxHp();
@@ -306,6 +321,7 @@ namespace proto
             if (sideStage[r] == 0)
             {
                 sideStage[r] = 1;
+                RecordEvent(WorldEventKind::Quest, r, L"서브 의뢰 수락", d.sideName, npc.Id());
                 Show(d.sideNpc, d.sideRequest);
             }
             else if (sideStage[r] == 1)
@@ -321,6 +337,10 @@ namespace proto
                      {
                          sideStage[r] = 3;
                          sideChoice[r] = option + 1;
+                         RecordEvent(WorldEventKind::Quest,
+                                     r,
+                                     L"서브 의뢰 완료",
+                                     option == 0 ? Regions()[r].responseA : Regions()[r].responseB);
                          ++hope;
                          GainXp(35 + r * 10);
                          Player().weapon = std::min(20, Player().weapon + 1);
@@ -395,12 +415,14 @@ namespace proto
         if (Distance(p, CluePosition(r)) < 3.5f && mainStage[r] == 1)
         {
             mainStage[r] = 2;
+            RecordEvent(WorldEventKind::Quest, r, L"현장 단서 발견", d.discovery);
             GainXp(15 + r * 5);
             Show(d.clue, d.discovery);
         }
         else if (Distance(p, SidePosition(r)) < 3.5f && sideStage[r] == 1)
         {
             sideStage[r] = 2;
+            RecordEvent(WorldEventKind::Quest, r, L"서브 의뢰 물품 발견", d.sideItem);
             Show(d.sideItem, L"소중히 챙겼다. 부탁한 사람에게 돌아가자.");
         }
         else if (Distance(p, EntrancePosition(r)) < 4)
@@ -627,6 +649,12 @@ namespace proto
     {
         if (!enemy.boss)
         {
+            RecordEvent(WorldEventKind::MonsterDefeated,
+                        enemy.species / 4,
+                        L"필드 몬스터 토벌",
+                        MonsterName(enemy.species),
+                        Player().Id(),
+                        enemy.Id());
             GameplayWorld::Defeat(enemy);
             for (auto& item : scene->Query<LootActor>(root))
             {
@@ -643,6 +671,12 @@ namespace proto
             return;
         }
         bossDefeated[instance] = true;
+        RecordEvent(WorldEventKind::BossDefeated,
+                    instance,
+                    L"보스 토벌",
+                    Regions()[instance].boss,
+                    Player().Id(),
+                    enemy.Id());
         mainStage[instance] = 4;
         GainXp(75 + instance * 25);
         Player().weapon = std::min(20, Player().weapon + 1);
@@ -679,6 +713,7 @@ namespace proto
             health.push_back({enemy.Id(), enemy.hp, enemy.WorldPosition()});
         }
         float oldHp = Player().hp;
+        bool wasDead = Player().dead;
         GameplayWorld::Update(dt,
                               dx,
                               dz,
@@ -688,6 +723,14 @@ namespace proto
                                   return loaded(p) && (instance >= 0 || gate == RegionCount - 1 ||
                                                        p.x <= RidgeX(gate, p.z) - 4.f);
                               });
+        if (!wasDead && Player().dead)
+        {
+            RecordEvent(WorldEventKind::PlayerDeath,
+                        Region(),
+                        L"등불지기 사망",
+                        L"전승과 새 생명의 탄생을 기다립니다.",
+                        Player().Id());
+        }
         for (auto& text : damageTexts)
         {
             text.time -= dt;
@@ -772,6 +815,12 @@ namespace proto
         auto& heir = scene->Spawn<TownNpc>(overworld, checkpoint, 2);
         heir.home = TownPosition(checkpoint) + V3{4, 0, -3};
         heir.position = heir.home;
+        RecordEvent(WorldEventKind::Birth,
+                    checkpoint,
+                    L"전승자 탄생",
+                    heir.DisplayName(),
+                    Player().Id(),
+                    heir.Id());
         Player().dead = false;
         Player().deathTime = 0;
         Player().hp = MaxHp();

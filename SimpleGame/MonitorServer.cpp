@@ -21,6 +21,8 @@ struct MonitorServer::Impl
     std::string snapshot = "{\"ready\":false}";
     std::string html;
     unsigned short port = 0;
+    uint64_t published = 0, requests = 0;
+    int64_t lastPublished = 0;
 
     ~Impl()
     {
@@ -41,6 +43,7 @@ struct MonitorServer::Impl
 
     void Serve(SOCKET client)
     {
+        ++requests;
         // Bound slow/disconnected clients, request size, and shutdown latency.
         DWORD timeout = 200;
         setsockopt(client,
@@ -88,6 +91,13 @@ struct MonitorServer::Impl
         {
             std::lock_guard<std::mutex> guard(mutex);
             body = snapshot;
+        }
+        else if (request.rfind("GET /api/health HTTP/1.", 0) == 0)
+        {
+            std::lock_guard<std::mutex> guard(mutex);
+            body = "{\"running\":true,\"published\":" + std::to_string(published) +
+                   ",\"requests\":" + std::to_string(requests) +
+                   ",\"lastPublishedUnixMs\":" + std::to_string(lastPublished) + "}";
         }
         else if (request.rfind("GET / HTTP/1.", 0) == 0 ||
                  request.rfind("GET /index.html HTTP/1.", 0) == 0)
@@ -160,8 +170,10 @@ MonitorServer::MonitorServer(unsigned short port) : impl(std::make_unique<Impl>(
     }
     impl->html.assign(std::istreambuf_iterator<char>(file), {});
     WSADATA data{};
-    if (WSAStartup(MAKEWORD(2, 2), &data) != 0)
+    int startup = WSAStartup(MAKEWORD(2, 2), &data);
+    if (startup != 0)
     {
+        std::cerr << "[MONITOR] WSAStartup failed: " << startup << std::endl;
         return;
     }
     impl->winsock = true;
@@ -190,7 +202,8 @@ MonitorServer::MonitorServer(unsigned short port) : impl(std::make_unique<Impl>(
         {
             impl->Run();
         });
-    std::cout << "[MONITOR] http://127.0.0.1:" << port << "/ | GET /api/state | JSON v1, 2 Hz\n";
+    std::cout << "[MONITOR] RUNNING http://127.0.0.1:" << port
+              << "/ | GET /api/state | GET /api/health | JSON v2, 2 Hz" << std::endl;
 }
 
 MonitorServer::~MonitorServer() = default;
@@ -204,4 +217,8 @@ void MonitorServer::Publish(std::string json)
 {
     std::lock_guard<std::mutex> guard(impl->mutex);
     impl->snapshot = std::move(json);
+    ++impl->published;
+    impl->lastPublished = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch())
+                              .count();
 }

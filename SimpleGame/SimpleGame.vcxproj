@@ -180,6 +180,7 @@
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="WorldEvents.cpp" />
     <ClCompile Include="Actor.cpp" />
     <ClCompile Include="MonitorServer.cpp" />
     <ClCompile Include="CampaignMonitoring.cpp" />

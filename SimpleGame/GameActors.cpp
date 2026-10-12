@@ -106,7 +106,8 @@ namespace proto
                            (species >= 0
                                 ? 140 + species * 6 +
                                       (windup > 0 ? 4 + int(context.clock * 8) % 2
-                                                  : int(context.clock * 6 + spawnIndex) % 4)
+                                       : moving   ? int(walkTime * 6 + spawnIndex) % 4
+                                                  : 0)
                                 : (boss ? 24 : 16) + int(context.clock * 6 + spawnIndex) % 4),
                            flash > 0 ? V3{1.8f, 1.5f, 1.3f} : V3{1.1f, 1.05f, 1.f},
                            boss ? 2.25f : 1.05f);

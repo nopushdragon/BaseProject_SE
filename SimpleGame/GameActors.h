@@ -69,6 +69,14 @@ namespace proto
         int species = -1;
         V3 home;
         float moveSpeed = 1.65f, attackRange = 1.3f, attackDamage = 9, attackRadius = 1.5f;
+        V3 patrolTarget;
+        float restTime = 1.f, facingHold = 0, walkTime = 0;
+        uint32_t patrolVisit = 0;
+        bool patrolActive = false, returningHome = false, alerted = false;
+        bool moving = false, dormant = false;
+        std::vector<V3> returnRoute;
+        size_t returnWaypoint = 0;
+        float routeRetry = 0;
         int spawnIndex;
         float hp, maxHp, cooldown, windup, flash;
         V3 strikePosition;

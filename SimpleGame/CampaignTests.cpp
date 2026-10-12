@@ -39,6 +39,78 @@ namespace proto
         }
         check(spritesValid,
               "all new eight-direction animation and prop cells are populated across atlas pages");
+        // Reproduce the old no-player patrol/return oscillation on a controlled flat field.
+        CampaignWorld ecology(911);
+        ecology.scene->DestroyAll<EnemyActor>(ecology.Root());
+        ecology.scene->FlushDestroyed();
+        auto flat = std::make_shared<FarmingMap>(911);
+        std::fill(flat->blocked.begin(), flat->blocked.end(), 0);
+        ecology.map = flat;
+        ecology.Player().SetWorldPosition({0, 0, 30});
+        ecology.Player().autoFire = false;
+        auto& ambient = ecology.scene->Spawn<EnemyActor>(ecology.Root(), 8, V3{});
+        ambient.species = 0;
+        ambient.home = {};
+        int turns = 0, rests = 0, moves = 0, returns = 0;
+        bool stationaryFacing = true, bounded = true;
+        for (int frame = 0; frame < 2400; ++frame)
+        {
+            int facing = ambient.facing;
+            ecology.UpdateEnemies(1.f / 60);
+            turns += facing != ambient.facing;
+            rests += !ambient.moving;
+            moves += ambient.moving;
+            returns += ambient.behavior.Current() == BtAction::ReturnHome;
+            stationaryFacing = stationaryFacing && (ambient.moving || ambient.facing == facing);
+            bounded = bounded && Dot(ambient.WorldPosition(), ambient.WorldPosition()) <= 16.01f;
+        }
+        std::cout << "Ambient sample: seconds=40 turns=" << turns << " idle_frames=" << rests
+                  << " moving_frames=" << moves << " return_frames=" << returns << '\n';
+        check(turns < 40 && rests > 120 && moves > 120 && returns == 0 && stationaryFacing &&
+                  bounded,
+              "unthreatened monsters rest and patrol without home-threshold facing oscillation");
+        ambient.SetWorldPosition({0, 0, 0});
+        ambient.restTime = 5;
+        ambient.patrolActive = false;
+        int stillFacing = ambient.facing;
+        ecology.UpdateEnemies(.05f);
+        check(!ambient.moving && ambient.facing == stillFacing,
+              "zero-distance idle preserves facing");
+        ecology.Player().SetWorldPosition({0, 0, 100});
+        ecology.UpdateEnemies(.05f);
+        check(ambient.dormant && !ambient.moving && ambient.behavior.Current() == BtAction::Idle,
+              "distant AI is explicitly dormant");
+        ecology.Player().SetWorldPosition({0, 0, 10});
+        ecology.flow = flat->Distances(ecology.Player().WorldPosition());
+        ecology.UpdateEnemies(.05f);
+        check(ambient.alerted && ambient.behavior.Current() == BtAction::Chase,
+              "nearby visible player interrupts rest");
+        ambient.SetWorldPosition({0, 0, 5});
+        ecology.Player().SetWorldPosition({0, 0, 30});
+        for (int frame = 0; frame < 330; ++frame)
+        {
+            ecology.UpdateEnemies(.016f);
+        }
+        check(!ambient.returningHome &&
+                  Dot(ambient.WorldPosition(), ambient.WorldPosition()) < .36f &&
+                  ambient.behavior.Current() == BtAction::Idle,
+              "losing the player latches return until arrival then rests");
+        for (float z : {-2.f, 0.f, 2.f})
+        {
+            flat->blocked[flat->Cell(2, z)] = 1;
+        }
+        ambient.SetWorldPosition({6, 0, 0});
+        ambient.returningHome = true;
+        ambient.patrolActive = false;
+        bool collisionFree = true;
+        for (int frame = 0; frame < 1200 && ambient.returningHome; ++frame)
+        {
+            ecology.UpdateEnemies(.016f);
+            collisionFree = collisionFree && flat->CanStand(ambient.WorldPosition(), .36f);
+        }
+        check(!ambient.returningHome && collisionFree &&
+                  Dot(ambient.WorldPosition(), ambient.WorldPosition()) < .13f,
+              "return path goes around blocked cells without crossing obstacles");
         CampaignWorld world(911);
         bool placementValid = true, populationValid = true;
         for (const auto& npc : world.scene->Query<TownNpc>())
@@ -263,7 +335,25 @@ namespace proto
         }
         check(world.hope == 9 && !world.cleared,
               "ending preserves explorable world and optional quests");
+        check(world.EventCount(1, WorldEventKind::Rumor) == 1 &&
+                  world.EventCount(3, WorldEventKind::Rumor) == 1 &&
+                  world.EventCount(1, WorldEventKind::BossDefeated) == 1,
+              "actual story rumors and boss victories enter the event journal once");
         std::ofstream("artifacts/monitor-completed.json") << CampaignSnapshot(world, 3);
+        for (int i = 0; i < 210; ++i)
+        {
+            ecology.RecordEvent(WorldEventKind::Murder,
+                                0,
+                                L"검증용 사건",
+                                L"테스트 입력; 실제 플레이 사건 아님",
+                                1,
+                                2);
+        }
+        check(ecology.Events().size() == 200 &&
+                  ecology.EventCount(0, WorldEventKind::Murder) == 210 &&
+                  ecology.Events().back().id == ecology.EventCount(),
+              "event journal bounds memory while preserving counts and ordered IDs");
+        std::ofstream("artifacts/monitor-event-fixture.json") << CampaignSnapshot(ecology, 1);
         CampaignWorld combat(911);
         combat.mainStage[0] = 3;
         combat.EnterDungeon(0);

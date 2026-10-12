@@ -4,9 +4,32 @@
 #include "BehaviorTree.h"
 #include <functional>
 #include <filesystem>
+#include <deque>
 
 namespace proto
 {
+    enum class WorldEventKind
+    {
+        Session,
+        Quest,
+        Rumor,
+        MonsterDefeated,
+        BossDefeated,
+        PlayerDeath,
+        Birth,
+        Murder
+    };
+
+    struct WorldEvent
+    {
+        uint64_t id;
+        float time;
+        WorldEventKind kind;
+        int region;
+        ActorId actor, subject;
+        std::wstring title, detail;
+    };
+
     class TownNpc : public SpriteActor
     {
     public:
@@ -51,6 +74,27 @@ namespace proto
         std::wstring Objective() const;
         std::wstring Location() const;
         std::wstring Interaction() const;
+        void RecordEvent(WorldEventKind kind,
+                         int region,
+                         const std::wstring& title,
+                         const std::wstring& detail,
+                         ActorId actor = 0,
+                         ActorId subject = 0);
+
+        const std::deque<WorldEvent>& Events() const
+        {
+            return events;
+        }
+
+        uint64_t EventCount() const
+        {
+            return nextEvent - 1;
+        }
+
+        uint64_t EventCount(int region, WorldEventKind kind) const;
+        std::wstring SettlementType(int region) const;
+        std::wstring SettlementEthos(int region) const;
+        std::wstring SettlementSituation(int region) const;
         std::array<int, RegionCount> mainStage{}, sideStage{}, sideChoice{}, mainChoice{};
         std::array<bool, RegionCount> bossDefeated{};
         int instance = -1, mapRevision = 0, hope = 0;
@@ -81,6 +125,9 @@ namespace proto
         std::function<void(int)> choiceAction;
         bool persistence = false;
         std::filesystem::path savePath;
+        std::deque<WorldEvent> events;
+        uint64_t nextEvent = 1;
+        std::array<std::array<uint64_t, 8>, RegionCount> eventCounts{};
         void Populate();
         void Show(const std::wstring& name,
                   const std::wstring& text,

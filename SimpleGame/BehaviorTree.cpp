@@ -32,7 +32,8 @@ namespace proto
                 branch({BtCondition::Threat, BtCondition::InRange, BtCondition::CanAttack},
                        BtAction::Attack),
                 branch({BtCondition::Threat}, BtAction::Chase),
-                branch({}, BtAction::Patrol)};
+                branch({BtCondition::Walking}, BtAction::Patrol),
+                branch({}, BtAction::Idle)};
         }
     }
 
