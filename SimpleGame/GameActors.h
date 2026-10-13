@@ -2,6 +2,7 @@
 #include "Actor.h"
 #include <functional>
 #include "BehaviorTree.h"
+#include "ItemSystem.h"
 
 namespace proto
 {
@@ -22,6 +23,9 @@ namespace proto
         V3 home;
     };
 
+    void EmitPaperDoll(
+        RenderInstances& output, const Inventory& inventory, int facing, int pose, V3 tint);
+
     class PlayerActor : public SpriteActor
     {
     public:
@@ -34,6 +38,22 @@ namespace proto
         int level = 1, xp = 0, weapon = 0, shotsFired = 0;
         float hp = 100, invulnerable = 0, shotVisual = 0, walkTime = 0, deathTime = 0;
         bool moving = false, autoFire = true, dead = false;
+        Inventory inventory;
+        bool paperDoll = false, sprintHeld = false, attacking = false, dashRequested = false;
+        bool sprinting = false, exhausted = false;
+        V3 aim{0, 0, -1}, moveDirection{0, 0, -1}, dashDirection;
+        float stamina = 100, staminaDelay = 0, dashTime = 0, dashCooldown = 0;
+
+        float MaxStamina() const
+        {
+            return 100 + Stats(inventory).stamina;
+        }
+
+        float Armor() const
+        {
+            return Stats(inventory).armor;
+        }
+
         static constexpr float Range = 10;
         float Damage() const;
         float ShotInterval() const;
@@ -99,13 +119,15 @@ namespace proto
         V3 direction;
         float remaining, damage;
         ActorId target;
+        ActorId owner = 0;
         void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
     enum class LootKind
     {
         Soul,
         Health,
-        Weapon
+        Weapon,
+        Equipment
     };
 
     class LootActor : public GeometryActor
@@ -119,6 +141,7 @@ namespace proto
 
         LootKind kind;
         int value;
+        float pickupDelay = 0;
         void Gather(RenderInstances& output, const FrameContext& context) const override;
     };
 } // namespace proto

@@ -17,7 +17,7 @@ namespace proto
         auto temporary = savePath;
         temporary += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
         std::ofstream out(temporary);
-        out << "LAST_LANTERN_CAMPAIGN 1 " << overworldMap->seed << '\n';
+        out << "LAST_LANTERN_CAMPAIGN 3 " << overworldMap->seed << '\n';
         // Resume in the last safe village, never inside a missing or already-cleared instance.
         out << Player().level << ' ' << Player().xp << ' ' << Player().weapon << ' ' << checkpoint
             << ' ' << hope << '\n';
@@ -26,6 +26,21 @@ namespace proto
             out << mainStage[r] << ' ' << sideStage[r] << ' ' << sideChoice[r] << ' '
                 << bossDefeated[r] << ' ' << mainChoice[r] << '\n';
         }
+        for (int id : Player().inventory.bag)
+        {
+            out << id << ' ';
+        }
+        out << '\n';
+        for (int id : Player().inventory.equipped)
+        {
+            out << id << ' ';
+        }
+        out << '\n';
+        for (int id : rewardMailbox)
+        {
+            out << id << ' ';
+        }
+        out << '\n';
         out.close();
         bool saved = bool(out) &&
                      MoveFileExW(temporary.c_str(), savePath.c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -48,7 +63,8 @@ namespace proto
         uint32_t seed;
         std::array<int, 6> main{}, side{}, choice{}, boss{}, mainDecision{};
         if (!(in >> magic >> version >> seed >> level >> xp >> weapon >> town >> savedHope) ||
-            magic != "LAST_LANTERN_CAMPAIGN" || version != 1 || seed != overworldMap->seed)
+            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 3) ||
+            seed != overworldMap->seed)
         {
             return false;
         }
@@ -95,6 +111,48 @@ namespace proto
         {
             return false;
         }
+        Inventory savedInventory;
+        if (version >= 2)
+        {
+            for (auto& id : savedInventory.bag)
+            {
+                if (!(in >> id))
+                {
+                    return false;
+                }
+            }
+            for (auto& id : savedInventory.equipped)
+            {
+                if (!(in >> id))
+                {
+                    return false;
+                }
+            }
+            if (!savedInventory.Valid())
+            {
+                return false;
+            }
+        }
+        else
+        {
+            for (int id = 1; id <= 4; ++id)
+            {
+                savedInventory.Add(id);
+            }
+        }
+        std::array<int, 16> savedMailbox{};
+        if (version >= 3)
+        {
+            for (auto& id : savedMailbox)
+            {
+                if (!(in >> id) || (id && !ItemDatabase::Get().Find(id)))
+                {
+                    return false;
+                }
+            }
+        }
+        rewardMailbox = savedMailbox;
+        Player().inventory = savedInventory;
         mainStage = main;
         mainChoice = mainDecision;
         sideStage = side;
@@ -109,6 +167,7 @@ namespace proto
         Player().xp = xp;
         Player().weapon = weapon;
         Player().hp = MaxHp();
+        Player().stamina = Player().MaxStamina();
         Player().SetWorldPosition(TownPosition(town) + V3{0, 0, 5});
         return true;
     }

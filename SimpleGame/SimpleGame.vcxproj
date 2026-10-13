@@ -162,6 +162,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Actor.h" />
+    <ClInclude Include="ItemSystem.h" />
+    <ClInclude Include="Adventurer.h" />
+    <ClInclude Include="WorldProps.h" />
     <ClInclude Include="MonitorServer.h" />
     <ClInclude Include="CampaignData.h" />
     <ClInclude Include="EnvironmentArt.h" />
@@ -173,6 +176,7 @@
     <ClInclude Include="FarmingMap.h" />
     <ClInclude Include="GameplayWorld.h" />
     <ClInclude Include="LevelOne.h" /><ClInclude Include="Renderer.h" />
+    <ClInclude Include="PerformanceMetrics.h" />
     <ClInclude Include="RenderTypes.h" />
     <ClInclude Include="World.h" />
     <ClInclude Include="SpriteAtlas.h" />
@@ -182,6 +186,18 @@
   <ItemGroup>
     <ClCompile Include="WorldEvents.cpp" />
     <ClCompile Include="Actor.cpp" />
+    <ClCompile Include="ItemSystem.cpp" />
+    <ClCompile Include="PlayerMovement.cpp" />
+    <ClCompile Include="PlayerInput.cpp" />
+    <ClCompile Include="EquipmentSystem.cpp" />
+    <ClCompile Include="InventoryUI.cpp" />
+    <ClCompile Include="Adventurer.cpp" />
+    <ClCompile Include="WorldProps.cpp" />
+    <ClCompile Include="PropPlacement.cpp" />
+    <ClCompile Include="ResidentData.cpp" />
+    <ClCompile Include="RpgTests.cpp" />
+    <ClCompile Include="AdventurerSystem.cpp" />
+
     <ClCompile Include="MonitorServer.cpp" />
     <ClCompile Include="CampaignMonitoring.cpp" />
     <ClCompile Include="SceneGraph.cpp" />
@@ -194,6 +210,7 @@
     <ClCompile Include="GameplayTests.cpp" />
     <ClCompile Include="LevelOne.cpp" /><ClCompile Include="Renderer.cpp" />
     <ClCompile Include="RenderBatch.cpp" />
+    <ClCompile Include="RenderPerformance.cpp" />
     <ClCompile Include="CampaignData.cpp" />
     <ClCompile Include="EnvironmentArt.cpp" />
     <ClCompile Include="EnvironmentRender.cpp" />
@@ -206,6 +223,7 @@
     <ClCompile Include="SpriteUI.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />
+    <ClCompile Include="SpriteArt.cpp" />
     <ClCompile Include="SimpleGame.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
@@ -229,7 +247,7 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
-    <PrototypeArt Include="Assets\village-houses-simple.png;Assets\regional-ground-simple.png" />
+    <PrototypeArt Include="Assets\*.png;Assets\*.csv" />
     <PrototypeShader Include="Shaders\UI.vs;Shaders\UI.fs;Shaders\World.vs;Shaders\World.fs;Shaders\Shadow.vs;Shaders\Atmosphere.vs;Shaders\Bloom.vs;Shaders\Shadow.fs;Shaders\Post.vs;Shaders\Post.fs;Shaders\Atmosphere.fs;Shaders\Bloom.fs" />
     <PrototypeRuntime Include="..\x64\Debug\freeglut.dll;..\x64\Debug\glew32.dll" Condition="'$(Platform)'=='x64'" />
     <PrototypeRuntime Include="..\Debug\freeglut.dll;..\Debug\glew32.dll" Condition="'$(Platform)'=='Win32'" />

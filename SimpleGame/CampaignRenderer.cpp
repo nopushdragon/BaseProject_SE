@@ -47,6 +47,38 @@ void Renderer::Click(int x, int y)
         return;
     }
     float X = float(x) * 1600 / std::max(width, 1), Y = float(y) * 900 / std::max(height, 1);
+    if (!campaign->dialogOpen && !campaign->Player().dead && X < 108 && Y > 784)
+    {
+        campaign->inventoryOpen = !campaign->inventoryOpen;
+        CancelInput();
+        return;
+    }
+    if (campaign->inventoryOpen)
+    {
+        if (X >= 1248 && X <= 1310 && Y >= 130 && Y <= 194)
+        {
+            campaign->inventoryOpen = false;
+        }
+        else if (X >= 690 && X < 1266 && Y >= 240 && Y < 528)
+        {
+            int cell = int((Y - 240) / 72) * 8 + int((X - 690) / 72);
+            campaign->selectedItem = cell;
+        }
+        else if (X >= 1060 && X <= 1250 && Y >= 655 && Y <= 721)
+        {
+            campaign->EquipItem(campaign->selectedItem);
+        }
+        else if (X >= 842 && X <= 1037 && Y >= 655 && Y <= 721)
+        {
+            campaign->DropItem(campaign->selectedItem);
+        }
+        else if (X >= 327 && X <= 620 && Y >= 240 && Y < 552)
+        {
+            int slot = int((Y - 240) / 78);
+            campaign->UnequipItem(slot);
+        }
+        return;
+    }
     if (campaign->dialogOpen)
     {
         int n = int(campaign->choices.size());
@@ -98,12 +130,16 @@ void Renderer::CampaignOverlay()
     auto& hero = world.Player();
     auto& draw = *ui;
     draw.Begin();
-    draw.Panel(28, 28, 310, 114);
+    draw.Panel(28, 28, 310, 142);
     draw.Icon(0, 47, 48, 26, {.85f, .35f, .32f});
     draw.Fill(85, 52, 225, 13, {.19f, .19f, .18f});
     draw.Fill(85, 52, 225 * hero.hp / hero.MaxHp(), 13, {.71f, .30f, .29f});
     draw.Fill(85, 78, 225, 4, {.20f, .23f, .24f});
     draw.Fill(85, 78, 225 * float(hero.xp) / hero.NextXp(), 4, {.48f, .70f, .68f});
+    draw.Widget(10, 48, 128, 18, 22);
+    draw.Fill(85, 132, 225, 9, {.12f, .16f, .12f});
+    draw.Fill(85, 132, 225 * hero.stamina / hero.MaxStamina(), 9, {.30f, .65f, .45f});
+    draw.Widget(8, 30, 802, 62, 62);
     draw.Text(49, 99, 120, 27, L"등불지기  " + std::to_wstring(hero.level), 18);
     draw.Icon(1, 210, 97, 20, {.95f, .75f, .38f});
     draw.Text(239, 96, 85, 27, L"희망 " + std::to_wstring(world.hope), 18);
@@ -140,24 +176,41 @@ void Renderer::CampaignOverlay()
         {
             continue;
         }
-        auto screen = project(p + V3{0, 3.1f, 0});
+        auto screen = project(TransformPoint(
+            npc.WorldMatrix(), {0, SpriteHeadHeight(npc.frame, npc.facing) * npc.spriteScale, 0}));
         bool quest = npc.role == 0 ? world.mainStage[npc.region] < 5
                                    : npc.role == 1 && world.sideStage[npc.region] < 3;
+        bool showName = Dot(p - player, p - player) < 4.2f * 4.2f;
+        float nameWidth = showName ? draw.Nameplate(screen.x, screen.y - 2, npc.DisplayName()) : 0;
         if (quest)
         {
             draw.Icon(3,
-                      screen.x - 9,
-                      screen.y - 12,
-                      18,
+                      showName ? screen.x - nameWidth * .5f - 21 : screen.x - 8,
+                      screen.y - 25,
+                      16,
                       npc.role == 1 ? V3{.4f, .75f, .85f} : V3{.95f, .77f, .39f});
         }
-        if (Dot(p - player, p - player) < 4.2f * 4.2f)
+    }
+    for (const auto& a : scene->Query<Adventurer>(world.Root()))
+    {
+        if (a.Dead() || Dot(a.WorldPosition() - player, a.WorldPosition() - player) > 14 * 14)
         {
-            draw.Text(screen.x - 75, screen.y - 38, 170, 26, npc.DisplayName(), 17);
+            continue;
         }
+        auto screen = project(a.WorldPosition() + V3{0, 2.16f, 0});
+        draw.Nameplate(screen.x,
+                       screen.y - 12,
+                       a.displayName,
+                       a.persona == 3 ? V3{1.f, .65f, .52f} : V3{.85f, .92f, 1.f});
+        draw.Fill(screen.x - 25, screen.y - 9, 50, 4, {.08f, .10f, .12f});
+        draw.Fill(screen.x - 25, screen.y - 9, 50 * a.hp / a.maxHp, 4, {.48f, .75f, .71f});
     }
     for (const auto& t : world.damageTexts)
     {
+        if (Dot(t.position - player, t.position - player) > 30 * 30)
+        {
+            continue;
+        }
         auto p = project(t.position + V3{0, 2.5f + (1 - t.time) * .8f, 0});
         draw.Text(p.x - 20, p.y, 80, 38, std::to_wstring(int(t.amount)), 24, {1, .8f, .46f});
     }
@@ -207,33 +260,55 @@ void Renderer::CampaignOverlay()
         draw.Panel(580, 490, 440, 65);
         draw.Text(675, 505, 310, 40, L"등불을 잇는다", 23);
     }
+    if (world.inventoryOpen)
+    {
+        InventoryOverlay();
+    }
     uiCalls = draw.End();
     drawCalls += uiCalls;
 }
 
 namespace
 {
-    bool SpriteContactSheet(const std::string& path, bool npcs)
+    bool SpriteContactSheet(const std::string& path, int kind)
     {
         auto atlas = BuildSpriteAtlas();
-        const int columns = npcs ? 3 : 5, W = columns * 96, H = 6 * 144;
+        const int W = 8 * 96, H = (kind == 0 ? 13 : kind == 1 ? 30 : 20) * 144;
         std::vector<unsigned char> bitmap(W * H * 3);
         for (int y = 0; y < H; ++y)
         {
             for (int x = 0; x < W; ++x)
             {
-                int region = y / 144, slot = x / 96;
-                int row = npcs ? 32 + (region * 3 + slot) * 6
-                               : 140 + (slot == 4 ? 24 + region : region * 4 + slot) * 6;
-                size_t source =
-                    (((row % SpriteRows) * 48 + (y % 144) / 3) * (SpriteWidth * SpriteColumns) +
-                     (row / SpriteRows) * 256 + (x % 96) / 3) *
-                    4;
+                int entry = y / 144, dir = x / 96;
+                int pose = entry < 16 ? entry : 0;
+                int row = kind == 0   ? SpriteResidentFirst + entry * 6
+                          : kind == 1 ? SpriteEnemyFirst + entry * 6
+                          : kind == 2 ? SpriteClothedBodyFirst + pose
+                          : entry < 4 ? 28 + entry
+                                      : SpriteDropFirst + entry - 4;
+                size_t source = SpritePixel(row, dir, (x % 96) / 2, (y % 144) / 2);
                 size_t dest = ((H - 1 - y) * W + x) * 3;
                 bool opaque = atlas[source + 3] > 0;
                 bitmap[dest] = opaque ? atlas[source + 2] : 31;
                 bitmap[dest + 1] = opaque ? atlas[source + 1] : 28;
                 bitmap[dest + 2] = opaque ? atlas[source] : 24;
+                if (kind == 2)
+                {
+                    int tier = entry < 16 ? 0 : entry - 16;
+                    for (int slot : {2, 1, 3, 0})
+                    {
+                        source = SpritePixel(SpriteGearFirst + (tier * 4 + slot) * 16 + pose,
+                                             dir,
+                                             (x % 96) / 2,
+                                             (y % 144) / 2);
+                        if (atlas[source + 3] >= 128)
+                        {
+                            bitmap[dest] = atlas[source + 2];
+                            bitmap[dest + 1] = atlas[source + 1];
+                            bitmap[dest + 2] = atlas[source];
+                        }
+                    }
+                }
             }
         }
         unsigned char header[54] = {};
@@ -268,11 +343,14 @@ bool Renderer::CampaignTest(const std::string& captures)
         return false;
     }
     bool ok = EnvironmentArtTest();
+    ok = CampaignWorld::RpgTest() && ok;
     ok = CampaignWorld::SelfTest() && ok;
     if (!captures.empty())
     {
-        ok = SpriteContactSheet(captures + "-npcs.bmp", true) &&
-             SpriteContactSheet(captures + "-monsters.bmp", false) && ok;
+        ok = SpriteContactSheet(captures + "-npcs.bmp", 0) &&
+             SpriteContactSheet(captures + "-monsters.bmp", 1) &&
+             SpriteContactSheet(captures + "-player-poses.bmp", 2) &&
+             SpriteContactSheet(captures + "-items.bmp", 3) && ok;
     }
     for (int r = 0; r < 6; ++r)
     {
@@ -296,12 +374,41 @@ bool Renderer::CampaignTest(const std::string& captures)
             for (int frame = 0; frame < 120; ++frame)
             {
                 Draw();
-                batchStable = batchStable && staticUploadBytes == 0 && drawCalls == 14 &&
+                batchStable = batchStable && staticUploadBytes == 0 && drawCalls == 16 &&
                               glGetError() == GL_NO_ERROR;
             }
             std::cout << "ENVIRONMENT BATCH " << (batchStable ? "PASS" : "FAIL")
-                      << ": 120 warm frames, 14 draws/frame, zero static uploads\n";
+                      << ": 120 warm frames, 16 draws/frame (two shared identification-ring "
+                         "passes), zero static uploads\n";
             ok = batchStable && ok;
+            // Exercise the actual input hit regions, equip/unequip flow and scaled mouse
+            // projection.
+            auto before = campaign->Player().inventory;
+            Command('i');
+            Click(width * 705 / 1600, height * 255 / 900);
+            Click(width * 1120 / 1600, height * 680 / 900);
+            bool gearUi = campaign->inventoryOpen && campaign->Player().inventory.equipped[0] == 1;
+            Draw();
+            if (!captures.empty())
+            {
+                ok = Capture(captures + "-inventory.bmp") && ok;
+            }
+            Click(width * 350 / 1600, height * 268 / 900);
+            gearUi = gearUi && campaign->Player().inventory.equipped[0] == 0;
+            Command('i');
+            for (int i = 0; i < 4; ++i)
+            {
+                campaign->EquipItem(i);
+            }
+            Draw();
+            if (!captures.empty())
+            {
+                ok = Capture(captures + "-equipped.bmp") && ok;
+            }
+            campaign->Player().inventory = before;
+            std::cout << "INVENTORY INPUT " << (gearUi ? "PASS" : "FAIL")
+                      << ": bag selection, equip, unequip, close and rendering\n";
+            ok = gearUi && ok;
             campaign->Player().SetWorldPosition(TownPosition(0) + V3{-3, 0, 5});
             Click(width * 1300 / 1600, height * 810 / 900);
             Draw();

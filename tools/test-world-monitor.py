@@ -32,6 +32,13 @@ def validate(data):
         assert not n['simulating'] or n['active']
     assert all(e['hp'] > 0 for e in enemies)
     assert all(0 <= e['facing'] < 8 and e['restSeconds'] >= 0 for e in enemies)
+    people = data['adventurers']
+    assert counts['adventurers'] == len(people)
+    assert counts['adventurersAlive'] == sum(not a['dead'] for a in people)
+    assert all(a['concept'] and len(a['equipment']) == 4 and a['hp'] >= 0 for a in people)
+    assert all(n['purpose'] for n in npcs)
+    assert 0 <= data['player']['stamina'] <= data['player']['maxStamina']
+    assert data['eventMonitoring']['adventurerCombat']
     events = data['events']
     assert len(events) <= 200
     assert [int(e['id']) for e in events] == sorted({int(e['id']) for e in events})
@@ -56,7 +63,7 @@ def main():
     for phase in ('overworld', 'dungeon', 'completed'):
         data = json.loads((args.snapshots / f'monitor-{phase}.json').read_text(encoding='utf-8'))
         validate(data)
-        assert data['counts']['npcs'] == 54
+        assert data['counts']['npcs'] == 144
         if phase == 'dungeon':
             assert data['instance'] == 0
             assert data['counts']['npcsActive'] == 0

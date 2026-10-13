@@ -10,12 +10,14 @@ namespace proto
     constexpr float WorldHalfWidth = RegionCount * RegionSpacing * .5f;
     constexpr float WorldHalfDepth = 144.f;
     constexpr float TownSafeRadius = 44.f;
-    constexpr int ResidentsPerTown = 9;
+    constexpr int ResidentsPerTown = 24;
     constexpr int MonstersPerRegion = 60;
     float RoadZ(float x);
     V3 GatePosition(int region);
     float RidgeX(int region, float z);
     float TrailDistance(V3 p);
+    bool TownWater(V3 p);
+    std::array<V3, 7> VillageLane(int region);
     float VillageBlend(V3 p, int region);
 
     struct RegionSpec

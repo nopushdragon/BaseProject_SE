@@ -7,6 +7,7 @@
 #include <iostream>
 #include <cstring>
 #include <chrono>
+#include <set>
 
 using namespace proto;
 
@@ -120,7 +121,14 @@ void Renderer::InitializeBatches()
     {
         std::cerr << "[PROFILE] Cannot write profiling logs in " << root.string() << std::endl;
     }
-    profileLog << "schema=3 cache_version=" << CacheVersion
+#ifdef _DEBUG
+    profileLog << "configuration=Debug ";
+    std::cout << "[PROFILE] configuration=Debug (checked build)\n";
+#else
+    profileLog << "configuration=Release ";
+    std::cout << "[PROFILE] configuration=Release\n";
+#endif
+    profileLog << "schema=5 cache_version=" << CacheVersion
                << " seed=" << (game ? game->map->seed : 0) << " gpu=" << glGetString(GL_RENDERER)
                << " gl=" << glGetString(GL_VERSION) << " build=" << __DATE__ << " " << __TIME__
                << " width=" << width << " height=" << height << std::endl;
@@ -130,11 +138,22 @@ void Renderer::InitializeBatches()
             << "environment_art=alpha_houses_18+ground_array_24 grid_metres=2 repeat_metres=4 "
                "cpu_bytes=12582912 gpu_bytes=14680032 static_batch=shared texture_upload=once\n";
     }
-    frameLog << "frame,simulation_seconds,draw_calls,shadow_calls,world_calls,post_calls,sprites,"
-                "rings,instance_upload_bytes,static_upload_bytes,batch_rebuilds,static_vertices,"
-                "prepare_cpu_ms,render_cpu_ms,monotonic_ms,generated_chunks,chunk_cache_hits,"
-                "source_mesh_bytes,static_batch_bytes,width,height,bloom,seed,fog,blur,vignette,"
-                "exposure,ui_calls,campaign_region,campaign_instance,main_stage,hope\n";
+    frameLog
+        << "frame,simulation_seconds,draw_calls,shadow_calls,world_calls,post_calls,sprites,"
+           "rings,instance_upload_bytes,static_upload_bytes,batch_rebuilds,static_vertices,"
+           "prepare_cpu_ms,render_cpu_ms,monotonic_ms,generated_chunks,chunk_cache_hits,"
+           "source_mesh_bytes,static_batch_bytes,width,height,bloom,seed,fog,blur,vignette,"
+           "exposure,ui_calls,campaign_region,campaign_instance,main_stage,hope,ai_ticks,ai_"
+           "tick_cpu_ms,ai_candidate_tests,stamina,inventory_items,update_cpu_ms,stream_cpu_ms,"
+           "navigation_cpu_ms,projectile_cpu_ms,enemy_cpu_ms,resident_cpu_ms,static_prepare_cpu_ms,"
+           "instance_prepare_cpu_ms,ui_cpu_ms,monitor_cpu_ms,previous_present_ms,previous_swap_ms,"
+           "static_gpu_copy_bytes,static_reserved_bytes,static_subdraws\n";
+    if (Campaign())
+    {
+        profileLog << "rpg_props=" << game->map->props.size()
+                   << " cached_models=20 npc_count=144 adventurers=36 equipment_items=16 "
+                      "sprite_atlas_bytes=88473600 ai_hz=10 npc_hz=10\n";
+    }
     actors = Upload(Primitive(root / "MeshCache" / "sprite-v1.mesh", false, profileLog));
     ringPrimitive = Upload(Primitive(root / "MeshCache" / "ring-v1.mesh", true, profileLog));
     staticBatch = Upload({}, true);
@@ -165,35 +184,158 @@ void Renderer::UploadInstances(Mesh& mesh, GLuint buffer, const RenderInstances&
     }
 }
 
-void Renderer::PrepareStaticBatch()
+void Renderer::ResizeStaticPool(bool compact)
 {
-    std::vector<BatchEntry> entries;
-    entries.reserve(batchEntries.size());
-    scene->Visit(
-        [&](const Actor& actor, const M4& world)
-        {
-            const auto* mesh = dynamic_cast<const MeshActor*>(&actor);
-            if (!mesh || !mesh->count)
-            {
-                return;
-            }
-            M4 origin = IdentityMatrix();
-            origin.v[12] = -mesh->meshOrigin.x;
-            origin.v[13] = -mesh->meshOrigin.y;
-            origin.v[14] = -mesh->meshOrigin.z;
-            entries.push_back({mesh->buffer, mesh->first, mesh->count, Multiply(world, origin)});
-        });
-    bool same = entries.size() == batchEntries.size();
-    for (size_t i = 0; same && i < entries.size(); ++i)
+    size_t required = staticTail;
+    if (compact)
     {
-        const auto& a = entries[i];
-        const auto& b = batchEntries[i];
-        same = a.buffer == b.buffer && a.first == b.first && a.count == b.count &&
-               std::memcmp(a.model.v, b.model.v, sizeof(a.model.v)) == 0;
+        required = 0;
+        for (const auto& pair : staticGroups)
+        {
+            required += pair.second.capacity;
+        }
     }
-    if (same && !staticBatchDirty)
+    size_t capacity = 16384;
+    while (capacity < required)
+    {
+        capacity *= 2;
+    }
+    if (!compact && capacity <= staticCapacity)
     {
         return;
+    }
+    GLuint buffer = 0;
+    glGenBuffers(1, &buffer);
+    glBindBuffer(GL_COPY_WRITE_BUFFER, buffer);
+    glBufferData(GL_COPY_WRITE_BUFFER, capacity * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_COPY_READ_BUFFER, staticBatch.vbo);
+    size_t destination = 0;
+    for (auto& pair : staticGroups)
+    {
+        auto& group = pair.second;
+        size_t first = compact ? destination : group.first;
+        if (group.count)
+        {
+            glCopyBufferSubData(GL_COPY_READ_BUFFER,
+                                GL_COPY_WRITE_BUFFER,
+                                group.first * sizeof(Vertex),
+                                first * sizeof(Vertex),
+                                group.count * sizeof(Vertex));
+            staticCopyBytes += group.count * sizeof(Vertex);
+        }
+        group.first = first;
+        destination += group.capacity;
+    }
+    if (compact)
+    {
+        staticFreeRanges.clear();
+        staticTail = destination;
+    }
+    glBindVertexArray(staticBatch.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    const int sizes[] = {3, 3, 3, 2, 1};
+    const size_t offsets[] = {0, 12, 24, 36, 44};
+    for (int i = 0; i < 5; ++i)
+    {
+        glVertexAttribPointer(
+            i, sizes[i], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsets[i]));
+    }
+    glDeleteBuffers(1, &staticBatch.vbo);
+    staticBatch.vbo = buffer;
+    staticCapacity = capacity;
+}
+
+void Renderer::PrepareStaticBatch()
+{
+    std::set<GLuint> dirty;
+    if (staticSceneRevision != scene->MeshRevision())
+    {
+        std::vector<StaticDependency> next;
+        auto meshes = scene->Query<MeshActor>(0, true);
+        next.reserve(meshes.size());
+        size_t previous = 0;
+        for (auto& actor : meshes)
+        {
+            while (previous < staticDependencies.size() &&
+                   staticDependencies[previous].id < actor.Id())
+            {
+                const auto& removed = staticDependencies[previous++];
+                if (removed.visible)
+                {
+                    dirty.insert(removed.buffer);
+                }
+            }
+            if (previous < staticDependencies.size() &&
+                staticDependencies[previous].id == actor.Id())
+            {
+                next.push_back(staticDependencies[previous++]);
+            }
+            else
+            {
+                next.push_back({&actor, actor.Id()});
+            }
+        }
+        while (previous < staticDependencies.size())
+        {
+            const auto& removed = staticDependencies[previous++];
+            if (removed.visible)
+            {
+                dirty.insert(removed.buffer);
+            }
+        }
+        staticDependencies.swap(next);
+        staticSceneRevision = scene->MeshRevision();
+    }
+    for (auto& dependency : staticDependencies)
+    {
+        const auto& mesh = *dependency.actor;
+        bool visible = mesh.IsVisible() && mesh.count > 0;
+        uint64_t version = visible ? mesh.WorldVersion() : 0;
+        bool geometryChanged =
+            dependency.buffer != mesh.buffer || dependency.first != mesh.first ||
+            dependency.count != mesh.count || dependency.origin.x != mesh.meshOrigin.x ||
+            dependency.origin.y != mesh.meshOrigin.y || dependency.origin.z != mesh.meshOrigin.z;
+        if (visible != dependency.visible ||
+            (visible && (version != dependency.version || geometryChanged)))
+        {
+            if (dependency.visible)
+            {
+                dirty.insert(dependency.buffer);
+            }
+            if (visible)
+            {
+                dirty.insert(mesh.buffer);
+            }
+        }
+        dependency.visible = visible;
+        dependency.version = version;
+        dependency.buffer = mesh.buffer;
+        dependency.first = mesh.first;
+        dependency.count = mesh.count;
+        dependency.origin = mesh.meshOrigin;
+    }
+    if (dirty.empty())
+    {
+        return;
+    }
+    std::map<GLuint, std::vector<BatchEntry>> changed;
+    for (auto source : dirty)
+    {
+        changed[source];
+    }
+    for (const auto& dependency : staticDependencies)
+    {
+        if (!dependency.visible || dirty.count(dependency.buffer) == 0)
+        {
+            continue;
+        }
+        const auto& mesh = *dependency.actor;
+        M4 model = mesh.WorldMatrix();
+        V3 translation = TransformPoint(model, mesh.meshOrigin * -1.f);
+        model.v[12] = translation.x;
+        model.v[13] = translation.y;
+        model.v[14] = translation.z;
+        changed[mesh.buffer].push_back({mesh.buffer, mesh.first, mesh.count, model});
     }
     std::map<GLuint, const Geometry*> sources;
     for (const auto& pair : chunks)
@@ -204,53 +346,138 @@ void Renderer::PrepareStaticBatch()
     {
         sources[pair.second.mesh.vao] = pair.second.mesh.cpu.get();
     }
-    Geometry merged;
-    size_t total = 0;
-    for (const auto& entry : entries)
+    std::map<GLuint, Geometry> uploads;
+    for (const auto& pair : changed)
     {
-        total += entry.count;
-    }
-    merged.reserve(total);
-    for (const auto& entry : entries)
-    {
-        auto source = sources.find(entry.buffer);
-        if (source == sources.end() || !source->second || entry.first > source->second->size() ||
-            entry.count > source->second->size() - entry.first)
+        auto existing = staticGroups.find(pair.first);
+        size_t count = 0;
+        for (const auto& entry : pair.second)
         {
-            throw std::runtime_error("Static batch references an unavailable mesh slice");
+            count += entry.count;
         }
-        const M4 identity = IdentityMatrix();
-        if (std::memcmp(entry.model.v, identity.v, sizeof(identity.v)) == 0)
+        if (existing != staticGroups.end() && (count == 0 || count > existing->second.capacity))
         {
-            // Chunk vertices already use world coordinates. Copy unchanged ranges in bulk.
-            const auto& vertices = *source->second;
-            merged.insert(merged.end(),
-                          vertices.begin() + entry.first,
-                          vertices.begin() + entry.first + entry.count);
+            staticFreeRanges.push_back({existing->second.first, existing->second.capacity});
+            staticGroups.erase(existing);
+        }
+        if (!count)
+        {
             continue;
         }
-        M4 inverse = InverseAffine(entry.model);
-        for (size_t i = entry.first; i < entry.first + entry.count; ++i)
+        Geometry& merged = uploads[pair.first];
+        merged.reserve(count);
+        auto source = sources.find(pair.first);
+        for (const auto& entry : pair.second)
         {
-            Vertex vertex = (*source->second)[i];
-            vertex.p = TransformPoint(entry.model, vertex.p);
-            V3 n = vertex.n;
-            vertex.n = Unit({inverse.v[0] * n.x + inverse.v[1] * n.y + inverse.v[2] * n.z,
-                             inverse.v[4] * n.x + inverse.v[5] * n.y + inverse.v[6] * n.z,
-                             inverse.v[8] * n.x + inverse.v[9] * n.y + inverse.v[10] * n.z});
-            merged.push_back(vertex);
+            if (source == sources.end() || !source->second ||
+                entry.first > source->second->size() ||
+                entry.count > source->second->size() - entry.first)
+            {
+                throw std::runtime_error("Static batch references an unavailable mesh slice");
+            }
+            const auto& vertices = *source->second;
+            const M4 identity = IdentityMatrix();
+            if (std::memcmp(entry.model.v, identity.v, sizeof(identity.v)) == 0)
+            {
+                merged.insert(merged.end(),
+                              vertices.begin() + entry.first,
+                              vertices.begin() + entry.first + entry.count);
+                continue;
+            }
+            M4 inverse = InverseAffine(entry.model);
+            for (size_t i = entry.first; i < entry.first + entry.count; ++i)
+            {
+                Vertex vertex = vertices[i];
+                vertex.p = TransformPoint(entry.model, vertex.p);
+                V3 n = vertex.n;
+                vertex.n = Unit({inverse.v[0] * n.x + inverse.v[1] * n.y + inverse.v[2] * n.z,
+                                 inverse.v[4] * n.x + inverse.v[5] * n.y + inverse.v[6] * n.z,
+                                 inverse.v[8] * n.x + inverse.v[9] * n.y + inverse.v[10] * n.z});
+                merged.push_back(vertex);
+            }
         }
     }
+    // Coalesce free slots before allocating arriving chunks. The atlas of vertex ranges keeps
+    // unchanged chunks in GPU memory; a new chunk never causes a full CPU merge/upload.
+    std::sort(staticFreeRanges.begin(), staticFreeRanges.end());
+    std::vector<std::pair<size_t, size_t>> free;
+    for (auto range : staticFreeRanges)
+    {
+        if (!free.empty() && free.back().first + free.back().second == range.first)
+        {
+            free.back().second += range.second;
+        }
+        else
+        {
+            free.push_back(range);
+        }
+    }
+    staticFreeRanges.swap(free);
+    for (const auto& pair : uploads)
+    {
+        if (staticGroups.count(pair.first))
+        {
+            continue;
+        }
+        size_t capacity = (pair.second.size() + 255) / 256 * 256;
+        size_t first = staticTail;
+        auto available = std::find_if(staticFreeRanges.begin(),
+                                      staticFreeRanges.end(),
+                                      [&](const auto& range)
+                                      {
+                                          return range.second >= capacity;
+                                      });
+        if (available != staticFreeRanges.end())
+        {
+            first = available->first;
+            available->first += capacity;
+            available->second -= capacity;
+            if (!available->second)
+            {
+                staticFreeRanges.erase(available);
+            }
+        }
+        else
+        {
+            staticTail += capacity;
+        }
+        staticGroups[pair.first] = {first, capacity, 0};
+    }
+    size_t liveCapacity = 0;
+    for (const auto& pair : staticGroups)
+    {
+        liveCapacity += pair.second.capacity;
+    }
+    bool compact = staticTail > std::max(size_t(65536), liveCapacity * 2);
+    if (compact || staticTail > staticCapacity)
+    {
+        ResizeStaticPool(compact);
+    }
     glBindBuffer(GL_ARRAY_BUFFER, staticBatch.vbo);
-    staticUploadBytes = merged.size() * sizeof(Vertex);
-    glBufferData(GL_ARRAY_BUFFER, staticUploadBytes, merged.data(), GL_STATIC_DRAW);
-    staticBatch.count = GLsizei(merged.size());
-    batchEntries = std::move(entries);
-    staticBatchDirty = false;
+    for (const auto& pair : uploads)
+    {
+        auto& group = staticGroups.at(pair.first);
+        group.count = pair.second.size();
+        glBufferSubData(GL_ARRAY_BUFFER,
+                        group.first * sizeof(Vertex),
+                        group.count * sizeof(Vertex),
+                        pair.second.data());
+        staticUploadBytes += group.count * sizeof(Vertex);
+    }
+    staticStarts.clear();
+    staticCounts.clear();
+    staticBatch.count = 0;
+    for (const auto& pair : staticGroups)
+    {
+        staticStarts.push_back(GLint(pair.second.first));
+        staticCounts.push_back(GLsizei(pair.second.count));
+        staticBatch.count += GLsizei(pair.second.count);
+    }
     ++batchRebuilds;
-    profileLog << "batch_rebuild frame=" << profileFrame + 1 << " actors=" << batchEntries.size()
-               << " vertices=" << staticBatch.count << " upload_bytes=" << staticUploadBytes
-               << " chunks=" << chunks.size() << std::endl;
+    profileLog << "batch_update frame=" << profileFrame + 1 << " chunks=" << staticGroups.size()
+               << " dirty_chunks=" << dirty.size() << " upload_bytes=" << staticUploadBytes
+               << " gpu_copy_bytes=" << staticCopyBytes
+               << " reserved_bytes=" << staticCapacity * sizeof(Vertex) << '\n';
 }
 
 void Renderer::LogPerformance(const std::string& message)
@@ -261,7 +488,9 @@ void Renderer::LogPerformance(const std::string& message)
             << " | instances=" << frameInstances.size()
             << " | instance_bytes=" << instanceUploadBytes
             << " | static_bytes=" << staticUploadBytes << " | rebuilds=" << batchRebuilds
-            << " | prepare_ms=" << prepareMs;
+            << " | prepare_ms=" << prepareMs << " | update_ms=" << updateMs
+            << " | stream_ms=" << streamMs << " | monitor_ms=" << monitorMs
+            << " | swap_ms=" << previousSwapMs << " | static_subdraws=" << staticGroups.size();
     std::cout << details.str() << std::endl;
     profileLog << details.str() << std::endl;
     frameLog.flush();
@@ -301,6 +530,27 @@ bool Renderer::BatchTest()
                     "Unexpected instance upload size");
             require(shadowCalls <= 3 && worldCalls <= 3, "Geometry batch draw budget exceeded");
         }
+        auto meshView = scene->Query<MeshActor>();
+        require(!meshView.empty(), "Missing static objects");
+        auto& changed = meshView[0];
+        V3 original = changed.position;
+        changed.position.x += .25f;
+        Draw();
+        size_t ownerBytes = 0;
+        for (const auto& pair : chunks)
+        {
+            if (pair.second.vao == changed.buffer)
+            {
+                ownerBytes = size_t(pair.second.count) * sizeof(Vertex);
+            }
+        }
+        require(staticUploadBytes > 0 && staticUploadBytes <= ownerBytes &&
+                    staticUploadBytes < size_t(staticBatch.count) * sizeof(Vertex),
+                "Single-object edit uploaded unrelated chunks");
+        changed.position = original;
+        Draw();
+        Draw();
+        require(staticUploadBytes == 0, "Restored static pool did not settle");
         bloom = true;
         Draw();
         auto withBloom = drawCalls;

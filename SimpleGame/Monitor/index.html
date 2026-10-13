@@ -462,6 +462,7 @@
         <div class="legend">
           <span><b>●</b> NPC</span><span><b class="enemy">●</b> 몬스터</span
           ><span><b class="player">◆</b> 플레이어</span
+          ><span style="color: #94a9ed">● AI 모험가</span
           ><span>세로 점선: 지역 사이 산길</span>
         </div>
       </section>
@@ -470,6 +471,40 @@
         <p>퀘스트 진행 · 거주 인구 · 주변 위협</p>
       </div>
       <section class="regions" id="regions" aria-label="마을 상태"></section>
+      <div class="row">
+        <h2>자율 모험가</h2>
+        <p id="adventurerSummary"></p>
+      </div>
+      <div class="filters">
+        <input
+          id="adventurerSearch"
+          placeholder="모험가 이름 / Actor ID"
+          aria-label="모험가 검색"
+        /><select id="adventurerState" aria-label="모험가 행동 필터">
+          <option value="all">모든 행동</option>
+          <option value="rest">휴식</option>
+          <option value="wander">배회</option>
+          <option value="hunt">사냥</option>
+          <option value="fight">교전</option>
+          <option value="flee">도주</option>
+          <option value="dead">사망</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>모험가</th>
+              <th>지역 / 성향</th>
+              <th>행동 / 대상</th>
+              <th>체력 / 스태미나</th>
+              <th>장비 ID</th>
+              <th>위치</th>
+            </tr>
+          </thead>
+          <tbody id="adventurers"></tbody>
+        </table>
+      </div>
       <div class="row">
         <div>
           <h2>사건 기록</h2>
@@ -482,7 +517,9 @@
           <select id="eventKind" aria-label="사건 종류 필터">
             <option value="all">모든 사건</option>
             <option value="rumor">소문</option>
-            <option value="murder">살인</option>
+            <option value="murder">모험가 살해</option>
+            <option value="damage">피해</option>
+            <option value="adventurer_death">모험가 전사</option>
             <option value="quest">퀘스트</option>
             <option value="monster_defeated">일반 몬스터 토벌</option>
             <option value="boss_defeated">보스 토벌</option>
@@ -627,7 +664,9 @@
         session: "관측 시작",
         quest: "퀘스트",
         rumor: "소문",
-        murder: "살인",
+        murder: "모험가 살해",
+        damage: "피해",
+        adventurer_death: "모험가 전사",
         monster_defeated: "일반 몬스터 토벌",
         boss_defeated: "보스 토벌",
         player_death: "사망",
@@ -723,6 +762,19 @@
             ),
           );
         }
+        for (const a of d.adventurers || [])
+          nodes.push(
+            svg(
+              "circle",
+              {
+                cx: a.position.x,
+                cy: a.position.z,
+                r: 4,
+                fill: a.dead ? "#65717b" : "#94a9ed",
+              },
+              `${a.name} · ${a.behavior} · ${a.hp}/${a.maxHp}`,
+            ),
+          );
         for (const n of d.npcs)
           nodes.push(
             svg(
@@ -764,7 +816,11 @@
         const rows = filtered.map((n) => {
           const tr = el("tr"),
             name = el("td");
-          name.append(el("strong", n.name), el("div", `#${n.id}`, "dim"));
+          name.append(
+            el("strong", n.name),
+            el("div", `#${n.id}`, "dim"),
+            el("div", n.purpose || "", "dim"),
+          );
           tr.append(
             name,
             el("td", d.regions[n.region].name),
@@ -795,7 +851,7 @@
         }
         $("npcs").replaceChildren(...rows);
         $("rowCount").textContent =
-          `전체 ${d.npcs.length}명 중 ${filtered.length}명 표시 · NPC는 현재 피해 / 체력 시스템 미적용`;
+          `전체 ${d.npcs.length}명 중 ${filtered.length}명 표시 · 주민은 생활·퀘스트 담당 / 전투는 모험가 담당`;
       }
       function render(d) {
         latest = d;
@@ -878,6 +934,7 @@
         drawNpcs();
         drawEvents();
         drawEnemies();
+        drawAdventurers();
         if ($("raw").open)
           $("payload").textContent = JSON.stringify(d, null, 2);
         $("sample").textContent =
@@ -917,8 +974,8 @@
           nodes.push(
             el(
               "p",
-              kind === "murder" && !d.eventMonitoring.npcMurderGameplay
-                ? "NPC 피해·살인 게임 로직은 아직 연결되지 않았습니다. 살인 사건으로 기록된 입력은 없습니다."
+              kind === "murder" && !d.eventMonitoring.adventurerCombat
+                ? "현재 게임 버전에서 모험가 전투 사건을 제공하지 않습니다."
                 : "이 조건의 기록된 사건이 없습니다.",
               "event",
             ),
@@ -927,7 +984,48 @@
         $("eventSummary").textContent =
           `현재 세션 총 ${d.eventMonitoring.total}건 · 최근 ${d.events.length}건 보관 · ${list.length}건 표시 · 이전 ${d.eventMonitoring.dropped}건 제외`;
         $("eventCoverage").textContent =
-          "소문은 실제 스토리 대화에서 들은 내용입니다. NPC 피해·살인 로직과 자율 소문 전파는 아직 미구현입니다. 게임 재실행 시 사건 목록은 새로 시작합니다.";
+          "피해·살해는 플레이어와 AI 모험가의 실제 전투에서 기록합니다. 마을 주민은 공격 대상이 아닙니다. 소문은 스토리 대화에서 발생하며 자동 전파는 없습니다. 사건·AI 생태는 실행 세션 단위입니다.";
+      }
+      function drawAdventurers() {
+        if (!latest) return;
+        const q = $("adventurerSearch").value.trim().toLowerCase(),
+          state = $("adventurerState").value;
+        const labels = {
+          rest: "휴식",
+          wander: "배회",
+          hunt: "사냥",
+          fight: "교전",
+          flee: "도주",
+          dead: "사망",
+        };
+        const people = latest.adventurers || [];
+        const rows = people
+          .filter(
+            (a) =>
+              (state === "all" || a.behavior === state) &&
+              (!q || a.name.toLowerCase().includes(q) || a.id.includes(q)),
+          )
+          .map((a) => {
+            const row = el("tr");
+            row.append(
+              el("td", `${a.name} #${a.id}`),
+              el("td", `${latest.regions[a.region].name} · ${a.concept}`),
+              el(
+                "td",
+                `${a.active ? labels[a.behavior] : "인스턴스 비활성"} / ${a.targetId}`,
+              ),
+              el("td", `${a.hp}/${a.maxHp} · ${a.stamina}`),
+              el("td", a.equipment.join(" / ")),
+              el(
+                "td",
+                `${a.position.x.toFixed(1)} / ${a.position.z.toFixed(1)}`,
+              ),
+            );
+            return row;
+          });
+        $("adventurers").replaceChildren(...rows);
+        $("adventurerSummary").textContent =
+          `생존 ${people.filter((a) => !a.dead).length} / ${people.length}명 · 판단 ${latest.performance.aiTickMs || 0}ms · 후보 ${latest.performance.aiCandidates || 0}건`;
       }
       function drawEnemies() {
         if (!latest) return;
@@ -1006,7 +1104,7 @@
           ? !connected || stale
             ? "마지막 상태 보관"
             : latest.paused
-              ? "대화로 일시 정지"
+              ? "대화 / 가방 열림"
               : latest.player.dead
                 ? "사망 · 전승 대기"
                 : "실행 중"
@@ -1054,7 +1152,7 @@
           $("notice").textContent = stale
             ? "게임의 새 메시지가 지연되고 있습니다. 아래는 마지막으로 받은 상태입니다."
             : d.paused
-              ? "대화 중 · 게임 시뮬레이션이 잠시 멈췄습니다."
+              ? "대화 또는 가방이 열려 게임 시뮬레이션이 잠시 멈췄습니다."
               : d.player.dead
                 ? "플레이어 사망 · 전승을 기다리고 있습니다."
                 : "";
@@ -1078,6 +1176,8 @@
         $(id).addEventListener("input", drawEvents);
       for (const id of ["enemySearch", "enemyState"])
         $(id).addEventListener("input", drawEnemies);
+      for (const id of ["adventurerSearch", "adventurerState"])
+        $(id).addEventListener("input", drawAdventurers);
       $("reconnect").addEventListener("click", receive);
       $("endpoint").textContent =
         location.protocol === "file:"

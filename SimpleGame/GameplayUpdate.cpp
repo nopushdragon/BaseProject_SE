@@ -28,30 +28,7 @@ namespace proto
             Player().deathTime += dt;
             return;
         }
-        V3 input{dx, 0, dz};
-        if (Dot(input, input) > .01f)
-        {
-            V3 delta = Unit(input) * (MoveSpeed() * dt), old = Player().WorldPosition();
-            V3 p = Player().WorldPosition() + V3{delta.x, 0, 0};
-            if (map->CanStand(p) && loaded(p))
-            {
-                Player().SetWorldPosition(p);
-            }
-            p = Player().WorldPosition() + V3{0, 0, delta.z};
-            if (map->CanStand(p) && loaded(p))
-            {
-                Player().SetWorldPosition(p);
-            }
-            Player().moving = Distance(old, Player().WorldPosition()) > .00001f;
-            if (Player().moving)
-            {
-                Player().facing = Direction(dx, dz);
-            }
-        }
-        if (Player().moving)
-        {
-            Player().walkTime += dt;
-        }
+        MovePlayer(dt, dx, dz, loaded);
         Collect(dt);
         scene->FlushDestroyed();
         if (cleared)
@@ -62,8 +39,13 @@ namespace proto
         flowTimer -= dt;
         if (flowTimer <= 0)
         {
-            flow =
-                map->Distances(Player().WorldPosition(), map->campaign && !map->dungeon ? 48 : -1);
+            CpuSample sample(performance.flowMs);
+            map->UpdateDistances(Player().WorldPosition(),
+                                 map->campaign && !map->dungeon ? 48 : -1,
+                                 flow,
+                                 flowVisited,
+                                 flowMap != map);
+            flowMap = map;
             flowTimer = .20f;
         }
         UpdateProjectiles(dt);

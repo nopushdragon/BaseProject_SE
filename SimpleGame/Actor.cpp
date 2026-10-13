@@ -67,18 +67,51 @@ namespace proto
 
     M4 Actor::WorldMatrix() const
     {
-        return scene ? scene->WorldMatrix(id) : LocalMatrix(*this);
+        return pendingDestroy ? IdentityMatrix()
+               : scene        ? scene->ResolveWorld(this)
+                              : LocalMatrix(*this);
     }
 
     V3 Actor::WorldPosition() const
     {
-        return TransformPoint(WorldMatrix(), {});
+        if (pendingDestroy)
+        {
+            return {};
+        }
+        if (!scene)
+        {
+            return position;
+        }
+        const auto& world = scene->ResolveWorld(this);
+        return {world.v[12], world.v[13], world.v[14]};
+    }
+
+    uint64_t Actor::WorldVersion() const
+    {
+        if (!scene || pendingDestroy)
+        {
+            return 0;
+        }
+        scene->ResolveWorld(this);
+        return transformVersion;
+    }
+
+    bool Actor::IsVisible() const
+    {
+        for (const Actor* node = this; node; node = node->parentActor)
+        {
+            if (node->pendingDestroy || !node->active || !node->visible)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     void Actor::SetWorldPosition(V3 value)
     {
         position = scene && parent
-                       ? TransformPoint(InverseAffine(scene->WorldMatrix(parent)), value)
+                       ? TransformPoint(InverseAffine(scene->ResolveWorld(parentActor)), value)
                        : value;
     }
 
@@ -87,10 +120,10 @@ namespace proto
     {
         int column = (row / SpriteRows) * 8 + dir;
         row %= SpriteRows;
-        float u0 = (column * 32 + .5f) / float(SpriteWidth * SpriteColumns),
-              u1 = (column * 32 + 31.5f) / float(SpriteWidth * SpriteColumns);
-        float v0 = (row * 48 + .5f) / float(SpriteHeight * SpriteRows),
-              v1 = (row * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
+        float u0 = (column * SpriteWidth + .5f) / float(SpriteWidth * SpriteColumns),
+              u1 = ((column + 1) * SpriteWidth - .5f) / float(SpriteWidth * SpriteColumns);
+        float v0 = (row * SpriteHeight + .5f) / float(SpriteHeight * SpriteRows),
+              v1 = ((row + 1) * SpriteHeight - .5f) / float(SpriteHeight * SpriteRows);
         RenderInstance instance;
         instance.model = IdentityMatrix();
         instance.model.v[0] = instance.model.v[5] = instance.model.v[10] = scale;

@@ -44,10 +44,16 @@ public:
     void LogPerformance(const std::string& message);
     void Command(unsigned char key);
     bool Capture(const std::string& filename);
+    bool PerformanceTest(const std::string& output);
     bool SelfTest();
     bool LevelTest();
     bool CampaignTest(const std::string& captures);
     void Click(int x, int y);
+    void Pointer(int x, int y);
+    void AttackButton(bool down);
+    void SprintButton(bool down);
+    void CancelInput();
+    void InventoryOverlay();
     bool PlayTest(const std::string& outputPrefix);
     bool ShutdownTest();
     void SetPostComparison(bool enabled);
@@ -55,9 +61,11 @@ public:
     void StartMonitoring(unsigned short port);
     void UpdateMonitoring();
 
-    void MonitorPresentedFrame()
+    void MonitorPresentedFrame(double intervalMs, double swapMs)
     {
         ++monitorFrames;
+        previousPresentMs = intervalMs;
+        previousSwapMs = swapMs;
     }
 
 private:
@@ -115,6 +123,7 @@ private:
     std::unique_ptr<proto::LevelOne> game;
     proto::ActorId previewPlayer = 0;
     proto::M4 currentVP{};
+    int pointerX = 800, pointerY = 450;
     bool showRange = true;
     GLuint Program(const char* vs, const char* fs);
     bool Targets();
@@ -136,15 +145,41 @@ private:
         proto::M4 model;
     };
 
-    std::vector<BatchEntry> batchEntries;
+    struct StaticDependency
+    {
+        proto::MeshActor* actor;
+        proto::ActorId id;
+        uint64_t version = 0;
+        bool visible = false;
+        uint32_t buffer = 0;
+        size_t first = 0, count = 0;
+        proto::V3 origin{};
+    };
+
+    uint64_t staticSceneRevision = UINT64_MAX;
+    std::vector<StaticDependency> staticDependencies;
+
+    struct StaticGroup
+    {
+        size_t first = 0, capacity = 0, count = 0;
+    };
+
+    std::map<GLuint, StaticGroup> staticGroups;
+    std::vector<std::pair<size_t, size_t>> staticFreeRanges;
+    std::vector<GLint> staticStarts;
+    std::vector<GLsizei> staticCounts;
+    size_t staticTail = 0, staticCapacity = 0;
+    uint64_t staticCopyBytes = 0;
+    void ResizeStaticPool(bool compact);
     void InitializeBatches();
     void InitializeEnvironmentArt();
     void PrepareStaticBatch();
     void UploadInstances(Mesh& mesh, GLuint buffer, const proto::RenderInstances& instances);
-    bool staticBatchDirty = true;
     uint64_t batchRebuilds = 0, staticUploadBytes = 0, instanceUploadBytes = 0;
     uint64_t profileFrame = 0, shadowCalls = 0, worldCalls = 0;
-    double prepareMs = 0;
+    double prepareMs = 0, updateMs = 0, streamMs = 0, staticPrepareMs = 0, instancesMs = 0,
+           uiMs = 0;
+    double monitorMs = 0, previousPresentMs = 0, previousSwapMs = 0;
     std::ofstream profileLog;
     std::ofstream frameLog;
     GLuint worldProgram = 0, shadowProgram = 0, postProgram = 0, atmosphereProgram = 0,

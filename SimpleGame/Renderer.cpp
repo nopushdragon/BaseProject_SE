@@ -164,7 +164,6 @@ Renderer::Mesh Renderer::Upload(const Geometry& v, bool dynamic)
 
 void Renderer::Release(Mesh& m)
 {
-    staticBatchDirty = true;
     if (m.actor)
     {
         scene->Destroy(m.actor);
@@ -422,7 +421,13 @@ void Renderer::Shutdown()
     Release(staticBatch);
     glDeleteBuffers(2, instanceBuffers);
     instanceBuffers[0] = instanceBuffers[1] = 0;
-    batchEntries.clear();
+    staticDependencies.clear();
+    staticGroups.clear();
+    staticFreeRanges.clear();
+    staticStarts.clear();
+    staticCounts.clear();
+    staticTail = staticCapacity = 0;
+    staticSceneRevision = UINT64_MAX;
     DestroyTargets();
 
     if (shadowFbo)
@@ -501,6 +506,7 @@ void Renderer::Resize(int w, int h)
 
 void Renderer::Stream()
 {
+    CpuSample sample(streamMs);
     int cx = int(std::floor(player.x / ChunkSize)), cz = int(std::floor(player.z / ChunkSize));
     auto needed = [&](const std::pair<int, int>& key)
     {
@@ -691,6 +697,11 @@ bool Renderer::CanMove(float x, float z) const
 
 void Renderer::Update(float dt, float dx, float dz)
 {
+    CpuSample sample(updateMs);
+    if (game)
+    {
+        game->performance = {};
+    }
     if (!initialized)
     {
         return;
@@ -702,6 +713,7 @@ void Renderer::Update(float dt, float dx, float dz)
 
     if (game)
     {
+        Pointer(pointerX, pointerY);
         bool wasDead = game->Player().dead;
         game->Update(dt,
                      dx,
@@ -797,7 +809,25 @@ void Renderer::Command(unsigned char key)
 {
     if (auto* campaign = Campaign())
     {
-        if (key == 'e' || key == '\r' || key == ' ')
+        if (key == 'i')
+        {
+            campaign->inventoryOpen = !campaign->inventoryOpen;
+            CancelInput();
+            return;
+        }
+        if (key == ' ')
+        {
+            if (!campaign->dialogOpen && !campaign->inventoryOpen)
+            {
+                campaign->Player().dashRequested = true;
+            }
+            return;
+        }
+        if (campaign->inventoryOpen)
+        {
+            return;
+        }
+        if (key == 'e' || key == '\r')
         {
             campaign->Interact();
             SyncCampaignScene();
@@ -954,15 +984,15 @@ void Renderer::Actors()
     FrameContext frame{clock, showRange, game && game->cleared};
     for (const auto& actor : scene->Query<GeometryActor>())
     {
+        M4 world = actor.WorldMatrix();
+        const V3 position = TransformPoint(world, {});
         if (!scene->Visible(actor.Id()) ||
-            (Campaign() &&
-             Dot(actor.WorldPosition() - player, actor.WorldPosition() - player) > 90 * 90))
+            (Campaign() && Dot(position - player, position - player) > 90 * 90))
         {
             continue;
         }
         size_t first = frameInstances.size();
         actor.Gather(frameInstances, frame);
-        M4 world = actor.WorldMatrix();
         for (size_t i = first; i < frameInstances.size(); ++i)
         {
             auto& instance = frameInstances[i];
@@ -986,7 +1016,9 @@ void Renderer::DrawMeshes(GLuint program)
     if (staticBatch.count)
     {
         glBindVertexArray(staticBatch.vao);
-        DrawArrays(GL_TRIANGLES, 0, staticBatch.count);
+        ++drawCalls;
+        glMultiDrawArrays(
+            GL_TRIANGLES, staticStarts.data(), staticCounts.data(), GLsizei(staticCounts.size()));
     }
     IntUniform(program, "u_Instanced", 1);
     auto submit = [&](const Mesh& mesh, size_t count)
@@ -1020,9 +1052,15 @@ void Renderer::Draw()
     }
 
     const auto prepareStart = std::chrono::steady_clock::now();
-    instanceUploadBytes = staticUploadBytes = 0;
-    PrepareStaticBatch();
-    Actors();
+    instanceUploadBytes = staticUploadBytes = staticCopyBytes = 0;
+    {
+        CpuSample sample(staticPrepareMs);
+        PrepareStaticBatch();
+    }
+    {
+        CpuSample sample(instancesMs);
+        Actors();
+    }
     prepareMs =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - prepareStart)
             .count();
@@ -1149,7 +1187,10 @@ void Renderer::Draw()
     glUniform2f(glGetUniformLocation(postProgram, "u_Resolution"), float(width), float(height));
     glBindVertexArray(emptyVao);
     DrawArrays(GL_TRIANGLES, 0, 3);
-    Overlay();
+    {
+        CpuSample sample(uiMs);
+        Overlay();
+    }
     if (frameLog)
     {
         auto finished = std::chrono::steady_clock::now();
@@ -1174,7 +1215,19 @@ void Renderer::Draw()
                  << (Campaign() ? Campaign()->Region() : -1) << ','
                  << (Campaign() ? Campaign()->instance : -1) << ','
                  << (Campaign() ? Campaign()->mainStage[Campaign()->Region()] : -1) << ','
-                 << (Campaign() ? Campaign()->hope : 0) << '\n';
+                 << (Campaign() ? Campaign()->hope : 0) << ','
+                 << (Campaign() ? Campaign()->aiTicks : 0) << ','
+                 << (Campaign() ? Campaign()->aiMilliseconds : 0) << ','
+                 << (Campaign() ? Campaign()->aiCandidates : 0) << ','
+                 << (game ? game->Player().stamina : 0) << ','
+                 << (game ? game->Player().inventory.Count() : 0) << ',' << updateMs << ','
+                 << streamMs << ',' << (game ? game->performance.flowMs : 0) << ','
+                 << (game ? game->performance.projectilesMs : 0) << ','
+                 << (game ? game->performance.enemiesMs : 0) << ','
+                 << (game ? game->performance.residentsMs : 0) << ',' << staticPrepareMs << ','
+                 << instancesMs << ',' << uiMs << ',' << monitorMs << ',' << previousPresentMs
+                 << ',' << previousSwapMs << ',' << staticCopyBytes << ','
+                 << staticCapacity * sizeof(Vertex) << ',' << staticGroups.size() << '\n';
         if (profileFrame % 60 == 0)
         {
             frameLog.flush();
@@ -1288,10 +1341,11 @@ void Renderer::Overlay()
             for (int d = 0; d < 8; d++)
             {
                 float x = gx + 78 + d * 64, y = gy + 58 + row * 77,
-                      u0 = (d * 32 + .5f) / float(SpriteWidth * SpriteColumns),
-                      u1 = (d * 32 + 31.5f) / float(SpriteWidth * SpriteColumns),
-                      v0 = (frames[row] * 48 + .5f) / float(SpriteHeight * SpriteRows),
-                      v1 = (frames[row] * 48 + 47.5f) / float(SpriteHeight * SpriteRows);
+                      u0 = (d * SpriteWidth + .5f) / float(SpriteWidth * SpriteColumns),
+                      u1 = ((d + 1) * SpriteWidth - .5f) / float(SpriteWidth * SpriteColumns),
+                      v0 = (frames[row] * SpriteHeight + .5f) / float(SpriteHeight * SpriteRows),
+                      v1 = ((frames[row] + 1) * SpriteHeight - .5f) /
+                           float(SpriteHeight * SpriteRows);
                 glColor4f(1, 1, 1, 1);
                 glBegin(GL_QUADS);
                 glTexCoord2f(u0, v0);

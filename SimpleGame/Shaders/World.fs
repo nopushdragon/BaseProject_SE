@@ -65,7 +65,8 @@ void main()
     vec3 c = v_Color, n = normalize(v_Normal);
 
     // Dither foliage between the camera and player; keep terrain and collision unchanged.
-    if (u_Level && ((mat > 6.5 && mat < 7.5) || (mat > 3.5 && mat < 4.5) || mat > 10.5))
+    if (u_Level && (((mat > 1.5 && mat < 2.5) && v_Position.y > .6) || (mat > 6.5 && mat < 7.5) ||
+                    (mat > 3.5 && mat < 4.5) || mat > 10.5))
     {
         vec3 relative = v_Position - (u_Player + vec3(0, 1, 0));
         vec2 projected = vec2(relative.x, relative.y * .779 - relative.z * .627);

@@ -39,12 +39,9 @@ namespace proto
                             wall = true;
                         }
                     }
-                    wall = wall || BuildingFootprint(p, r);
+                    wall = wall || BuildingFootprint(p, r) ||
+                           (TownWater(p) && TrailDistance(p) > 3.8f);
                     if (r == 1 && std::abs(d.x) < 1.4f && std::abs(p.z + 10) < 1.4f)
-                    {
-                        wall = true;
-                    }
-                    if (r == 3 && std::abs(d.x + 8) < 4 && std::abs(p.z - 10) < 4)
                     {
                         wall = true;
                     }
@@ -52,6 +49,7 @@ namespace proto
                 blocked[z * dimension + x] = wall;
             }
         }
+        PlaceProps();
         // Seeded vegetation cannot leave inaccessible pockets available for spawning.
         auto reachable = Distances(start);
         for (size_t i = 0; i < blocked.size(); ++i)
@@ -113,7 +111,52 @@ namespace proto
                 }
                 int cell = Cell(p.x, p.z);
                 bool wall = cell < 0 || blocked[cell];
-                bool clearance = !dungeon && BuildingClearance(p, r);
+                bool propSpace = !propClearance.empty() && cell >= 0 && propClearance[cell];
+                bool water = !dungeon && TownWater(p);
+                bool clearance = !dungeon && (BuildingClearance(p, r) || propSpace || water);
+                if (water)
+                {
+                    MeshSection section(data, "Village waterway", p);
+                    Box(g, p + V3{-1, .015f, -1}, {2, .04f, 2}, {.19f, .38f, .40f}, 5);
+                    if (trail <= 3.8f)
+                    {
+                        for (int plank = 0; plank < 5; ++plank)
+                        {
+                            Box(g,
+                                p + V3{-1, .08f, -1 + plank * .4f},
+                                {2, .12f, .35f},
+                                {.43f, .32f, .20f},
+                                4);
+                        }
+                    }
+                }
+                if (!propAnchors.empty() && cell >= 0 && propAnchors[cell] >= 0)
+                {
+                    EmitProp(data, props[propAnchors[cell]]);
+                }
+                if (!dungeon && !wall && !water && !propSpace && trail > 3.5f &&
+                    VillageBlend(p, r) > .05f && Hash(x, z, seed + 444) % 5 == 0)
+                {
+                    MeshSection section(data, "Village groundcover", p);
+                    for (int stem = 0; stem < 3; ++stem)
+                    {
+                        V3 flower = p + V3{-.6f + stem * .45f, 0, .2f};
+                        Triangle(g,
+                                 flower + V3{-.12f, 0, 0},
+                                 flower + V3{0, .38f, 0},
+                                 flower + V3{.12f, 0, 0},
+                                 region.foliage * 1.2f,
+                                 7);
+                        if (stem == 1)
+                        {
+                            Box(g,
+                                flower + V3{-.09f, .28f, -.09f},
+                                {.18f, .14f, .18f},
+                                r == 3 ? V3{.62f, .59f, .77f} : V3{.84f, .70f, .32f},
+                                7);
+                        }
+                    }
+                }
                 if (wall && !clearance && (!town || dungeon))
                 {
                     MeshSection section(data, dungeon ? "Dungeon wall" : "Regional vegetation", p);
@@ -273,17 +316,6 @@ namespace proto
                                      {.71f, .64f, .43f},
                                      4);
                         }
-                    }
-                    if (r == 3)
-                    {
-                        Quad(g,
-                             feature + V3{-4, .02f, -4},
-                             feature + V3{-4, .02f, 4},
-                             feature + V3{4, .02f, 4},
-                             feature + V3{4, .02f, -4},
-                             {.16f, .32f, .39f},
-                             5);
-                        Box(g, feature + V3{3.2f, .1f, -4}, {1, .18f, 8}, {.35f, .28f, .19f}, 4);
                     }
                 }
                 if (r < RegionCount - 1)

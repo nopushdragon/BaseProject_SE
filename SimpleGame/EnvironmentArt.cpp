@@ -88,6 +88,11 @@ namespace proto
         }
     } // namespace
 
+    RasterImage ReadAssetPng(const wchar_t* name)
+    {
+        return ReadPng(name);
+    }
+
     const EnvironmentArt& EnvironmentArt::Get()
     {
         // Immutable CPU source shared by the renderer and asynchronous chunk builders.

@@ -5,6 +5,8 @@
 
 namespace proto
 {
+    constexpr int LegacySpriteWidth = 32, LegacySpriteHeight = 48;
+
     namespace
     {
         struct Ink
@@ -19,7 +21,7 @@ namespace proto
 
         struct Cell
         {
-            Ink pix[SpriteWidth * SpriteHeight]{};
+            Ink pix[LegacySpriteWidth * LegacySpriteHeight]{};
 
             Cell()
             {
@@ -78,9 +80,9 @@ namespace proto
         };
     } // namespace
 
-    std::vector<unsigned char> BuildSpriteAtlas()
+    std::vector<unsigned char> BuildLegacySpriteAtlas()
     {
-        constexpr int W = SpriteWidth * SpriteColumns, H = SpriteHeight * SpriteRows;
+        constexpr int W = LegacySpriteWidth * SpriteColumns, H = LegacySpriteHeight * SpriteRows;
         std::vector<unsigned char> rgba(W * H * 4, 0);
 
         for (int frame = 0; frame < 16; ++frame)
@@ -285,12 +287,14 @@ namespace proto
                     c.ellipse(16, 30, 5, 9, color);
                     c.line(16, 22, 14, 31, 2, {239, 255, 225});
                 }
-                for (int y = 0; y < SpriteHeight; ++y)
+                for (int y = 0; y < LegacySpriteHeight; ++y)
                 {
-                    for (int x = 0; x < SpriteWidth; ++x)
+                    for (int x = 0; x < LegacySpriteWidth; ++x)
                     {
-                        const auto ink = c.pix[y * SpriteWidth + x];
-                        int offset = ((frame * SpriteHeight + y) * W + dir * SpriteWidth + x) * 4;
+                        const auto ink = c.pix[y * LegacySpriteWidth + x];
+                        int offset =
+                            ((frame * LegacySpriteHeight + y) * W + dir * LegacySpriteWidth + x) *
+                            4;
                         rgba[offset] = ink.r;
                         rgba[offset + 1] = ink.g;
                         rgba[offset + 2] = ink.b;
@@ -325,7 +329,7 @@ namespace proto
                                 {145, 126, 166},
                                 {154, 115, 81}};
         const int jobs[] = {0, 1, 2, 3, 4, 5, 6, 2, 7, 8, 9, 10, 0, 11, 12, 5, 3, 5};
-        for (int style = 0; style < 18; ++style)
+        for (int style = 0; style < 40; ++style)
         {
             for (int frame = 0; frame < 6; ++frame)
             {
@@ -334,13 +338,13 @@ namespace proto
                     Cell c;
                     bool back = dir >= 3 && dir <= 5, side = dir == 2 || dir == 6;
                     int sign = dir >= 1 && dir <= 3 ? 1 : dir >= 5 ? -1 : 0;
-                    int job = jobs[style], bob = frame % 2,
+                    int job = style < 18 ? jobs[style] : (style - 18) % 13, bob = frame % 2,
                         stride = frame >= 2 ? (frame == 2   ? 2
                                                : frame == 4 ? -2
                                                             : 0)
                                             : 0;
                     int center = 16, head = 16 + sign, w = side ? 4 : 6;
-                    Ink cloth = palettes[style / 3],
+                    Ink cloth = palettes[style < 18 ? style / 3 : (style - 18) % 6],
                         light{static_cast<unsigned char>(std::min(255, cloth.r + 35)),
                               static_cast<unsigned char>(std::min(255, cloth.g + 32)),
                               static_cast<unsigned char>(std::min(255, cloth.b + 24))};
@@ -453,7 +457,10 @@ namespace proto
                         c.ellipse(26, 39, 2, 5, Leather);
                         c.rect(10, 10 + bob, 12, 2, light);
                     }
-                    blit(c, 32 + style * 6 + frame, dir);
+                    blit(c,
+                         (style < 18 ? 32 + style * 6 : SpriteResidentFirst + (style - 18) * 6) +
+                             frame,
+                         dir);
                 }
             }
         }
@@ -760,6 +767,164 @@ namespace proto
                     c.line(11, 35, 21, 35, 2, accent);
                 }
                 blit(c, SpriteObjectFirst + item, dir);
+            }
+        }
+        // Paper doll: 16 poses x 8 eye-level views, with independently aligned equipment masks.
+        const Ink cloth[] = {{187, 170, 132}, {111, 69, 41}, {81, 91, 94}, {37, 94, 103}};
+        for (int pose = 0; pose < 16; ++pose)
+        {
+            for (int dir = 0; dir < 8; ++dir)
+            {
+                bool back = dir >= 3 && dir <= 5, side = dir == 2 || dir == 6;
+                int sign = dir >= 1 && dir <= 3 ? 1 : dir >= 5 ? -1 : 0;
+                int gait = pose >= 2 && pose < 6 ? (pose == 2 ? 2 : pose == 4 ? -2 : 0) : 0;
+                int bob = pose == 1 || pose == 3 || pose == 5 ? -1 : 0;
+                int x = 16 + (pose == 10 ? -2 : pose == 11 ? 1 : 0), h = x + sign;
+                int shoulder = side ? 4 : 6, hand = sign < 0 ? -1 : 1;
+                int ax = x + (shoulder + 1) * hand, ay = 30 + bob;
+                if (pose >= 6 && pose < 10)
+                {
+                    ax += 2 * hand;
+                    ay -= pose == 7 ? 7 : 3;
+                }
+                auto writePose = [&](Cell source, int row)
+                {
+                    if (pose >= 12)
+                    {
+                        Cell fallen;
+                        float t = (pose - 11) / 4.f;
+                        for (int yy = 0; yy < 48; ++yy)
+                        {
+                            for (int xx = 0; xx < 32; ++xx)
+                            {
+                                auto ink = source.pix[yy * 32 + xx];
+                                if (ink.a)
+                                {
+                                    fallen.set(
+                                        int(16 + (xx - 16) * (1 - t * .12f) + (yy - 28) * t * .32f),
+                                        int(42 - (42 - yy) * (1 - t * .73f)),
+                                        ink);
+                                }
+                            }
+                        }
+                        source = fallen;
+                    }
+                    blit(source, row, dir);
+                };
+                Cell body;
+                body.line(x - 3, 32 + bob, x - 3 - gait, 41, 5, Outline);
+                body.line(x + 3, 32 + bob, x + 3 + gait, 41, 5, Outline);
+                body.line(x - 3, 32 + bob, x - 3 - gait, 41, 3, Skin);
+                body.line(x + 3, 32 + bob, x + 3 + gait, 41, 3, Skin);
+                body.ellipse(x, 27 + bob, shoulder + 1, 9, Outline);
+                body.ellipse(x, 27 + bob, shoulder, 8, Skin);
+                body.rect(x - shoulder, 30 + bob, shoulder * 2 + 1, 5, {225, 218, 190});
+                body.line(x + shoulder * hand, 22 + bob, ax, ay, 4, Outline);
+                body.line(x + shoulder * hand, 22 + bob, ax, ay, 2, Skin);
+                body.line(x - shoulder * hand,
+                          22 + bob,
+                          x - (shoulder + 1) * hand,
+                          30 + bob - gait,
+                          4,
+                          Outline);
+                body.line(x - shoulder * hand,
+                          22 + bob,
+                          x - (shoulder + 1) * hand,
+                          30 + bob - gait,
+                          2,
+                          Skin);
+                body.ellipse(h, 14 + bob, side ? 5 : 6, 7, Outline);
+                body.ellipse(h, 14 + bob, side ? 4 : 5, 6, back ? Hair : Skin);
+                body.ellipse(h - 1, 10 + bob, side ? 4 : 5, 3, Hair);
+                if (back)
+                {
+                    body.rect(h - 4, 12 + bob, 8, 5, Hair);
+                }
+                else
+                {
+                    if (!side)
+                    {
+                        body.set(h - 2 + sign, 14 + bob, Outline);
+                    }
+                    body.set(h + 2 + sign, 14 + bob, Outline);
+                }
+                writePose(body, SpriteBodyFirst + pose);
+                for (int id = 1; id <= 16; ++id)
+                {
+                    Cell gear;
+                    int slot = (id - 1) % 4, tier = (id - 1) / 4;
+                    Ink color = cloth[tier];
+                    if (slot == 0)
+                    {
+                        int wx = ax + hand * 2, wy = ay;
+                        gear.line(wx, wy - 8, wx + hand * 3, wy, 2, Leather);
+                        gear.line(wx + hand * 3, wy, wx, wy + 8, 2, tier >= 2 ? Steel : Leather);
+                        gear.line(wx, wy - 8, wx, wy + 8, 1, {211, 194, 149});
+                        if (tier == 1 || tier == 2)
+                        {
+                            gear.line(wx - hand * 4, wy, wx + hand * 5, wy, 3, color);
+                        }
+                        gear.rect(ax - 1, ay - 1, 3, 3, Skin);
+                    }
+                    if (slot == 1)
+                    {
+                        gear.ellipse(x, 27 + bob, shoulder + 1, 9, Outline);
+                        gear.ellipse(x, 27 + bob, shoulder, 8, color);
+                        gear.rect(x - shoulder, 30 + bob, shoulder * 2 + 1, 2, Leather);
+                        gear.line(x + shoulder * hand, 22 + bob, ax, ay - 2, 3, color);
+                        gear.line(x - shoulder * hand,
+                                  22 + bob,
+                                  x - (shoulder + 1) * hand,
+                                  27 + bob - gait,
+                                  3,
+                                  color);
+                        gear.rect(x - shoulder,
+                                  21 + bob,
+                                  shoulder * 2,
+                                  2,
+                                  tier == 3 ? CloakLight : Leather);
+                        if (tier == 2)
+                        {
+                            for (int n = 0; n < 3; ++n)
+                            {
+                                gear.line(
+                                    x - 4, 24 + bob + n * 2, x + 3, 24 + bob + n * 2, 1, Steel);
+                            }
+                        }
+                        if (tier == 3 && back)
+                        {
+                            gear.rect(x - 5, 24 + bob, 10, 9, color);
+                        }
+                    }
+                    if (slot == 2)
+                    {
+                        gear.line(x - 3, 33 + bob, x - 3 - gait, 40, 5, Outline);
+                        gear.line(x + 3, 33 + bob, x + 3 + gait, 40, 5, Outline);
+                        gear.line(x - 3, 33 + bob, x - 3 - gait, 40, 3, color);
+                        gear.line(x + 3, 33 + bob, x + 3 + gait, 40, 3, color);
+                        gear.rect(x - 6 - gait, 40, 6, 3, Boot);
+                        gear.rect(x + gait, 40, 6, 3, Boot);
+                    }
+                    if (slot == 3)
+                    {
+                        gear.ellipse(h, 11 + bob, side ? 5 : 7, 5, Outline);
+                        gear.ellipse(h, 11 + bob, side ? 4 : 6, 4, color);
+                        gear.rect(h - 5, 13 + bob, 10, 2, tier == 3 ? CloakLight : Leather);
+                        if (back)
+                        {
+                            gear.rect(h - 5, 14 + bob, 10, 5, color);
+                        }
+                        if (tier == 1)
+                        {
+                            gear.rect(h - 7, 14 + bob, 14, 2, color);
+                        }
+                        if (tier == 2)
+                        {
+                            gear.line(h, 8 + bob, h, 14 + bob, 1, Steel);
+                        }
+                    }
+                    writePose(gear, SpriteGearFirst + (id - 1) * 16 + pose);
+                }
             }
         }
         return rgba;

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "GameActors.h"
 #include "World.h"
+#include "SpriteAtlas.h"
 
 namespace proto
 {
@@ -43,7 +44,7 @@ namespace proto
 
     float PlayerActor::Damage() const
     {
-        return 12.f + (level - 1) * 3.f + weapon * 5.f;
+        return 12.f + (level - 1) * 3.f + weapon * 5.f + Stats(inventory).damage;
     }
 
     float PlayerActor::ShotInterval() const
@@ -53,7 +54,7 @@ namespace proto
 
     float PlayerActor::MaxHp() const
     {
-        return 100.f + (level - 1) * 16.f;
+        return 100.f + (level - 1) * 16.f + Stats(inventory).health;
     }
 
     float PlayerActor::MagnetRange() const
@@ -63,12 +64,38 @@ namespace proto
 
     float PlayerActor::MoveSpeed() const
     {
-        return std::min(5.6f, 4.6f + (level - 1) * .05f);
+        return std::min(6.2f, 4.6f + (level - 1) * .05f + Stats(inventory).speed);
     }
 
     int PlayerActor::NextXp() const
     {
         return 20 + (level - 1) * 12;
+    }
+
+    void EmitPaperDoll(
+        RenderInstances& output, const Inventory& inventory, int facing, int pose, V3 tint)
+    {
+        EmitSpriteInstance(output,
+                           {},
+                           facing,
+                           (inventory.equipped[2] ? SpriteClothedBodyFirst : SpriteBodyFirst) +
+                               pose,
+                           tint);
+        // Tiny camera-facing depth offsets avoid coplanar fighting; all layers share the same
+        // batch.
+        float depth = .006f;
+        for (int slot : {2, 1, 3, 0})
+        {
+            if (int id = inventory.equipped[slot])
+            {
+                EmitSpriteInstance(output,
+                                   {0, depth, depth},
+                                   facing,
+                                   SpriteGearFirst + (id - 1) * 16 + pose,
+                                   tint);
+                depth += .006f;
+            }
+        }
     }
 
     void PlayerActor::Gather(RenderInstances& output, const FrameContext& context) const
@@ -86,11 +113,26 @@ namespace proto
         {
             row = 12 + std::min(3, int(deathTime / .22f));
         }
-        EmitSpriteInstance(output,
-                           {},
-                           facing,
-                           row,
-                           invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
+        if (paperDoll)
+        {
+            EmitPaperDoll(output,
+                          inventory,
+                          facing,
+                          row,
+                          invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
+        }
+        else
+        {
+            EmitSpriteInstance(output,
+                               {},
+                               facing,
+                               row,
+                               invulnerable > 0 ? V3{1.35f, .85f, .8f} : V3{1.1f, 1.03f, .93f});
+        }
+        if (paperDoll && !dead)
+        {
+            EmitRingInstance(output, {}, .5f, {.25f, .75f, .85f}, .06f);
+        }
         if (context.showRange && !dead && !context.cleared)
         {
             EmitRingInstance(output, {}, Range, {.30f, .39f, .34f}, .035f);
@@ -135,10 +177,13 @@ namespace proto
 
     void LootActor::Gather(RenderInstances& output, const FrameContext& context) const
     {
-        int row = kind == LootKind::Health ? 28 : kind == LootKind::Weapon ? 29 : 30;
+        int row = kind == LootKind::Equipment ? SpriteDropFirst + value - 1
+                  : kind == LootKind::Health  ? 28
+                  : kind == LootKind::Weapon  ? 29
+                                              : 30;
         EmitSpriteInstance(output,
                            {0, .12f + std::sin(context.clock * 3 + WorldPosition().x) * .06f, 0},
-                           0,
+                           int(Id() % 8),
                            row,
                            {1, 1, 1},
                            .6f,

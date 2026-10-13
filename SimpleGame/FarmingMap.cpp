@@ -120,26 +120,46 @@ namespace proto
 
     std::vector<int> FarmingMap::Distances(V3 from, int maxSteps) const
     {
-        std::vector<int> distances(dimension * rows, -1);
+        std::vector<int> distances, visited;
+        UpdateDistances(from, maxSteps, distances, visited, true);
+        return distances;
+    }
+
+    void FarmingMap::UpdateDistances(V3 from,
+                                     int maxSteps,
+                                     std::vector<int>& distances,
+                                     std::vector<int>& visited,
+                                     bool reset) const
+    {
+        if (reset || distances.size() != blocked.size())
+        {
+            distances.assign(blocked.size(), -1);
+        }
+        else
+        {
+            for (int cell : visited)
+            {
+                distances[cell] = -1;
+            }
+        }
+        visited.clear();
         int first = Cell(from.x, from.z);
         if (first < 0 || blocked[first])
         {
-            return distances;
+            return;
         }
-        std::queue<int> queue;
-        queue.push(first);
+        visited.push_back(first);
         distances[first] = 0;
-        while (!queue.empty())
+        for (size_t head = 0; head < visited.size(); ++head)
         {
-            int current = queue.front();
-            queue.pop();
+            int current = visited[head];
             if (maxSteps >= 0 && distances[current] >= maxSteps)
             {
                 continue;
             }
             int x = current % dimension, z = current / dimension;
             const int dx[] = {1, -1, 0, 0}, dz[] = {0, 0, 1, -1};
-            for (int d = 0; d < 4; d++)
+            for (int d = 0; d < 4; ++d)
             {
                 int X = x + dx[d], Z = z + dz[d];
                 if (!Open(X, Z))
@@ -152,10 +172,9 @@ namespace proto
                     continue;
                 }
                 distances[next] = distances[current] + 1;
-                queue.push(next);
+                visited.push_back(next);
             }
         }
-        return distances;
     }
 
     bool FarmingMap::Connected() const

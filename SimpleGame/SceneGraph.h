@@ -112,18 +112,24 @@ namespace proto
                 {
                     if (index.matches(entry.second.get()))
                     {
-                        index.actors.push_back(entry.first);
+                        index.actors.push_back(entry.second.get());
                     }
                 }
-                std::sort(index.actors.begin(), index.actors.end());
+                std::sort(index.actors.begin(),
+                          index.actors.end(),
+                          [](const Actor* a, const Actor* b)
+                          {
+                              return a->Id() < b->Id();
+                          });
                 found = queryIndices.emplace(type, std::move(index)).first;
             }
-            for (auto id : found->second.actors)
+            result.values.reserve(found->second.actors.size());
+            for (auto* actor : found->second.actors)
             {
-                if (!nodes.at(id)->pendingDestroy && (includeInactive || Active(id)) &&
-                    (!ancestor || IsWithin(id, ancestor)))
+                if (!actor->pendingDestroy && (includeInactive || ActiveNode(actor)) &&
+                    (!ancestor || WithinNode(actor, ancestor)))
                 {
-                    result.values.push_back(static_cast<T*>(nodes.at(id).get()));
+                    result.values.push_back(static_cast<T*>(actor));
                 }
             }
             return result;
@@ -142,16 +148,23 @@ namespace proto
             return nodes.size();
         }
 
+        uint64_t MeshRevision() const
+        {
+            return meshRevision;
+        }
+
+        uint64_t TransformVersion(ActorId id) const;
         static bool SelfTest();
 
     private:
 
+        friend class Actor;
         Actor& Adopt(ActorId parent, std::unique_ptr<Actor> actor);
 
         struct QueryIndex
         {
             std::function<bool(Actor*)> matches;
-            std::vector<ActorId> actors;
+            std::vector<Actor*> actors;
         };
 
         mutable std::map<std::type_index, QueryIndex> queryIndices;
@@ -159,5 +172,10 @@ namespace proto
         std::vector<ActorId> roots;
         std::vector<ActorId> pendingRemoval;
         ActorId nextId = 1;
+        uint64_t meshRevision = 0;
+        mutable uint64_t transformClock = 0;
+        const M4& ResolveWorld(const Actor* actor) const;
+        static bool ActiveNode(const Actor* actor);
+        static bool WithinNode(const Actor* actor, ActorId ancestor);
     };
 } // namespace proto

@@ -29,7 +29,11 @@ def analyze(path):
         raise ValueError(f"No complete samples: {path}")
     metrics = {}
     for key in ("draw_calls", "ui_calls", "prepare_cpu_ms", "render_cpu_ms", "instance_upload_bytes",
-                "static_upload_bytes", "source_mesh_bytes", "static_batch_bytes"):
+                "static_upload_bytes", "source_mesh_bytes", "static_batch_bytes", "ai_tick_cpu_ms", "ai_candidate_tests", "update_cpu_ms", "stream_cpu_ms",
+                "navigation_cpu_ms", "projectile_cpu_ms", "enemy_cpu_ms", "resident_cpu_ms",
+                "static_prepare_cpu_ms", "instance_prepare_cpu_ms", "ui_cpu_ms", "monitor_cpu_ms",
+                "previous_present_ms", "previous_swap_ms", "static_gpu_copy_bytes",
+                "static_reserved_bytes", "static_subdraws"):
         if key in rows[0]:
             values = [row[key] for row in rows]
             metrics[key] = dict(mean=mean(values), median=median(values),

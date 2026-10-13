@@ -5,6 +5,7 @@
 #include <functional>
 #include <filesystem>
 #include <deque>
+#include "Adventurer.h"
 
 namespace proto
 {
@@ -17,7 +18,9 @@ namespace proto
         BossDefeated,
         PlayerDeath,
         Birth,
-        Murder
+        Murder,
+        Damage,
+        AdventurerDeath
     };
 
     struct WorldEvent
@@ -40,6 +43,7 @@ namespace proto
         V3 home;
         BehaviorTree behavior{true};
         std::wstring DisplayName() const;
+        std::wstring Purpose() const;
         void Tick(float dt, float time, V3 player, const FarmingMap& map, bool threat);
     };
 
@@ -99,7 +103,23 @@ namespace proto
         std::array<bool, RegionCount> bossDefeated{};
         int instance = -1, mapRevision = 0, hope = 0;
         int checkpoint = 0;
-        bool dialogOpen = false;
+        bool dialogOpen = false, inventoryOpen = false;
+        int selectedItem = -1;
+        std::wstring inventoryNotice;
+        std::array<int, 16> rewardMailbox{};
+        void GrantEquipment(int item);
+        void DeliverRewards();
+        static bool RpgTest();
+        bool EquipItem(int index);
+        bool DropItem(int index);
+        bool UnequipItem(int slot);
+        bool HitAdventurer(ActorId id, float damage, ActorId source) override;
+        void HitPlayer(float damage, ActorId source) override;
+        void UpdateAdventurers(float dt);
+        void PopulateAdventurers();
+        bool autonomousEnabled = true;
+        uint64_t aiTicks = 0, aiCandidates = 0;
+        double aiMilliseconds = 0;
         std::wstring speaker, dialogue;
         std::vector<std::wstring> choices;
 
@@ -116,6 +136,7 @@ namespace proto
 
         void UpdateScenario(float dt) override;
         void Defeat(EnemyActor& enemy) override;
+        void DefeatBy(EnemyActor& enemy, ActorId source) override;
 
     private:
 
@@ -127,7 +148,8 @@ namespace proto
         std::filesystem::path savePath;
         std::deque<WorldEvent> events;
         uint64_t nextEvent = 1;
-        std::array<std::array<uint64_t, 8>, RegionCount> eventCounts{};
+        std::array<std::array<uint64_t, 10>, RegionCount> eventCounts{};
+        float aiTimer = 0, npcTimer = 0;
         void Populate();
         void Show(const std::wstring& name,
                   const std::wstring& text,

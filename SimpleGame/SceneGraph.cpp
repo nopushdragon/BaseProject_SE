@@ -4,9 +4,9 @@
 
 namespace proto
 {
-    bool SceneGraph::IsWithin(ActorId id, ActorId ancestor) const
+    bool SceneGraph::WithinNode(const Actor* node, ActorId ancestor)
     {
-        for (const Actor* node = Find(id); node; node = Find(node->Parent()))
+        for (; node && !node->pendingDestroy; node = node->parentActor)
         {
             if (node->Id() == ancestor)
             {
@@ -14,6 +14,11 @@ namespace proto
             }
         }
         return false;
+    }
+
+    bool SceneGraph::IsWithin(ActorId id, ActorId ancestor) const
+    {
+        return WithinNode(Find(id), ancestor);
     }
 
     Actor* SceneGraph::Find(ActorId id)
@@ -28,27 +33,85 @@ namespace proto
         return it == nodes.end() || it->second->pendingDestroy ? nullptr : it->second.get();
     }
 
+    bool SceneGraph::ActiveNode(const Actor* node)
+    {
+        if (!node)
+        {
+            return false;
+        }
+        for (; node; node = node->parentActor)
+        {
+            if (node->pendingDestroy || !node->active)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool SceneGraph::Active(ActorId id) const
     {
-        const Actor* node = Find(id);
-        return node && node->active && (!node->Parent() || Active(node->Parent()));
+        return ActiveNode(Find(id));
     }
 
     bool SceneGraph::Visible(ActorId id) const
     {
-        const Actor* node = Find(id);
-        return node && Active(id) && node->visible && (!node->Parent() || Visible(node->Parent()));
+        const auto* node = Find(id);
+        if (!node)
+        {
+            return false;
+        }
+        for (; node; node = node->parentActor)
+        {
+            if (node->pendingDestroy || !node->active || !node->visible)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    const M4& SceneGraph::ResolveWorld(const Actor* node) const
+    {
+        const M4* parentWorld = node->parentActor ? &ResolveWorld(node->parentActor) : nullptr;
+        uint64_t parentVersion = node->parentActor ? node->parentActor->transformVersion : 0;
+        auto same = [](V3 a, V3 b)
+        {
+            return a.x == b.x && a.y == b.y && a.z == b.z;
+        };
+        // Public transforms are deliberately supported: direct edits are detected on every read.
+        if (!node->transformCached || !same(node->position, node->cachedPosition) ||
+            !same(node->scale, node->cachedScale) || node->rotationY != node->cachedRotation ||
+            node->parent != node->cachedParent || parentVersion != node->parentTransformVersion)
+        {
+            M4 local = LocalMatrix(*node);
+            node->cachedWorld = parentWorld ? Multiply(*parentWorld, local) : local;
+            node->cachedPosition = node->position;
+            node->cachedScale = node->scale;
+            node->cachedRotation = node->rotationY;
+            node->cachedParent = node->parent;
+            node->parentTransformVersion = parentVersion;
+            node->transformVersion = ++transformClock;
+            node->transformCached = true;
+        }
+        return node->cachedWorld;
     }
 
     M4 SceneGraph::WorldMatrix(ActorId id) const
     {
         const auto* node = Find(id);
+        return node ? ResolveWorld(node) : IdentityMatrix();
+    }
+
+    uint64_t SceneGraph::TransformVersion(ActorId id) const
+    {
+        const auto* node = Find(id);
         if (!node)
         {
-            return IdentityMatrix();
+            return 0;
         }
-        return Multiply(node->Parent() ? WorldMatrix(node->Parent()) : IdentityMatrix(),
-                        LocalMatrix(*node));
+        ResolveWorld(node);
+        return node->transformVersion;
     }
 
     bool SceneGraph::Reparent(ActorId id, ActorId parent, bool keepWorldPosition)
@@ -88,6 +151,7 @@ namespace proto
             roots.erase(std::remove(roots.begin(), roots.end(), id), roots.end());
         }
         node->parent = parent;
+        node->parentActor = Find(parent);
         if (parent)
         {
             nodes.at(parent)->children.push_back(id);
@@ -97,6 +161,10 @@ namespace proto
             roots.push_back(id);
         }
         node->position = local;
+        if (dynamic_cast<MeshActor*>(node) || !node->children.empty())
+        {
+            ++meshRevision;
+        }
         return true;
     }
 
@@ -111,6 +179,10 @@ namespace proto
         {
             Destroy(child);
         }
+        if (dynamic_cast<MeshActor*>(nodes.at(id).get()))
+        {
+            ++meshRevision;
+        }
         nodes.at(id)->pendingDestroy = true;
         pendingRemoval.push_back(id);
     }
@@ -120,6 +192,19 @@ namespace proto
         if (pendingRemoval.empty())
         {
             return;
+        }
+        // Remove pointer indices before reclaiming storage. Snapshot views retain the same
+        // documented lifetime: valid until FlushDestroyed, never beyond it.
+        for (auto& entry : queryIndices)
+        {
+            auto& actors = entry.second.actors;
+            actors.erase(std::remove_if(actors.begin(),
+                                        actors.end(),
+                                        [](const Actor* actor)
+                                        {
+                                            return actor->pendingDestroy;
+                                        }),
+                         actors.end());
         }
         for (auto id : pendingRemoval)
         {
@@ -141,17 +226,6 @@ namespace proto
             }
         }
         pendingRemoval.clear();
-        for (auto& entry : queryIndices)
-        {
-            auto& ids = entry.second.actors;
-            ids.erase(std::remove_if(ids.begin(),
-                                     ids.end(),
-                                     [&](ActorId id)
-                                     {
-                                         return !Find(id);
-                                     }),
-                      ids.end());
-        }
     }
 
     void SceneGraph::Visit(const std::function<void(const Actor&, const M4&)>& visitor) const
@@ -163,7 +237,7 @@ namespace proto
             {
                 return;
             }
-            M4 world = Multiply(parent, LocalMatrix(*actor));
+            const M4& world = ResolveWorld(actor);
             visitor(*actor, world);
             for (auto child : actor->children)
             {
@@ -187,6 +261,11 @@ namespace proto
         child.position = {1, 0, 0};
         V3 expected{10, 0, 18};
         bool ok = Dot(child.WorldPosition() - expected, child.WorldPosition() - expected) < .0001f;
+        auto stableVersion = child.WorldVersion();
+        ok = ok && stableVersion == child.WorldVersion();
+        parent.position.y = 3;
+        ok = ok && child.WorldPosition().y == 3 && child.WorldVersion() != stableVersion;
+        parent.position.y = 0;
         child.SetWorldPosition({12, 0, 20});
         ok = ok && std::abs(child.position.z - 1) < .001f;
         parent.visible = false;
@@ -252,8 +331,13 @@ proto::Actor& proto::SceneGraph::Adopt(ActorId parent, std::unique_ptr<Actor> ac
     }
     actor->id = nextId++;
     actor->parent = parent;
+    actor->parentActor = Find(parent);
     actor->scene = this;
     Actor& result = *actor;
+    if (dynamic_cast<MeshActor*>(&result))
+    {
+        ++meshRevision;
+    }
     nodes.emplace(result.Id(), std::move(actor));
     if (parent)
     {
@@ -267,7 +351,7 @@ proto::Actor& proto::SceneGraph::Adopt(ActorId parent, std::unique_ptr<Actor> ac
     {
         if (entry.second.matches(&result))
         {
-            entry.second.actors.push_back(result.Id());
+            entry.second.actors.push_back(&result);
         }
     }
     return result;

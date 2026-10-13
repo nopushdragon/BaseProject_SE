@@ -1,6 +1,6 @@
 # 확대 월드와 로컬 모니터
 
-작성: 2026-10-06. 갱신: 2026-10-12. 현재 여섯 지역 캠페인을 넓히고 실행 중인 월드를 브라우저에서 관측한다.
+작성: 2026-10-06. 갱신: 2026-10-13. 현재 여섯 지역 캠페인을 넓히고 실행 중인 월드를 브라우저에서 관측한다.
 
 ## 월드 구성
 
@@ -9,20 +9,20 @@
 | 마을 중심 간격 | 60m | 320m |
 | 월드 외곽 범위 | 약 368×42m | 1,920×288m |
 | 마을 안전 반경 | 12~15m | 44m |
-| NPC 인구 | 18명 | 54명, 마을당 9명 |
+| NPC 인구 | 18명 | 144명, 마을당 24명 |
 | 일반 몬스터 | 72마리 | 360마리, 지역당 60마리 |
 | 일반 몬스터 종류 / 스토리 보스 종류 | 24 / 6 | 24 / 6 |
 | 상주 지형 청크 | 최대 49 | 최대 49 유지 |
 
 외곽 범위에는 산악 경계와 통행 불가능한 지형도 포함된다. 실제 이동 가능한 면적과 같은 수치가 아니다. 각 마을에서 동서남북으로 100m 이상 떨어진 필드 지점까지 접근 가능하다. 다음 마을의 개방은 기존 메인 퀘스트·보스 토벌·보고 조건을 따른다.
 
-마을 중앙의 집과 시설을 유지하면서 외곽 주택을 추가했다. 마을별 총 건물 수는 11/14/17/17/20/23동이다. 불규칙한 마을 토양의 색 변화, 64m 폭의 지역 색상 혼합, 굽은 주도로와 퀘스트 샛길로 마을과 필드를 잇는다. 마을마다 남북의 들판과 서쪽 우회 탐험 공간이 있으며, 동쪽의 조사 지점과 던전 입구까지 필드가 이어진다.
+마을 중앙의 집과 시설을 유지하면서 외곽 주택을 추가했다. 마을별 총 건물 수는 15/17/19/21/23/25동이다. 불규칙한 마을 토양의 색 변화, 64m 폭의 지역 색상 혼합, 굽은 주도로와 퀘스트 샛길로 마을과 필드를 잇는다. 마을마다 남북의 들판과 서쪽 우회 탐험 공간이 있으며, 동쪽의 조사 지점과 던전 입구까지 필드가 이어진다.
 
 인접 지역 사이의 산악 능선은 월드 남북 경계까지 닿는다. 능선마다 약 10m 폭의 산길 하나만 통과할 수 있다. 메인 보고 전에는 해당 길에서 이동을 차단하고, 완료 후에는 양방향으로 이동한다. 검증에서는 산길의 열린 셀을 막은 뒤 BFS로 다음 마을에 도달할 수 없음을 확인한다. 보스 방만 별도 인스턴스이며 일반 필드 이동은 동일 월드에서 스트리밍한다.
 
 단서와 입구는 마을에서 각각 약 69m, 114m 떨어져 있다. 서브 퀘스트 물품은 반대편 약 68m 지점이다. 마을 간 직선 이동은 초기 이동 속도로 약 70초이며 전투·우회 시간은 별도다.
 
-추가 주민은 지역별 기존 스프라이트를 공유한다. 이번 인구 증가가 NPC 외형 54종을 뜻하지는 않는다. 일반 몬스터는 주도로에 12마리, 주변 야생 지역에 48마리를 분산한다. 자동 웨이브 재생성은 추가하지 않았으며 기존 성장·전리품·저장 규칙을 유지한다.
+생활 직업 의상 22종을 추가했으며 주민별 이름·목적·생활 동선을 갖는다. AI 모험가는 별도 36명이다. 일반 몬스터는 주도로에 12마리, 주변 야생 지역에 48마리를 분산한다. 자동 웨이브 재생성은 추가하지 않았으며 기존 성장·전리품·저장 규칙을 유지한다.
 
 ## 실행
 
@@ -45,7 +45,7 @@
 .\x64\Release\SimpleGame.exe --monitor-port 0
 ```
 
-기본 포트가 사용 중이면 콘솔에 이유를 남기고 게임은 계속 실행한다. 새 포트를 지정해 다시 실행하면 된다. 게임 종료 후에는 마지막 값과 연결 끊김을 표시하고, 같은 포트로 게임을 다시 열면 자동 재연결한다. 대화 중에는 일시 정지 상태를 표시한다. 사망 여부도 별도 안내한다.
+기본 포트가 사용 중이면 콘솔에 이유를 남기고 게임은 계속 실행한다. 새 포트를 지정해 다시 실행하면 된다. 게임 종료 후에는 마지막 값과 연결 끊김을 표시하고, 같은 포트로 게임을 다시 열면 자동 재연결한다. 대화/가방이 열리면 일시 정지 상태를 표시한다. 사망 여부도 별도 안내한다.
 
 서버는 IPv4 `127.0.0.1`에만 바인딩한다. 같은 PC의 `localhost` Host도 허용하지만 주소창에는 127.0.0.1 사용을 권장한다. 포트 변경을 제외한 제어 명령이나 쓰기 API는 제공하지 않는다. 일반 게임에만 켜지며 `--campaign-test`, 캡처, 레거시/렌더링 테스트에는 서버를 자동으로 열지 않는다.
 
@@ -63,9 +63,9 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 
 ### 사건 수집 범위
 
-`CampaignWorld::RecordEvent`로 게임 로직의 실제 전환 시점에 기록한다. 밀하와 물잠에서 처음 듣는 메인 의뢰의 소문은 각각 한 번만 추가된다. NPC가 스스로 소문을 전파하는 시뮬레이션은 아직 없다. `murder` 입력 종류와 표시/집계는 준비되어 있지만 NPC 피해·살인 게임 로직은 미구현이므로 일반 플레이에서 살인 이벤트는 발생하지 않는다. UI와 JSON의 `npcMurderGameplay: false`로 이 한계를 명시한다.
+`CampaignWorld::RecordEvent`로 게임 로직의 실제 전환 시점에 기록한다. 밀하와 물잠에서 처음 듣는 메인 의뢰의 소문은 각각 한 번만 추가된다. NPC가 스스로 소문을 전파하는 시뮬레이션은 아직 없다. `murder`는 플레이어/AI 모험가 사이의 실제 살해, `damage`는 이들의 실제 체력 감소, `adventurer_death`는 몬스터에 의한 AI 사망이다. 마을 주민은 공격 대상이 아니므로 `npcMurderGameplay: false`를 유지하고 `adventurerCombat: true`를 추가했다. 대시보드의 모험가 목록에서 성향·타깃·체력·스태미나·장비와 생존 여부를 확인한다.
 
-최근 200건을 메모리에 보관하며 세션 전체 종류별/마을별 누적 수는 별도로 유지한다. 게임을 다시 시작하면 사건 목록과 누적 수는 초기화된다. 기존 저장 파일에 과거 사건이 있는 것처럼 복원하지 않는다. 콘솔에는 `[EVENT]` ID·종류·마을·관련 Actor·게임 시간을 남긴다. 상세 문장은 JSON에 포함한다. 영구 사건 저장, 범죄/목격자 처리, 자율 소문 전파는 별도 확장 사항이다.
+최근 200건을 메모리에 보관하며 세션 전체 종류별/마을별 누적 수는 별도로 유지한다. 게임을 다시 시작하면 사건 목록과 누적 수는 초기화된다. 기존 저장 파일에 과거 사건이 있는 것처럼 복원하지 않는다. 콘솔에는 `[EVENT]` ID·종류·마을·관련 Actor·게임 시간을 남긴다. 상세 문장은 JSON에 포함한다. 영구 사건 저장, 목격자/범죄 평판 처리, 자율 소문 전파는 별도 확장 사항이다.
 
 ## JSON 수신 규약 v2
 
@@ -82,19 +82,20 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 |---|---|
 | ready, schemaVersion, sequence, sampledAtUnixMs, processId, sessionId | 준비 상태, 버전, 순서, 시각, 프로세스/세션 |
 | seed, simulationSeconds, paused, instance, hope | 월드 시드, 시뮬레이션 시간, 대화 정지, 던전 번호(-1=필드), 희망 |
-| player | position, region, location, level, hp, maxHp, dead |
-| counts | npcs, npcsActive, monsters, spawnedBosses, enemiesActive, enemiesSimulating |
-| performance | fps, drawCalls, prepareMs, loadedChunks, cachedChunks |
+| player | position, region, location, level, hp, maxHp, stamina, maxStamina, inventoryItems, dead |
+| counts | adventurers, adventurersAlive, npcs, npcsActive, monsters, spawnedBosses, enemiesActive, enemiesSimulating |
+| performance | fps, drawCalls, prepareMs, loadedChunks, cachedChunks, aiTickMs, aiCandidates |
 | world | width, depth, regionSpacing, townRadius |
 | regions[] | id, name, mood, settlementType, ethos, situation, rumorsHeard, murdersRecorded, field, position, gate, unlocked, mainStage, mainQuest, sideStage, sideQuest, bossDefeated, bossName, npcs, npcsActive, monsters, spawnedBosses, enemiesActive |
-| npcs[] | id(문자열), name, region, role, active, simulating, behavior, facing, health, position, home |
+| npcs[] | id(문자열), name, region, role, purpose, active, simulating, behavior, facing, health, position, home |
 | enemies[] | id(문자열), region, boss, active, simulating, name, hp, maxHp, behavior, facing, moving, returningHome, restSeconds, position, home, patrolTarget(null 또는 좌표) |
-| eventMonitoring | scope(session), capacity(200), total, dropped, npcMurderGameplay(false), rumorSource(story_dialogue) |
+| adventurers[] | id, name, region, concept, behavior, targetId, hp, maxHp, stamina, active, dead, position, equipment[4] |
+| eventMonitoring | scope(session), capacity(200), total, dropped, npcMurderGameplay(false), adventurerCombat(true), rumorSource(story_dialogue) |
 | events[] | id(문자열), time(게임 초), kind, region, actorId(문자열), subjectId(문자열), title, detail |
 
 `position`/`home`/`gate`는 `{x,y,z}`이며 마지막 지역의 `gate`는 null이다. Actor ID는 JavaScript 정수 정밀도 손실을 피하도록 문자열로 제공한다. JSON 문자열의 제어 문자·따옴표·역슬래시를 escape하고 한글은 UTF-8로 전달한다.
 
-`active`는 부모를 포함한 SceneGraph 활성 상태이고, `simulating`은 현재 AI를 갱신할 수 있는 상태다. 던전 진입 중에는 필드 NPC·몬스터가 남아 있지만 비활성이다. 대화 중에는 활성 개체도 시뮬레이션이 정지한다. 일반 적은 플레이어와 90m 초과 시 이동 AI를 쉬며 idle로 전환하고 마지막 시선을 보존한다. NPC 행동값은 비활성 동안 마지막 값이다. 전체 몬스터 수는 생존 일반 적만 세며, 보스는 별도 집계한다. 아직 방문하지 않은 던전의 보스는 생성 수에 포함되지 않는다. 보스 토벌 여부는 마을 상태에 항상 포함된다.
+`active`는 부모를 포함한 SceneGraph 활성 상태이고, `simulating`은 현재 AI를 갱신할 수 있는 상태다. 던전 진입 중에는 필드 NPC·몬스터가 남아 있지만 비활성이다. 대화 중에는 활성 개체도 시뮬레이션이 정지한다. 일반 적은 플레이어와 90m 초과이며 주변 AI 모험가도 없을 때 이동 AI를 쉬며 idle로 전환하고 마지막 시선을 보존한다. NPC 행동값은 비활성 동안 마지막 값이다. 전체 몬스터 수는 생존 일반 적만 세며, 보스는 별도 집계한다. 아직 방문하지 않은 던전의 보스는 생성 수에 포함되지 않는다. 보스 토벌 여부는 마을 상태에 항상 포함된다.
 
 메인 단계: 0 의뢰 전, 1 현장 조사, 2 발견 보고, 3 보스 토벌, 4 승리 보고, 5 완료.
 서브 단계: 0 의뢰 전, 1 수색, 2 전달/선택, 3 완료.
@@ -102,7 +103,7 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 행동값: idle, resolve_attack, attack, chase, return_home, flee, talk, patrol, work.
 방향값: 0 남, 1 남동, 2 동, 3 북동, 4 북, 5 북서, 6 서, 7 남서.
 
-사건 종류: session, quest, rumor, monster_defeated, boss_defeated, player_death, birth, murder.
+사건 종류: session, quest, rumor, monster_defeated, boss_defeated, player_death, birth, murder, damage, adventurer_death.
 
 ## 몬스터 주변 행동
 
@@ -119,7 +120,7 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 - CampaignData: 위치·반경·산길·샛길 함수와 한 번 생성한 건물 배치를 공유한다.
 - FarmingMap: 캠페인 내비게이션을 961×145 직사각형으로 저장한다. 장애물 약 136KiB, int 거리장 약 544KiB. 던전과 기존 파밍 모드는 41×41 유지.
 - GameplayUpdate: 전투 거리장은 48셀 이내로 BFS 방문을 제한한다. 거리 벡터 초기화는 아직 전체 셀 크기이며, 무한 확장 시 청크 단위 내비게이션이 필요하다.
-- CampaignWorld: NPC 위협 검사에서 적의 월드 좌표를 프레임당 한 번 모아 재사용한다. 원거리 적은 움직임·경로 계산을 생략한다.
+- CampaignWorld: NPC 위협 검사는 10Hz로 지역별 적 좌표를 모아 재사용한다. 모험가는 16m 공간 격자의 주변 후보를 10Hz로 확인한다. 원거리 적은 움직임·경로 계산을 생략한다.
 - Renderer: 청크 49개, 비활성 청크 캐시 최대 128개/128MiB, 정적 배치·스프라이트 인스턴싱을 유지한다. 메시를 전체 월드 크기만큼 미리 만들지 않는다.
 - CampaignMonitoring: 메인 스레드에서 숫자와 문자열만 읽어 JSON 스냅샷을 만든다.
 - MonitorServer: 별도 네트워크 스레드는 mutex로 보호된 완성 문자열만 복사한다. Actor 포인터나 OpenGL 객체를 읽지 않는다. 제한된 경로와 GET만 제공하고 CORS는 허용하지 않는다. 수신/송신 타임아웃과 크기 제한으로 지연 클라이언트가 게임을 막지 않게 한다.

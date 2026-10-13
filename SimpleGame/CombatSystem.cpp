@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "GameplayWorld.h"
 #include "CampaignData.h"
+#include "Adventurer.h"
 
 namespace proto
 {
@@ -67,98 +68,214 @@ namespace proto
 
     void GameplayWorld::UpdateProjectiles(float dt)
     {
+        CpuSample sample(performance.projectilesMs);
         auto enemies = scene->Query<EnemyActor>(root);
         shotTimer = std::max(0.f, shotTimer - dt);
-        if (Player().autoFire && shotTimer <= 0)
+        if ((Player().autoFire || Player().attacking) && shotTimer <= 0 && Player().dashTime <= 0)
         {
-            if (auto* target = Target())
+            EnemyActor* target = Player().autoFire ? Target() : nullptr;
+            if (target || Player().attacking)
             {
-                V3 direction = Unit(target->WorldPosition() - Player().WorldPosition());
-                scene->Spawn<ProjectileActor>(
-                    root, Player().WorldPosition(), direction, Range, Damage(), target->Id());
+                V3 direction = target ? Unit(target->WorldPosition() - Player().WorldPosition())
+                                      : Player().aim;
+                auto& bolt = scene->Spawn<ProjectileActor>(root,
+                                                           Player().WorldPosition(),
+                                                           direction,
+                                                           Range,
+                                                           Damage(),
+                                                           target ? target->Id() : 0);
+                bolt.owner = Player().Id();
                 shotTimer = ShotInterval();
                 Player().shotVisual = .24f;
                 Player().facing = Direction(direction.x, direction.z);
                 ++Player().shotsFired;
             }
         }
-        auto projectiles = scene->Query<ProjectileActor>(root);
-        for (auto it = projectiles.begin(); it != projectiles.end();)
+        auto bolts = scene->Query<ProjectileActor>(root);
+        if (bolts.empty())
         {
-            EnemyActor* target = nullptr;
-            for (auto& e : enemies)
+            return;
+        }
+
+        struct Collider
+        {
+            Actor* actor;
+            V3 position;
+            float radius;
+            int kind, x, z, next;
+        };
+
+        static thread_local std::vector<Collider> colliders;
+        static thread_local std::array<int, 1024> heads;
+        colliders.clear();
+        colliders.reserve(512);
+        heads.fill(-1);
+        auto bucket = [](int x, int z)
+        {
+            return (uint32_t(x) * 73856093u ^ uint32_t(z) * 19349663u) & 1023u;
+        };
+        auto insert = [&](Actor& actor, float radius, int kind)
+        {
+            V3 p = actor.WorldPosition();
+            int x = int(std::floor(p.x / 4)), z = int(std::floor(p.z / 4));
+            auto key = bucket(x, z);
+            colliders.push_back({&actor, p, radius, kind, x, z, heads[key]});
+            heads[key] = int(colliders.size()) - 1;
+        };
+        for (auto& e : enemies)
+        {
+            if (e.hp > 0)
             {
-                if (e.Id() == it->target && e.hp > 0)
+                insert(e, e.boss ? 1.05f : .55f, 0);
+            }
+        }
+        for (auto& a : scene->Query<Adventurer>(root))
+        {
+            if (!a.Dead())
+            {
+                insert(a, .5f, 1);
+            }
+        }
+        if (!Player().dead)
+        {
+            insert(Player(), .45f, 2);
+        }
+        for (auto& bolt : bolts)
+        {
+            if (bolt.target)
+            {
+                if (auto* e = dynamic_cast<EnemyActor*>(scene->Find(bolt.target)); e && e->hp > 0)
                 {
-                    target = &e;
-                    break;
+                    bolt.direction = Unit(e->WorldPosition() - bolt.WorldPosition());
                 }
             }
-            if (target)
+            float step = std::min(14.f * dt, bolt.remaining);
+            V3 old = bolt.WorldPosition(), next = old + bolt.direction * step, segment = next - old;
+            bolt.remaining -= step;
+            float first = 2;
+            ActorId hitId = 0;
+            int hitOrder = INT_MAX;
+            auto candidate = [&](int index)
             {
-                it->direction = Unit(target->WorldPosition() - it->WorldPosition());
-            }
-            float step = std::min(14.f * dt, it->remaining);
-            V3 old = it->WorldPosition(), next = old + it->direction * step;
-            it->remaining -= step;
-            bool hit = false;
-            if (map->LineOfSight(old, next))
-            {
-                // Swept segment prevents fast bolts passing through an enemy between frames.
-                for (auto& e : enemies)
+                const auto& collider = colliders[index];
+                ActorId id = collider.actor->Id();
+                V3 p = collider.position;
+                float radius = collider.radius;
+                // Earlier bolts can kill a target; never use stale health from the broad phase.
+                if ((collider.kind == 0 && static_cast<EnemyActor*>(collider.actor)->hp <= 0) ||
+                    (collider.kind == 1 && static_cast<Adventurer*>(collider.actor)->Dead()) ||
+                    (collider.kind == 2 && (!bolt.owner || Player().dead)))
                 {
-                    if (e.hp <= 0)
+                    return;
+                }
+                if (id == bolt.owner || std::abs(p.x - old.x) > std::abs(segment.x) + radius ||
+                    std::abs(p.z - old.z) > std::abs(segment.z) + radius)
+                {
+                    return;
+                }
+                float denom = Dot(segment, segment);
+                float t = denom > 0 ? std::clamp(Dot(p - old, segment) / denom, 0.f, 1.f) : 0;
+                if (Distance(p, old + segment * t) < radius &&
+                    (t < first || (t == first && index < hitOrder)) &&
+                    map->LineOfSight(old, old + segment * t))
+                {
+                    first = t;
+                    hitId = id;
+                    hitOrder = index;
+                }
+            };
+            constexpr float padding = 1.05f;
+            int minX = int(std::floor((std::min(old.x, next.x) - padding) / 4)),
+                maxX = int(std::floor((std::max(old.x, next.x) + padding) / 4)),
+                minZ = int(std::floor((std::min(old.z, next.z) - padding) / 4)),
+                maxZ = int(std::floor((std::max(old.z, next.z) + padding) / 4));
+            for (int z = minZ; z <= maxZ; ++z)
+            {
+                for (int x = minX; x <= maxX; ++x)
+                {
+                    for (int index = heads[bucket(x, z)]; index >= 0; index = colliders[index].next)
                     {
-                        continue;
-                    }
-                    V3 segment = next - old;
-                    float denom = Dot(segment, segment);
-                    float t =
-                        denom > 0
-                            ? std::clamp(Dot(e.WorldPosition() - old, segment) / denom, 0.f, 1.f)
-                            : 0;
-                    if (Distance(e.WorldPosition(), old + segment * t) < (e.boss ? 1.05f : .55f))
-                    {
-                        e.hp -= it->damage;
-                        e.flash = .12f;
-                        if (e.hp <= 0)
+                        if (colliders[index].x == x && colliders[index].z == z)
                         {
-                            Defeat(e);
+                            candidate(index);
                         }
-                        hit = true;
-                        break;
                     }
                 }
             }
-            else
+            if (hitId)
             {
-                hit = true;
+                if (auto* e = dynamic_cast<EnemyActor*>(scene->Find(hitId)))
+                {
+                    e->hp -= bolt.damage;
+                    e->flash = .12f;
+                    if (e->hp <= 0)
+                    {
+                        DefeatBy(*e, bolt.owner);
+                    }
+                }
+                else if (hitId == Player().Id())
+                {
+                    HitPlayer(bolt.damage, bolt.owner);
+                }
+                else
+                {
+                    HitAdventurer(hitId, bolt.damage, bolt.owner);
+                }
             }
-            it->SetWorldPosition(next);
-            if (hit || it->remaining <= 0)
+            bolt.SetWorldPosition(next);
+            if (hitId || bolt.remaining <= 0 || !map->LineOfSight(old, next))
             {
-                scene->Destroy(it->Id());
-                ++it;
-            }
-            else
-            {
-                ++it;
+                scene->Destroy(bolt.Id());
             }
         }
     }
 
     void GameplayWorld::UpdateEnemies(float dt)
     {
+        CpuSample sample(performance.enemiesMs);
         auto enemies = scene->Query<EnemyActor>(root);
+
+        struct Opponent
+        {
+            ActorId id;
+            V3 p;
+        };
+
+        std::array<std::vector<Opponent>, 6> regionalOpponents;
+        for (const auto& a : scene->Query<Adventurer>(root))
+        {
+            if (!a.Dead())
+            {
+                regionalOpponents[a.region].push_back({a.Id(), a.WorldPosition()});
+            }
+        }
+        const V3 playerPosition = Player().WorldPosition();
         for (auto& e : enemies)
         {
+            const V3 enemyPosition = e.WorldPosition();
             e.moving = false;
             e.dormant = false;
             e.facingHold = std::max(0.f, e.facingHold - dt);
             e.routeRetry = std::max(0.f, e.routeRetry - dt);
             e.flash = std::max(0.f, e.flash - dt);
             e.cooldown = std::max(0.f, e.cooldown - dt);
-            float distance = Distance(e.WorldPosition(), Player().WorldPosition());
+            V3 foePosition = playerPosition;
+            ActorId foeId = Player().Id();
+            float distance = Distance(enemyPosition, foePosition);
+            if (e.species >= 0 && !e.boss)
+            {
+                for (const auto& other : regionalOpponents[e.species / 4])
+                {
+                    float d = Distance(enemyPosition, other.p);
+                    if (d < std::min(distance, 16.f) &&
+                        map->LineOfSight(enemyPosition, other.p, .36f))
+                    {
+                        distance = d;
+                        foePosition = other.p;
+                        foeId = other.id;
+                    }
+                }
+            }
             bool authored = e.species >= 0;
             // Distant ecology stays resident but does not run movement/pathfinding each frame.
             if (authored && !e.boss && distance > 90.f)
@@ -174,15 +291,13 @@ namespace proto
             context.threat = distance <= (e.boss ? 23.f : 19.f);
             if (authored && !e.boss)
             {
-                float homeDistance = Distance(e.WorldPosition(), e.home);
-                bool safeTown = Distance(Player().WorldPosition(), TownPosition(e.species / 4)) <
-                                TownSafeRadius;
-                bool detected =
-                    !safeTown && distance < (e.alerted ? 22.f : 18.f) &&
-                    Distance(Player().WorldPosition(), e.home) < (e.alerted ? 17.f : 15.f);
+                float homeDistance = Distance(enemyPosition, e.home);
+                bool safeTown = Distance(foePosition, TownPosition(e.species / 4)) < TownSafeRadius;
+                bool detected = !safeTown && distance < (e.alerted ? 22.f : 18.f) &&
+                                Distance(foePosition, e.home) < (e.alerted ? 17.f : 15.f);
                 if (detected && !e.alerted)
                 {
-                    detected = map->LineOfSight(e.WorldPosition(), Player().WorldPosition(), .36f);
+                    detected = map->LineOfSight(enemyPosition, foePosition, .36f);
                 }
                 if (homeDistance > 12 || (e.alerted && !detected))
                 {
@@ -218,8 +333,8 @@ namespace proto
                             V3 target =
                                 e.home + V3{std::sin(angle) * radius, 0, std::cos(angle) * radius};
                             if (map->CanStand(target, .36f) &&
-                                map->LineOfSight(e.WorldPosition(), target, .36f) &&
-                                Distance(e.WorldPosition(), target) > .8f)
+                                map->LineOfSight(enemyPosition, target, .36f) &&
+                                Distance(enemyPosition, target) > .8f)
                             {
                                 e.patrolTarget = target;
                                 e.patrolActive = true;
@@ -270,10 +385,18 @@ namespace proto
                 if (e.windup == 0)
                 {
                     float radius = authored ? e.attackRadius : (e.boss ? 3.6f : 1.5f);
-                    if (Distance(Player().WorldPosition(), e.strikePosition) < radius &&
-                        map->LineOfSight(e.WorldPosition(), Player().WorldPosition()))
+                    if (Distance(foePosition, e.strikePosition) < radius &&
+                        map->LineOfSight(enemyPosition, foePosition))
                     {
-                        Hurt(authored ? e.attackDamage : (e.boss ? 24.f : 9.f));
+                        float amount = authored ? e.attackDamage : (e.boss ? 24.f : 9.f);
+                        if (foeId == Player().Id())
+                        {
+                            HitPlayer(amount, e.Id());
+                        }
+                        else
+                        {
+                            HitAdventurer(foeId, amount, e.Id());
+                        }
                     }
                     e.cooldown = e.boss ? (e.hp < e.maxHp * .5f ? 1.55f : 2.35f) : 1.25f;
                 }
@@ -304,18 +427,17 @@ namespace proto
             if (behavior == BtAction::Attack)
             {
                 e.windup = e.boss ? 1.10f : .48f;
-                e.strikePosition =
-                    e.boss && distance < 4.f ? e.WorldPosition() : Player().WorldPosition();
+                e.strikePosition = e.boss && distance < 4.f ? e.WorldPosition() : foePosition;
                 continue;
             }
             if (distance < .9f)
             {
                 continue;
             }
-            V3 destination = Player().WorldPosition();
-            if (!map->LineOfSight(e.WorldPosition(), Player().WorldPosition(), .36f))
+            V3 destination = foePosition;
+            if (foeId == Player().Id() && !map->LineOfSight(enemyPosition, foePosition, .36f))
             {
-                int cell = map->Cell(e.WorldPosition().x, e.WorldPosition().z);
+                int cell = map->Cell(enemyPosition.x, enemyPosition.z);
                 if (cell < 0)
                 {
                     continue;
@@ -335,7 +457,7 @@ namespace proto
                     }
                 }
                 destination = map->Center(best);
-                if (!map->LineOfSight(e.WorldPosition(), destination, .36f))
+                if (!map->LineOfSight(enemyPosition, destination, .36f))
                 {
                     destination = map->Center(cell);
                 }

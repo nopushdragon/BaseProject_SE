@@ -20,6 +20,7 @@ but WITHOUT ANY WARRANTY.
 #include <iomanip>
 #include <sstream>
 #include <limits>
+#include <Windows.h>
 
 namespace
 {
@@ -29,6 +30,7 @@ namespace
     bool runtimeFailed = false;
     using Clock = std::chrono::steady_clock;
     Clock::time_point previous;
+    Clock::time_point nextTick;
 
     void Display()
     {
@@ -40,9 +42,19 @@ namespace
             static uint64_t minDraws = std::numeric_limits<uint64_t>::max();
             static uint64_t maxDraws = 0;
 
+            static auto lastPresented = Clock::now();
+            static std::vector<double> intervals;
             renderer->Draw();
+            auto swapStarted = Clock::now();
             glutSwapBuffers();
-            renderer->MonitorPresentedFrame();
+            auto presented = Clock::now();
+            double interval =
+                std::chrono::duration<double, std::milli>(presented - lastPresented).count();
+            renderer->MonitorPresentedFrame(
+                interval,
+                std::chrono::duration<double, std::milli>(presented - swapStarted).count());
+            intervals.push_back(interval);
+            lastPresented = presented;
 
             const auto now = Clock::now();
             const auto draws = renderer->DrawCalls();
@@ -61,7 +73,11 @@ namespace
                     << " | frame_ms=" << elapsed * 1000.0 / frames << " | glDraw/frame=" << draws
                     << " (avg=" << double(totalDraws) / frames << ", min=" << minDraws
                     << ", max=" << maxDraws << ")";
+                std::sort(intervals.begin(), intervals.end());
+                log << " | frame_p95_ms=" << intervals[size_t((intervals.size() - 1) * .95)]
+                    << " | frame_max_ms=" << intervals.back();
                 renderer->LogPerformance(log.str());
+                intervals.clear();
                 sampleStart = now;
                 frames = totalDraws = maxDraws = 0;
                 minDraws = std::numeric_limits<uint64_t>::max();
@@ -77,6 +93,14 @@ namespace
 
         if (renderer)
         {
+            if (GetForegroundWindow() != GetActiveWindow())
+            {
+                std::fill(std::begin(keys), std::end(keys), false);
+                std::fill(std::begin(arrows), std::end(arrows), false);
+                renderer->CancelInput();
+            }
+            renderer->SprintButton((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 &&
+                                   GetForegroundWindow() == GetActiveWindow());
             renderer->Update(dt,
                              float(keys['d'] || arrows[1]) - float(keys['a'] || arrows[0]),
                              float(keys['s'] || arrows[3]) - float(keys['w'] || arrows[2]));
@@ -95,7 +119,15 @@ namespace
             renderer->UpdateMonitoring();
         }
         glutPostRedisplay();
-        glutTimerFunc(16, Tick, 0);
+        // Schedule against a fixed presentation cadence; simulation work must not add to 16ms.
+        nextTick += std::chrono::microseconds(16667);
+        const auto finished = Clock::now();
+        if (nextTick <= finished)
+        {
+            nextTick = finished + std::chrono::milliseconds(1);
+        }
+        auto delay = std::chrono::duration<double, std::milli>(nextTick - finished).count();
+        glutTimerFunc(static_cast<unsigned int>(std::max(1.0, std::ceil(delay))), Tick, 0);
     }
 
     void Resize(int w, int h)
@@ -188,6 +220,10 @@ namespace
     {
         if (state == GLUT_LEFT)
         {
+            if (renderer)
+            {
+                renderer->CancelInput();
+            }
             for (auto& k : keys)
             {
                 k = false;
@@ -207,14 +243,18 @@ int main(int argc, char** argv)
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
          newGame = false;
     uint32_t seed = 911;
-    std::string capture;
+    std::string capture, performanceCapture;
 
     unsigned short monitorPort = 8765;
     for (int i = 1; i < argc; ++i)
     {
         std::string arg = argv[i];
 
-        if (arg == "--campaign-test")
+        if (arg == "--perf-test" && i + 1 < argc)
+        {
+            performanceCapture = argv[++i];
+        }
+        else if (arg == "--campaign-test")
         {
             campaignTest = true;
         }
@@ -301,7 +341,7 @@ int main(int argc, char** argv)
             std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
                          "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
                          "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
-                         "0..65535]\n";
+                         "0..65535] [--perf-test output.csv]\n";
 
             return 2;
         }
@@ -314,7 +354,7 @@ int main(int argc, char** argv)
     glutInitContextProfile(GLUT_COMPATIBILITY_PROFILE);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
     glutInitWindowSize(1600, 900);
-    glutInitWindowPosition(80, 60);
+    glutInitWindowPosition(hidden ? -32000 : 80, hidden ? -32000 : 60);
     int window = glutCreateWindow(village || selfTest || gallery
                                       ? "The Last Lantern | Jaeul - rendering prototype"
                                       : "The Last Lantern | The Lantern Road");
@@ -347,7 +387,8 @@ int main(int argc, char** argv)
                                           !(village || selfTest || gallery),
                                           seed,
                                           campaignMode,
-                                          campaignMode && !campaignTest && capture.empty(),
+                                          campaignMode && !campaignTest && capture.empty() &&
+                                              performanceCapture.empty(),
                                           newGame);
 
     if (!renderer->IsInitialized())
@@ -364,6 +405,14 @@ int main(int argc, char** argv)
     }
 
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
+
+    if (!performanceCapture.empty())
+    {
+        bool ok = renderer->PerformanceTest(performanceCapture);
+        renderer.reset();
+        glutDestroyWindow(window);
+        return ok ? 0 : 1;
+    }
 
     if (selfTest || levelTest || playTest || campaignTest || !capture.empty())
     {
@@ -426,9 +475,33 @@ int main(int argc, char** argv)
     glutMouseFunc(
         [](int button, int state, int x, int y)
         {
-            if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN && renderer)
+            if (renderer)
             {
-                renderer->Click(x, y);
+                renderer->Pointer(x, y);
+                if (button == GLUT_LEFT_BUTTON)
+                {
+                    renderer->AttackButton(state == GLUT_DOWN);
+                }
+                if (button == GLUT_RIGHT_BUTTON && state == GLUT_DOWN)
+                {
+                    renderer->Command('e');
+                }
+            }
+        });
+    glutMotionFunc(
+        [](int x, int y)
+        {
+            if (renderer)
+            {
+                renderer->Pointer(x, y);
+            }
+        });
+    glutPassiveMotionFunc(
+        [](int x, int y)
+        {
+            if (renderer)
+            {
+                renderer->Pointer(x, y);
             }
         });
     glutDisplayFunc(Display);
@@ -441,6 +514,7 @@ int main(int argc, char** argv)
     glutEntryFunc(Entry);
     glutIgnoreKeyRepeat(1);
     previous = Clock::now();
+    nextTick = previous;
     glutTimerFunc(0, Tick, 0);
     glutMainLoop();
     renderer.reset();

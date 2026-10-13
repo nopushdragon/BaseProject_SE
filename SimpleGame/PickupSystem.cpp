@@ -16,8 +16,19 @@ namespace proto
         auto loot = scene->Query<LootActor>(root);
         for (auto it = loot.begin(); it != loot.end();)
         {
+            it->pickupDelay = std::max(0.f, it->pickupDelay - dt);
+            if (it->pickupDelay > 0)
+            {
+                ++it;
+                continue;
+            }
             float d = Distance(it->WorldPosition(), Player().WorldPosition());
             bool useful = it->kind != LootKind::Health || Player().hp < MaxHp();
+            if (it->kind == LootKind::Equipment &&
+                Player().inventory.Count() >= Inventory::Capacity)
+            {
+                useful = false;
+            }
             if (useful && d < MagnetRange() &&
                 map->LineOfSight(it->WorldPosition(), Player().WorldPosition()))
             {
@@ -44,6 +55,10 @@ namespace proto
                     Player().weapon += it->value;
                     notice = "WEAPON ENHANCED: +5 bolt damage per rank.";
                     noticeTime = 3;
+                }
+                if (it->kind == LootKind::Equipment)
+                {
+                    Player().inventory.Add(it->value);
                 }
                 scene->Destroy(it->Id());
                 ++it;

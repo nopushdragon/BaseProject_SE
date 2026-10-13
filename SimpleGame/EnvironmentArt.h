@@ -25,6 +25,8 @@ namespace proto
         static const EnvironmentArt& Get();
     };
 
+    RasterImage ReadAssetPng(const wchar_t* name);
+
     void HouseSprite(Geometry& geometry, V3 base, float width, int region, int variant);
     void GroundTile(Geometry& geometry, V3 center);
     bool EnvironmentArtTest();

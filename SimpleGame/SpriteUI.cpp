@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include "SpriteUI.h"
+#include "EnvironmentArt.h"
+#include "ItemSystem.h"
 #include <Windows.h>
 #include <stdexcept>
 #include <cstring>
@@ -38,60 +40,92 @@ void SpriteUI::ResetAtlas()
 {
     textCache.clear();
     penX = 0;
-    penY = 128;
+    penY = 256;
     lineHeight = 0;
     std::vector<unsigned char> data(2048 * 2048 * 4, 0);
-    auto pixel = [&](int x, int y, int r, int g, int b, int a)
+    static const auto skin = proto::ReadAssetPng(L"rpg-ui.png");
+    static const auto items = proto::ReadAssetPng(L"equipment-icons.png");
+    auto copyCell = [&](const proto::RasterImage& source, int cell, int dx, int dy, int size)
     {
-        size_t p = (y * 2048 + x) * 4;
-        data[p] = static_cast<unsigned char>(r);
-        data[p + 1] = static_cast<unsigned char>(g);
-        data[p + 2] = static_cast<unsigned char>(b);
-        data[p + 3] = static_cast<unsigned char>(a);
-    };
-    for (int y = 0; y < 64; ++y)
-    {
-        for (int x = 0; x < 64; ++x)
+        int left = cell % 4 * source.width / 4, right = (cell % 4 + 1) * source.width / 4;
+        int top = cell / 4 * source.height / 4, bottom = (cell / 4 + 1) * source.height / 4;
+        // Authored source rectangles: the generated atlas has uneven gutters, not exact cell edges.
+        if (&source == &skin)
         {
-            bool border = x < 3 || y < 3 || x > 60 || y > 60;
-            bool cut = (x < 5 || x > 58) && (y < 5 || y > 58);
-            pixel(x, y, border ? 115 : 19, border ? 100 : 28, border ? 69 : 28, cut ? 0 : 235);
-        }
-    }
-    pixel(65, 0, 255, 255, 255, 255);
-    for (int kind = 0; kind < 4; ++kind)
-    {
-        for (int y = 0; y < 32; ++y)
-        {
-            for (int x = 0; x < 32; ++x)
+            static const Rect rects[] = {{54, 64, 274, 260},
+                                         {388, 96, 206, 195},
+                                         {661, 96, 205, 195},
+                                         {928, 130, 280, 131},
+                                         {89, 405, 201, 177},
+                                         {410, 361, 143, 246},
+                                         {662, 398, 219, 190},
+                                         {1019, 367, 94, 237},
+                                         {61, 656, 238, 237},
+                                         {394, 688, 177, 164},
+                                         {704, 681, 129, 192},
+                                         {944, 727, 258, 109},
+                                         {60, 952, 249, 228},
+                                         {364, 951, 246, 229},
+                                         {704, 951, 159, 238},
+                                         {951, 939, 247, 253}};
+            const auto& r = rects[cell];
+            left = r.x;
+            top = r.y;
+            right = r.x + r.w;
+            bottom = r.y + r.h;
+            if (right > source.width || bottom > source.height)
             {
-                bool on = false;
-                if (kind == 0)
+                throw std::runtime_error("UI atlas manifest mismatch");
+            }
+        }
+        int x0 = right, y0 = bottom, x1 = left, y1 = top;
+        for (int y = top; y < bottom; ++y)
+        {
+            for (int x = left; x < right; ++x)
+            {
+                if (source.rgba[(y * source.width + x) * 4 + 3] > 128)
                 {
-                    on = ((x - 10) * (x - 10) + (y - 10) * (y - 10) < 49 ||
-                          (x - 22) * (x - 22) + (y - 10) * (y - 10) < 49 ||
-                          (y >= 11 && y < 28 && std::abs(x - 16) < (28 - y)));
-                }
-                if (kind == 1)
-                {
-                    on = std::abs(x - 16) + std::abs(y - 16) < 12;
-                }
-                if (kind == 2)
-                {
-                    on = (x > 4 && x < 28 && y > 5 && y < 23) ||
-                         (y >= 23 && y < 29 && x > 8 && x < 13);
-                }
-                if (kind == 3)
-                {
-                    on = (std::abs(x - 16) < 3 && y > 4 && y < 20) ||
-                         (x > 13 && x < 19 && y > 24 && y < 29);
-                }
-                if (on)
-                {
-                    pixel(96 + kind * 32 + x, y, 255, 255, 255, 255);
+                    x0 = std::min(x0, x);
+                    y0 = std::min(y0, y);
+                    x1 = std::max(x1, x);
+                    y1 = std::max(y1, y);
                 }
             }
         }
+        if (x1 < x0 || y1 < y0)
+        {
+            throw std::runtime_error("Empty UI sprite cell");
+        }
+        for (int y = 0; y < size; ++y)
+        {
+            for (int x = 0; x < size; ++x)
+            {
+                int sx = x0 + x * (x1 - x0 + 1) / size, sy = y0 + y * (y1 - y0 + 1) / size;
+                std::memcpy(&data[((dy + y) * 2048 + dx + x) * 4],
+                            &source.rgba[(sy * source.width + sx) * 4],
+                            4);
+            }
+        }
+    };
+    copyCell(skin, 0, 0, 0, 64);
+    // Solid fill sampled from the PNG's opaque centre; no runtime-drawn UI artwork.
+    size_t sample = ((skin.height / 8) * skin.width + skin.width / 8) * 4;
+    for (int k = 0; k < 3; ++k)
+    {
+        data[65 * 4 + k] = 255;
+    }
+    data[65 * 4 + 3] = skin.rgba[sample + 3];
+    for (int kind = 0; kind < 4; ++kind)
+    {
+        copyCell(skin, 4 + kind, 96 + kind * 32, 0, 32);
+    }
+    for (int id = 0; id < 16; ++id)
+    {
+        copyCell(skin, id, id * 64, 64, 64);
+    }
+    for (int id = 0; id < 16; ++id)
+    {
+        copyCell(items, id, id * 64, 128, 64);
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -134,6 +168,19 @@ void SpriteUI::Icon(int kind, float x, float y, float size, proto::V3 c)
     Quad({96 + kind * 32, 0, 32, 32}, x, y, size, size, c);
 }
 
+void SpriteUI::Widget(int id, float x, float y, float w, float h)
+{
+    Quad({id * 64, 64, 64, 64}, x, y, w, h, {1, 1, 1});
+}
+
+void SpriteUI::ItemIcon(int id, float x, float y, float size)
+{
+    if (const auto* item = proto::ItemDatabase::Get().Find(id))
+    {
+        Quad({item->icon * 64, 128, 64, 64}, x, y, size, size, {1, 1, 1});
+    }
+}
+
 void SpriteUI::Panel(float x, float y, float w, float h)
 {
     const float widths[] = {8, w - 16, 8}, heights[] = {8, h - 16, 8};
@@ -156,31 +203,31 @@ void SpriteUI::Panel(float x, float y, float w, float h)
     }
 }
 
-void SpriteUI::Text(
-    float x, float y, int width, int height, const std::wstring& text, int size, proto::V3 color)
+float SpriteUI::Nameplate(float centerX, float bottomY, const std::wstring& text, proto::V3 color)
+{
+    return Text(centerX - 160, bottomY - 32, 320, 32, text, 18, color, true);
+}
+
+float SpriteUI::Text(float x,
+                     float y,
+                     int width,
+                     int height,
+                     const std::wstring& text,
+                     int size,
+                     proto::V3 color,
+                     bool nameplate)
 {
     if (text.empty())
     {
-        return;
+        return 0;
     }
     width = std::clamp(width, 1, 1800);
     height = std::clamp(height, 1, 700);
     std::wstring key = std::to_wstring(width) + L"/" + std::to_wstring(height) + L"/" +
-                       std::to_wstring(size) + L"/" + text;
+                       std::to_wstring(size) + (nameplate ? L"/name/" : L"/body/") + text;
     auto found = textCache.find(key);
     if (found == textCache.end())
     {
-        if (penX + width + 2 > 2048)
-        {
-            penX = 0;
-            penY += lineHeight + 2;
-            lineHeight = 0;
-        }
-        if (penY + height + 2 > 2048)
-        {
-            Flush();
-            ResetAtlas();
-        }
         HDC dc = CreateCompatibleDC(nullptr);
         BITMAPINFO info = {};
         info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -200,7 +247,7 @@ void SpriteUI::Text(
                                  0,
                                  0,
                                  0,
-                                 FW_NORMAL,
+                                 nameplate ? FW_SEMIBOLD : FW_NORMAL,
                                  FALSE,
                                  FALSE,
                                  FALSE,
@@ -219,29 +266,109 @@ void SpriteUI::Text(
                   text.c_str(),
                   int(text.size()),
                   &rect,
-                  DT_LEFT | DT_TOP | DT_WORDBREAK | DT_NOPREFIX);
-        std::vector<unsigned char> rgba(size_t(width) * height * 4);
+                  (nameplate ? DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS
+                             : DT_LEFT | DT_TOP | DT_WORDBREAK) |
+                      DT_NOPREFIX);
+        // Pack actual ink, not the entire layout rectangle. Dialogue/name changes must not
+        // evict the 16MiB atlas and rerasterize every HUD string during combat.
         const auto* pixels = static_cast<unsigned char*>(bits);
-        for (size_t i = 0; i < rgba.size(); i += 4)
+        int left = width, top = height, right = -1, bottom = -1;
+        for (int y = 0; y < height; ++y)
         {
-            rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
-            rgba[i + 3] = pixels[i];
+            for (int x = 0; x < width; ++x)
+            {
+                if (pixels[(y * width + x) * 4])
+                {
+                    left = std::min(left, x);
+                    top = std::min(top, y);
+                    right = std::max(right, x);
+                    bottom = std::max(bottom, y);
+                }
+            }
+        }
+        if (right < left)
+        {
+            left = top = right = bottom = 0;
+        }
+        if (nameplate)
+        {
+            left = std::max(0, left - 2);
+            top = std::max(0, top - 2);
+            right = std::min(width - 1, right + 2);
+            bottom = std::min(height - 1, bottom + 2);
+        }
+        int inkWidth = right - left + 1, inkHeight = bottom - top + 1;
+        std::vector<unsigned char> rgba(size_t(inkWidth) * inkHeight * 4, 255);
+        for (int y = 0; y < inkHeight; ++y)
+        {
+            for (int x = 0; x < inkWidth; ++x)
+            {
+                unsigned ink = pixels[((y + top) * width + x + left) * 4];
+                unsigned coverage = ink;
+                if (nameplate)
+                {
+                    for (int dy = -2; dy <= 2; ++dy)
+                    {
+                        for (int dx = -2; dx <= 2; ++dx)
+                        {
+                            int px = x + left + dx, py = y + top + dy;
+                            if (dx * dx + dy * dy <= 5 && px >= 0 && py >= 0 && px < width &&
+                                py < height)
+                            {
+                                coverage =
+                                    std::max(coverage, unsigned(pixels[(py * width + px) * 4]));
+                            }
+                        }
+                    }
+                    unsigned color = coverage ? (ink * 255 + (coverage - ink) * 12) / coverage : 0;
+                    for (int channel = 0; channel < 3; ++channel)
+                    {
+                        rgba[(y * inkWidth + x) * 4 + channel] = static_cast<unsigned char>(color);
+                    }
+                }
+                rgba[(y * inkWidth + x) * 4 + 3] = static_cast<unsigned char>(coverage);
+            }
         }
         SelectObject(dc, oldFont);
         SelectObject(dc, old);
         DeleteObject(font);
         DeleteObject(bitmap);
         DeleteDC(dc);
-        Rect cell{penX, penY, width, height};
+        if (penX + inkWidth + 2 > 2048)
+        {
+            penX = 0;
+            penY += lineHeight + 2;
+            lineHeight = 0;
+        }
+        if (penY + inkHeight + 2 > 2048)
+        {
+            Flush();
+            ResetAtlas();
+        }
+        Rect cell{penX, penY, inkWidth, inkHeight};
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glTexSubImage2D(
-            GL_TEXTURE_2D, 0, penX, penY, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-        found = textCache.emplace(std::move(key), cell).first;
-        penX += width + 2;
-        lineHeight = std::max(lineHeight, height);
+        glTexSubImage2D(GL_TEXTURE_2D,
+                        0,
+                        penX,
+                        penY,
+                        inkWidth,
+                        inkHeight,
+                        GL_RGBA,
+                        GL_UNSIGNED_BYTE,
+                        rgba.data());
+        found = textCache.emplace(std::move(key), TextCell{cell, left, top}).first;
+        penX += inkWidth + 2;
+        lineHeight = std::max(lineHeight, inkHeight);
     }
-    Quad(found->second, x, y, float(width), float(height), color);
+    const auto& cell = found->second;
+    Quad(cell.image,
+         x + cell.offsetX,
+         y + cell.offsetY,
+         float(cell.image.w),
+         float(cell.image.h),
+         color);
+    return float(cell.image.w);
 }
 
 void SpriteUI::Flush()

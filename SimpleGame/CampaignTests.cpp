@@ -23,14 +23,14 @@ namespace proto
             for (int dir = 0; dir < 8; ++dir)
             {
                 int opaque = 0;
-                for (int y = 0; y < 48; ++y)
+                for (int y = 0; y < SpriteHeight; ++y)
                 {
-                    for (int x = 0; x < 32; ++x)
+                    for (int x = 0; x < SpriteWidth; ++x)
                     {
-                        size_t pixel =
-                            (((row % SpriteRows) * 48 + y) * (SpriteWidth * SpriteColumns) +
-                             (row / SpriteRows) * 256 + dir * 32 + x) *
-                            4;
+                        size_t pixel = (((row % SpriteRows) * SpriteHeight + y) *
+                                            (SpriteWidth * SpriteColumns) +
+                                        ((row / SpriteRows) * 8 + dir) * SpriteWidth + x) *
+                                       4;
                         opaque += spritePixels[pixel + 3] != 0;
                     }
                 }
@@ -41,6 +41,9 @@ namespace proto
               "all new eight-direction animation and prop cells are populated across atlas pages");
         // Reproduce the old no-player patrol/return oscillation on a controlled flat field.
         CampaignWorld ecology(911);
+        ecology.autonomousEnabled = false;
+        ecology.scene->DestroyAll<Adventurer>(ecology.Root());
+        ecology.scene->FlushDestroyed();
         ecology.scene->DestroyAll<EnemyActor>(ecology.Root());
         ecology.scene->FlushDestroyed();
         auto flat = std::make_shared<FarmingMap>(911);
@@ -120,7 +123,7 @@ namespace proto
         for (int r = 0; r < RegionCount; ++r)
         {
             const auto& houses = VillageBuildings(r);
-            const size_t coreCounts[] = {3, 4, 5, 3, 4, 5};
+            const size_t coreCounts[] = {7, 7, 7, 7, 7, 7};
             placementValid = placementValid && houses.size() == coreCounts[r] + 8 + r * 2;
             for (size_t i = 0; i < houses.size(); ++i)
             {
@@ -170,7 +173,7 @@ namespace proto
         }
         check(placementValid, "all town house counts, spacing and vegetation geometry clearance");
         check(populationValid,
-              "all 54 residents spawn on walkable terrain after house layout changes");
+              "all 144 residents spawn on walkable terrain after house layout changes");
         auto close = [&]()
         {
             while (world.dialogOpen)
@@ -355,6 +358,10 @@ namespace proto
               "event journal bounds memory while preserving counts and ordered IDs");
         std::ofstream("artifacts/monitor-event-fixture.json") << CampaignSnapshot(ecology, 1);
         CampaignWorld combat(911);
+        combat.autonomousEnabled = false;
+        combat.scene->DestroyAll<Adventurer>(combat.Root());
+        combat.scene->FlushDestroyed();
+        combat.Player().autoFire = true;
         combat.mainStage[0] = 3;
         combat.EnterDungeon(0);
         for (int step = 0; step < 4000 && !combat.bossDefeated[0] && !combat.Player().dead; ++step)
@@ -371,6 +378,10 @@ namespace proto
         check(combat.bossDefeated[0] && !combat.Player().dead,
               "first boss beatable with starting stats, movement and real projectiles");
         CampaignWorld journey(911);
+        journey.autonomousEnabled = false;
+        journey.scene->DestroyAll<Adventurer>(journey.Root());
+        journey.scene->FlushDestroyed();
+        journey.Player().autoFire = true;
         auto advanceDialogue = [&]()
         {
             while (journey.dialogOpen)

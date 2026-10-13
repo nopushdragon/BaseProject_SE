@@ -22,34 +22,16 @@ namespace proto
         home = TownPosition(r) + (role == 0   ? V3{-3, 0, 3}
                                   : role == 1 ? V3{3, 0, 4}
                                               : V3{0, 0, -3});
-        if (resident > 0)
+        if (role == 2)
         {
-            float a = resident * Pi / 3;
-            home = TownPosition(r) + V3{std::cos(a) * 27, 0, std::sin(a) * 27};
+            const auto& houses = VillageBuildings(r);
+            const auto& house = houses[resident % houses.size()];
+            home = TownPosition(r) + house.position +
+                   V3{float(resident / int(houses.size())) * 2, 0, house.depth * .5f + 4};
         }
         position = home;
-        frame = 32 + (region * 3 + role) * 6;
+        frame = role == 2 ? SpriteResidentFirst + resident * 6 : 32 + (region * 3 + role) * 6;
         tint = {1, 1, 1};
-    }
-
-    std::wstring TownNpc::DisplayName() const
-    {
-        if (role == 0)
-        {
-            return Regions()[region].giver;
-        }
-        if (role == 1)
-        {
-            return Regions()[region].sideNpc;
-        }
-        static const wchar_t* names[] = {L"화덕지기 누리",
-                                         L"곡창지기 범",
-                                         L"광부 태오",
-                                         L"약초꾼 온",
-                                         L"순례자 여울",
-                                         L"원정대원 솔"};
-        return resident ? std::wstring(names[region]) + L"의 동료 " + std::to_wstring(resident)
-                        : names[region];
     }
 
     void TownNpc::Tick(float dt, float time, V3 player, const FarmingMap& map, bool threat)
@@ -59,7 +41,8 @@ namespace proto
         c.threat = threat;
         c.timid = role == 1;
         c.playerNear = Distance(old, player) < 4;
-        c.walking = role == 2 || std::fmod(time + region * 3 + role * 5, 12.f) > 8;
+        c.walking = role == 2 ? std::fmod(time + region * 3 + resident * 1.7f, 18.f) < 7.f
+                              : std::fmod(time + region * 3 + role * 5, 12.f) > 8;
         auto action = behavior.Tick(c);
         V3 target = home;
         if (action == BtAction::Talk)
@@ -74,8 +57,9 @@ namespace proto
             }
             if (action == BtAction::Patrol)
             {
-                target =
-                    home + V3{std::sin(time * .3f + region) * 2, 0, std::cos(time * .25f) * 1.2f};
+                target = home + V3{std::sin(time * .3f + region + resident) * 2,
+                                   0,
+                                   std::cos(time * .25f + resident) * 1.2f};
             }
             V3 delta = target - old;
             if (Dot(delta, delta) > .04f)
@@ -89,8 +73,8 @@ namespace proto
             }
         }
         bool moving = Distance(old, WorldPosition()) > .001f;
-        frame =
-            32 + (region * 3 + role) * 6 + (moving ? 2 + int(time * 7) % 4 : int(time * 1.3f) % 2);
+        frame = (role == 2 ? SpriteResidentFirst + resident * 6 : 32 + (region * 3 + role) * 6) +
+                (moving ? 2 + int(time * 7) % 4 : int(time * 1.3f) % 2);
     }
 
     CampaignPoint::CampaignPoint(int r, int type, V3 p)
@@ -112,28 +96,37 @@ namespace proto
     {
         scene->DestroyAll<EnemyActor>(root);
         scene->FlushDestroyed();
+        Player().autoFire = false;
+        Player().paperDoll = true;
+        for (int id = 1; id <= 4; ++id)
+        {
+            Player().inventory.Add(id);
+        }
         overworldMap = std::make_shared<FarmingMap>(seed, true);
         map = overworldMap;
         Player().SetWorldPosition(map->start);
         overworld = scene->Spawn<Actor>(root, "Connected story world").Id();
         for (int r = 0; r < RegionCount; ++r)
         {
-            for (int role = 0; role < 3; ++role)
+            std::vector<V3> occupied;
+            for (int n = 0; n < ResidentsPerTown; ++n)
             {
-                scene->Spawn<TownNpc>(overworld, r, role);
-            }
-            for (int resident = 1; resident <= ResidentsPerTown - 3; ++resident)
-            {
-                auto& npc = scene->Spawn<TownNpc>(overworld, r, 2, resident);
+                auto& npc = scene->Spawn<TownNpc>(overworld, r, n < 2 ? n : 2, std::max(0, n - 2));
                 V3 desired = npc.home;
-                for (int offset = 0; offset < 100; ++offset)
+                for (int offset = 0; offset < 625; ++offset)
                 {
                     V3 p = offset == 0
                                ? desired
-                               : desired + V3{float(offset % 10 - 5), 0, float(offset / 10 - 5)};
-                    if (map->CanStand(p))
+                               : desired + V3{float(offset % 25 - 12), 0, float(offset / 25 - 12)};
+                    bool separated = true;
+                    for (V3 other : occupied)
+                    {
+                        separated = separated && Dot(p - other, p - other) > 2.25f;
+                    }
+                    if (separated && map->CanStand(p, .45f))
                     {
                         npc.home = npc.position = p;
+                        occupied.push_back(p);
                         break;
                     }
                 }
@@ -155,7 +148,10 @@ namespace proto
             Load();
         }
         Populate();
+        PopulateAdventurers();
         flow = map->Distances(Player().WorldPosition());
+        flowMap.reset();
+        flowVisited.clear();
         RecordEvent(WorldEventKind::Session,
                     Region(),
                     L"월드 관측 시작",
@@ -305,6 +301,8 @@ namespace proto
             else if (mainStage[r] == 4)
             {
                 mainStage[r] = 5;
+                GrantEquipment(ItemDatabase::Get().Reward(r, false));
+                GrantEquipment(ItemDatabase::Get().Reward(r, false));
                 RecordEvent(WorldEventKind::Quest, r, L"마을 문제 해결", d.conclusion, npc.Id());
                 ++hope;
                 GainXp(45 + r * 20);
@@ -336,6 +334,8 @@ namespace proto
                      [this, r](int option)
                      {
                          sideStage[r] = 3;
+                         GrantEquipment(ItemDatabase::Get().Reward(r, true));
+                         GrantEquipment(ItemDatabase::Get().Reward(r, true));
                          sideChoice[r] = option + 1;
                          RecordEvent(WorldEventKind::Quest,
                                      r,
@@ -355,12 +355,14 @@ namespace proto
         }
         else
         {
-            Player().hp = MaxHp();
+            if (npc.resident == 9 || npc.resident == 10)
+            {
+                Player().hp = MaxHp();
+            }
             Show(npc.DisplayName(),
-                 mainStage[r] == 5
-                     ? L"등불이 다시 이어졌어요. 이 길을 지나는 사람들을 위해 따뜻한 자리를 남겨 "
-                       L"둘게요."
-                     : std::wstring(d.mood) + L"… 잠시 쉬어 가세요. 다친 곳은 돌봐 드릴게요.");
+                 npc.Purpose() + (mainStage[r] == 5 ? L" 오늘은 돌아오는 사람이 더 많아졌어요."
+                                                    : std::wstring(L" 이곳은 지금 ‘") + d.mood +
+                                                          L"’이라는 말을 자주 듣죠."));
         }
     }
 
@@ -616,6 +618,8 @@ namespace proto
         Player().SetWorldPosition(map->start);
         Player().invulnerable = 1;
         flow = map->Distances(map->start);
+        flowMap.reset();
+        flowVisited.clear();
         ++mapRevision;
         if (persistence)
         {
@@ -638,6 +642,8 @@ namespace proto
         scene->FlushDestroyed();
         Player().SetWorldPosition(EntrancePosition(r) + V3{0, 0, 3});
         flow = map->Distances(Player().WorldPosition());
+        flowMap.reset();
+        flowVisited.clear();
         ++mapRevision;
         if (persistence)
         {
@@ -647,6 +653,16 @@ namespace proto
 
     void CampaignWorld::Defeat(EnemyActor& enemy)
     {
+        int item = ItemDatabase::Get().Drop(enemy.boss ? enemy.species - 24 : enemy.species / 4,
+                                            Hash(enemy.spawnIndex, kills, map->seed),
+                                            enemy.boss);
+        if (item)
+        {
+            scene->Spawn<LootActor>(instance >= 0 ? dungeonRoots[instance] : overworld,
+                                    enemy.WorldPosition(),
+                                    LootKind::Equipment,
+                                    item);
+        }
         if (!enemy.boss)
         {
             RecordEvent(WorldEventKind::MonsterDefeated,
@@ -695,8 +711,9 @@ namespace proto
 
     void CampaignWorld::Update(float dt, float dx, float dz, const std::function<bool(V3)>& loaded)
     {
-        if (dialogOpen)
+        if (dialogOpen || inventoryOpen)
         {
+            Player().dashRequested = false;
             return;
         }
 
@@ -707,11 +724,15 @@ namespace proto
             V3 position;
         };
 
-        std::vector<HealthSample> health;
+        static thread_local std::vector<HealthSample> health;
+        health.clear();
+        health.reserve(512);
         for (const auto& enemy : Enemies())
         {
             health.push_back({enemy.Id(), enemy.hp, enemy.WorldPosition()});
         }
+        DeliverRewards();
+        UpdateAdventurers(std::clamp(dt, 0.f, .05f));
         float oldHp = Player().hp;
         bool wasDead = Player().dead;
         GameplayWorld::Update(dt,
@@ -772,25 +793,41 @@ namespace proto
                     Player().hp = std::min(MaxHp(), Player().hp + dt * 10);
                 }
             }
-            std::vector<V3> enemyPositions;
-            for (const auto& enemy : Enemies())
+            npcTimer += std::clamp(dt, 0.f, .05f);
+            if (npcTimer >= .1f)
             {
-                enemyPositions.push_back(enemy.WorldPosition());
-            }
-            for (auto& npc : scene->Query<TownNpc>(overworld))
-            {
-                bool threat = false;
-                const V3 npcPosition = npc.WorldPosition();
-                for (V3 enemyPosition : enemyPositions)
+                CpuSample sample(performance.residentsMs);
+                const float npcStep = npcTimer;
+                npcTimer = 0;
+                std::array<std::vector<V3>, RegionCount> threats;
+                for (const auto& enemy : Enemies())
                 {
-                    const V3 delta = enemyPosition - npcPosition;
-                    if (Dot(delta, delta) < 7 * 7)
+                    if (enemy.hp > 0 && !enemy.boss)
                     {
-                        threat = true;
-                        break;
+                        threats[enemy.species / 4].push_back(enemy.WorldPosition());
                     }
                 }
-                npc.Tick(dt, elapsed, p, *map, threat);
+                for (const auto& a : scene->Query<Adventurer>(overworld))
+                {
+                    if (!a.Dead() && a.action == AdventurerAction::Fight)
+                    {
+                        threats[a.region].push_back(a.WorldPosition());
+                    }
+                }
+                for (auto& npc : scene->Query<TownNpc>(overworld))
+                {
+                    const V3 npcPosition = npc.WorldPosition();
+                    bool threat = false;
+                    for (V3 enemy : threats[npc.region])
+                    {
+                        if (Dot(enemy - npcPosition, enemy - npcPosition) < 49)
+                        {
+                            threat = true;
+                            break;
+                        }
+                    }
+                    npc.Tick(npcStep, elapsed, p, *map, threat);
+                }
             }
             for (auto& point : scene->Query<CampaignPoint>(overworld))
             {
@@ -821,6 +858,9 @@ namespace proto
                     heir.DisplayName(),
                     Player().Id(),
                     heir.Id());
+        Player().stamina = Player().MaxStamina();
+        Player().dashTime = Player().dashCooldown = 0;
+        Player().exhausted = Player().attacking = Player().dashRequested = false;
         Player().dead = false;
         Player().deathTime = 0;
         Player().hp = MaxHp();

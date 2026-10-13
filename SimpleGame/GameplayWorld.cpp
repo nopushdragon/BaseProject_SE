@@ -60,11 +60,11 @@ namespace proto
 
     void GameplayWorld::Hurt(float amount)
     {
-        if (Player().invulnerable > 0 || Player().dead || cleared)
+        if (Player().dashTime > 0 || Player().invulnerable > 0 || Player().dead || cleared)
         {
             return;
         }
-        Player().hp = std::max(0.f, Player().hp - amount);
+        Player().hp = std::max(0.f, Player().hp - std::max(1.f, amount - Player().Armor() * .35f));
         Player().invulnerable = .70f;
         if (Player().hp <= 0)
         {
@@ -243,5 +243,7 @@ namespace proto
         notice = "Stay near a shade. Your lantern fires automatically.";
         noticeTime = 7;
         flow = map->Distances(Player().WorldPosition());
+        flowMap.reset();
+        flowVisited.clear();
     }
 } // namespace proto

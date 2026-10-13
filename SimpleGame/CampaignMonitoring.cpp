@@ -7,11 +7,78 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <charconv>
+#include <type_traits>
 
 namespace proto
 {
     namespace
     {
+        // Locale-free append-only formatting avoids thousands of iostream facets/sentries
+        // on the simulation thread. Keep the wire format (fixed two decimals) unchanged.
+        class JsonWriter
+        {
+        public:
+
+            std::string text;
+
+            JsonWriter()
+            {
+                text.reserve(220 * 1024);
+            }
+
+            JsonWriter& operator<<(const char* value)
+            {
+                text += value;
+                return *this;
+            }
+
+            JsonWriter& operator<<(const std::string& value)
+            {
+                text += value;
+                return *this;
+            }
+
+            JsonWriter& operator<<(char value)
+            {
+                text += value;
+                return *this;
+            }
+
+            JsonWriter& operator<<(bool value)
+            {
+                text += value ? "true" : "false";
+                return *this;
+            }
+
+            template <class T, std::enable_if_t<std::is_arithmetic_v<T>, int> = 0>
+            JsonWriter& operator<<(T value)
+            {
+                char buffer[128];
+                std::to_chars_result converted;
+                if constexpr (std::is_floating_point_v<T>)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        text += "null";
+                        return *this;
+                    }
+                    converted = std::to_chars(
+                        buffer, buffer + sizeof(buffer), value, std::chars_format::fixed, 2);
+                }
+                else
+                {
+                    converted = std::to_chars(buffer, buffer + sizeof(buffer), value);
+                }
+                if (converted.ec != std::errc{})
+                {
+                    throw std::runtime_error("JSON number overflow");
+                }
+                text.append(buffer, converted.ptr);
+                return *this;
+            }
+        };
+
         std::string Json(const std::wstring& value)
         {
             int size = WideCharToMultiByte(
@@ -19,26 +86,35 @@ namespace proto
             std::string utf8(size, '\0');
             WideCharToMultiByte(
                 CP_UTF8, 0, value.data(), int(value.size()), utf8.data(), size, nullptr, nullptr);
-            std::string result = "\"";
+            std::string result;
+            result.reserve(utf8.size() + 2);
+            result += '"';
             const char* hex = "0123456789abcdef";
-            for (unsigned char c : utf8)
+            const char* begin = utf8.data();
+            const char* end = begin + utf8.size();
+            const char* run = begin;
+            for (const char* p = begin; p != end; ++p)
             {
+                unsigned char c = static_cast<unsigned char>(*p);
+                if (c != '\\' && c != '"' && c >= 32)
+                {
+                    continue;
+                }
+                result.append(run, p);
                 if (c == '\\' || c == '"')
                 {
                     result += '\\';
                     result += char(c);
                 }
-                else if (c < 32)
+                else
                 {
                     result += "\\u00";
                     result += hex[c >> 4];
                     result += hex[c & 15];
                 }
-                else
-                {
-                    result += char(c);
-                }
+                run = p + 1;
             }
+            result.append(run, end);
             return result + '"';
         }
 
@@ -56,7 +132,7 @@ namespace proto
             return names[int(action)];
         }
 
-        void Position(std::ostream& out, V3 p)
+        void Position(JsonWriter& out, V3 p)
         {
             out << "{\"x\":" << p.x << ",\"y\":" << p.y << ",\"z\":" << p.z << '}';
         }
@@ -66,11 +142,15 @@ namespace proto
                                  uint64_t sequence,
                                  const MonitorMetrics& metrics)
     {
-        std::ostringstream out;
-        out.imbue(std::locale::classic());
-        out << std::fixed << std::setprecision(2) << std::boolalpha;
+        JsonWriter out;
         auto npcs = world.scene->Query<TownNpc>(world.Root(), true);
         auto enemies = world.scene->Query<EnemyActor>(world.Root(), true);
+        auto adventurers = world.scene->Query<Adventurer>(world.Root(), true);
+        int livingAdventurers = 0;
+        for (const auto& a : adventurers)
+        {
+            livingAdventurers += !a.Dead();
+        }
         std::array<int, RegionCount> population{}, monsters{}, bosses{}, activeNpcs{}, activeMobs{};
         int npcActive = 0, mobActive = 0, mobTotal = 0, bossTotal = 0, simulating = 0;
         for (const auto& npc : npcs)
@@ -108,8 +188,8 @@ namespace proto
                 ++mobActive;
                 ++activeMobs[r];
                 V3 delta = enemy.WorldPosition() - world.Player().WorldPosition();
-                if (!world.dialogOpen && !world.Player().dead &&
-                    (enemy.boss || Dot(delta, delta) <= 90 * 90))
+                if (!world.dialogOpen && !world.inventoryOpen && !world.Player().dead &&
+                    !enemy.dormant)
                 {
                     ++simulating;
                 }
@@ -123,19 +203,27 @@ namespace proto
         out << "{\"schemaVersion\":2,\"ready\":true,\"sessionId\":\"" << session
             << "\",\"sequence\":" << sequence << ",\"sampledAtUnixMs\":" << now
             << ",\"processId\":" << GetCurrentProcessId() << ",\"seed\":" << world.map->seed
-            << ",\"simulationSeconds\":" << world.elapsed << ",\"paused\":" << world.dialogOpen
+            << ",\"simulationSeconds\":" << world.elapsed
+            << ",\"paused\":" << (world.dialogOpen || world.inventoryOpen)
             << ",\"instance\":" << world.instance << ",\"hope\":" << world.hope
             << ",\"player\":{\"position\":";
         Position(out, world.Player().WorldPosition());
         out << ",\"region\":" << world.Region() << ",\"location\":" << Json(world.Location())
             << ",\"level\":" << world.Player().level << ",\"hp\":" << world.Player().hp
+            << ",\"stamina\":" << world.Player().stamina
+            << ",\"maxStamina\":" << world.Player().MaxStamina()
+            << ",\"inventoryItems\":" << world.Player().inventory.Count()
             << ",\"maxHp\":" << world.MaxHp() << ",\"dead\":" << world.Player().dead << "}"
             << ",\"counts\":{\"npcs\":" << npcs.size() << ",\"npcsActive\":" << npcActive
-            << ",\"monsters\":" << mobTotal << ",\"spawnedBosses\":" << bossTotal
-            << ",\"enemiesActive\":" << mobActive << ",\"enemiesSimulating\":" << simulating << "}"
+            << ",\"adventurers\":" << adventurers.size()
+            << ",\"adventurersAlive\":" << livingAdventurers << ",\"monsters\":" << mobTotal
+            << ",\"spawnedBosses\":" << bossTotal << ",\"enemiesActive\":" << mobActive
+            << ",\"enemiesSimulating\":" << simulating << "}"
             << ",\"performance\":{\"fps\":" << metrics.fps << ",\"drawCalls\":" << metrics.drawCalls
             << ",\"prepareMs\":" << metrics.prepareMs
             << ",\"loadedChunks\":" << metrics.loadedChunks
+            << ",\"aiTickMs\":" << world.aiMilliseconds
+            << ",\"aiCandidates\":" << world.aiCandidates
             << ",\"cachedChunks\":" << metrics.cachedChunks << "}"
             << ",\"world\":{\"width\":" << WorldHalfWidth * 2 << ",\"depth\":" << WorldHalfDepth * 2
             << ",\"regionSpacing\":" << RegionSpacing << ",\"townRadius\":" << TownSafeRadius
@@ -190,9 +278,11 @@ namespace proto
                 << (npc.role == 0   ? "main"
                     : npc.role == 1 ? "side"
                                     : "resident")
-                << "\",\"active\":" << active << ",\"simulating\":" << (active && !world.dialogOpen)
+                << "\",\"active\":" << active
+                << ",\"simulating\":" << (active && !world.dialogOpen && !world.inventoryOpen)
                 << ",\"behavior\":\"" << Action(npc.behavior.Current())
-                << "\",\"facing\":" << npc.facing << ",\"health\":null,\"position\":";
+                << "\",\"purpose\":" << Json(npc.Purpose()) << ",\"facing\":" << npc.facing
+                << ",\"health\":null,\"position\":";
             Position(out, npc.WorldPosition());
             out << ",\"home\":";
             Position(out, npc.home);
@@ -216,8 +306,8 @@ namespace proto
             out << "{\"id\":\"" << enemy.Id()
                 << "\",\"region\":" << (enemy.boss ? enemy.species - 24 : enemy.species / 4)
                 << ",\"boss\":" << enemy.boss << ",\"active\":" << active << ",\"simulating\":"
-                << (active && !world.dialogOpen && !world.Player().dead &&
-                    (enemy.boss || Dot(delta, delta) <= 90 * 90))
+                << (active && !world.dialogOpen && !world.inventoryOpen && !world.Player().dead &&
+                    !enemy.dormant)
                 << ",\"name\":" << Json(MonsterName(enemy.species)) << ",\"hp\":" << enemy.hp
                 << ",\"maxHp\":" << enemy.maxHp << ",\"behavior\":\""
                 << Action(enemy.behavior.Current()) << "\",\"facing\":" << enemy.facing
@@ -237,9 +327,39 @@ namespace proto
             }
             out << '}';
         }
+        out << "],\"adventurers\":[";
+        first = true;
+        const char* aiActions[] = {"rest", "wander", "hunt", "fight", "flee", "dead"};
+        for (const auto& a : adventurers)
+        {
+            if (!first)
+            {
+                out << ',';
+            }
+            first = false;
+            out << "{\"id\":\"" << a.Id() << "\",\"name\":" << Json(a.displayName)
+                << ",\"region\":" << a.region
+                << ",\"concept\":" << Json(AdventurerConcept(a.persona)) << ",\"behavior\":\""
+                << aiActions[int(a.action)] << "\",\"targetId\":\"" << a.target
+                << "\",\"hp\":" << a.hp << ",\"maxHp\":" << a.maxHp << ",\"stamina\":" << a.stamina
+                << ",\"active\":" << world.scene->Active(a.Id()) << ",\"dead\":" << a.Dead()
+                << ",\"position\":";
+            Position(out, a.WorldPosition());
+            out << ",\"equipment\":[";
+            for (int slot = 0; slot < 4; ++slot)
+            {
+                if (slot)
+                {
+                    out << ',';
+                }
+                out << a.inventory.equipped[slot];
+            }
+            out << "]}";
+        }
         out << "],\"eventMonitoring\":{\"scope\":\"session\",\"capacity\":200,\"total\":"
             << world.EventCount() << ",\"dropped\":" << world.EventCount() - world.Events().size()
-            << ",\"npcMurderGameplay\":false,\"rumorSource\":\"story_dialogue\"},\"events\":[";
+            << ",\"npcMurderGameplay\":false,\"adventurerCombat\":true,\"rumorSource\":\"story_"
+               "dialogue\"},\"events\":[";
         first = true;
         const char* kinds[] = {"session",
                                "quest",
@@ -248,7 +368,9 @@ namespace proto
                                "boss_defeated",
                                "player_death",
                                "birth",
-                               "murder"};
+                               "murder",
+                               "damage",
+                               "adventurer_death"};
         for (const auto& event : world.Events())
         {
             if (!first)
@@ -262,7 +384,8 @@ namespace proto
                 << "\",\"title\":" << Json(event.title) << ",\"detail\":" << Json(event.detail)
                 << '}';
         }
-        return out.str() + "]}";
+        out << "]}";
+        return std::move(out.text);
     }
 } // namespace proto
 
@@ -299,6 +422,7 @@ void Renderer::StartMonitoring(unsigned short port)
 
 void Renderer::UpdateMonitoring()
 {
+    monitorMs = 0;
     if (!monitor || !monitor->Running())
     {
         return;
@@ -309,6 +433,7 @@ void Renderer::UpdateMonitoring()
     {
         return;
     }
+    proto::CpuSample sample(monitorMs);
     proto::MonitorMetrics metrics;
     metrics.fps = monitorFrames / elapsed;
     metrics.drawCalls = drawCalls;

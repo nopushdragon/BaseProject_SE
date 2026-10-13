@@ -169,57 +169,36 @@ namespace proto
         return data;
     }
 
-    static std::vector<HouseSpec> VillageCore(int region)
-    {
-        switch (region)
-        {
-            case 0:
-                return {{{-8, 0, -8}, 6, 5, 3}, {{8, 0, -9}, 5, 4, 3.5f}, {{-8, 0, 9}, 5, 5, 3}};
-            case 1:
-                return {{{-8, 0, -9}, 7, 5, 4},
-                        {{8, 0, -10}, 6, 6, 4},
-                        {{-9, 0, 9}, 5, 5, 3},
-                        {{8, 0, 10}, 7, 5, 3.5f}};
-            case 2:
-                return {{{-9, 0, -10}, 7, 7, 5},
-                        {{9, 0, -10}, 7, 7, 5},
-                        {{-9, 0, 10}, 7, 6, 4.5f},
-                        {{9, 0, 10}, 7, 6, 4.5f},
-                        {{0, 0, -15}, 6, 5, 6}};
-            case 3:
-                return {{{-9, 0, -9}, 5, 4, 3}, {{8, 0, -11}, 5, 5, 3.5f}, {{9, 0, 10}, 5, 4, 3}};
-            case 4:
-                return {{{-9, 0, -10}, 6, 6, 4},
-                        {{9, 0, -10}, 6, 6, 4},
-                        {{0, 0, -15}, 6, 6, 7},
-                        {{-9, 0, 10}, 5, 5, 3.5f}};
-            default:
-                return {{{-9, 0, -10}, 7, 6, 5},
-                        {{9, 0, -10}, 7, 6, 5},
-                        {{-9, 0, 10}, 6, 6, 4},
-                        {{9, 0, 10}, 6, 6, 4},
-                        {{0, 0, -16}, 7, 5, 6}};
-        }
-    }
-
     static std::vector<HouseSpec> BuildVillage(int region)
     {
-        auto houses = VillageCore(region);
+        std::vector<HouseSpec> houses = {
+            {{8, 0, -13}, 6, 5, 3, 0},
+            {{-11, 0, 12}, 5, 4, 3, 1},
+            {{region == 1 || region == 3 ? 34.f : 20.f, 0, 17}, 6, 5, 3, 2}};
         for (size_t i = 0; i < houses.size(); ++i)
         {
             houses[i].variant = int(i % 3);
         }
         // Streets stay open through the centre; outlying homes dissolve into the field.
         int placed = 0;
-        for (int attempt = 0; attempt < 320 && placed < 8 + region * 2; ++attempt)
+        for (int attempt = 0; attempt < 3000 && placed < 12 + region * 2; ++attempt)
         {
             int n = placed;
-            float a = .35f + attempt * 2.39996f;
-            float radius = 23.f + (attempt % 4) * 8.f;
-            V3 p{std::cos(a) * radius, 0, std::sin(a) * radius};
+            auto h = Hash(attempt, region, 701);
+            // Irregular blocks follow bent lanes; different settlement sizes remain reproducible.
+            V3 p{float(int(h % 115) - 57), 0, float(int((h >> 9) % 119) - 59)};
             HouseSpec candidate{p, 5.f + n % 3, 4.f + n % 2, 3.f + (region == 2 ? 2 : n % 2)};
             candidate.variant = int(houses.size() % 3);
-            if (TrailDistance(TownPosition(region) + p) < candidate.depth * .5f + 4.f)
+            bool wet = false;
+            for (float x = -candidate.width * .5f - 2; x <= candidate.width * .5f + 2; x += 1)
+            {
+                for (float z = -candidate.depth * .5f - 2; z <= candidate.depth * .5f + 2; z += 1)
+                {
+                    wet = wet || TownWater(TownPosition(region) + p + V3{x, 0, z});
+                }
+            }
+            if (wet || TrailDistance(TownPosition(region) + p) <
+                           std::max(candidate.width, candidate.depth) * .5f + 4.f)
             {
                 continue;
             }
@@ -325,6 +304,29 @@ namespace proto
         return std::clamp((radius + 14.f - std::sqrt(Dot(d, d))) / 28.f, 0.f, 1.f);
     }
 
+    std::array<V3, 7> VillageLane(int r)
+    {
+        const float shift = (r - 2) * 3.f;
+        return {{{-14 + shift, 0, -116},
+                 {-14 + shift, 0, -48},
+                 {-26 + shift, 0, -22},
+                 {0, 0, 0},
+                 {12 + shift, 0, 24},
+                 {-6 + shift, 0, 51},
+                 {-6 + shift, 0, 116}}};
+    }
+
+    bool TownWater(V3 p)
+    {
+        int r = RegionAt(p.x);
+        if (r != 1 && r != 3)
+        {
+            return false;
+        }
+        auto d = p - TownPosition(r);
+        return std::abs(d.z) < 64 && std::abs(d.x - (19 + 4 * std::sin(d.z * .06f + r))) < 2.6f;
+    }
+
     float TrailDistance(V3 p)
     {
         int r = RegionAt(p.x);
@@ -337,14 +339,16 @@ namespace proto
             V3 delta = p - (a + d * t);
             distance = std::min(distance, std::sqrt(Dot(delta, delta)));
         };
-        for (auto target : {CluePosition(r),
-                            SidePosition(r),
-                            EntrancePosition(r),
-                            town + V3{0, 0, 116},
-                            town + V3{0, 0, -116}})
+        segment(town + V3{40, 0, RoadZ(town.x + 40)}, CluePosition(r));
+        segment(CluePosition(r), EntrancePosition(r));
+        segment(town + V3{-40, 0, RoadZ(town.x - 40)}, SidePosition(r));
+        const auto lane = VillageLane(r);
+        for (size_t i = 1; i < lane.size(); ++i)
         {
-            segment(town, target);
+            segment(town + lane[i - 1], town + lane[i]);
         }
+        segment(town + lane[2], town + V3{-62, 0, -28.f + r * 3});
+        segment(town + lane[4], town + V3{63, 0, 38.f - r * 2});
         return distance;
     }
 

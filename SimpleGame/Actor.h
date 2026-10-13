@@ -53,6 +53,8 @@ namespace proto
         V3 WorldPosition() const;
         void SetWorldPosition(V3 value);
         M4 WorldMatrix() const;
+        uint64_t WorldVersion() const;
+        bool IsVisible() const;
 
         virtual void Gather(RenderInstances& output, const FrameContext& frame) const
         {
@@ -73,6 +75,13 @@ namespace proto
         std::string name;
         std::vector<ActorId> children;
         bool pendingDestroy = false;
+        Actor* parentActor = nullptr;
+        mutable bool transformCached = false;
+        mutable V3 cachedPosition{}, cachedScale{};
+        mutable float cachedRotation = 0;
+        mutable ActorId cachedParent = 0;
+        mutable uint64_t parentTransformVersion = 0, transformVersion = 0;
+        mutable M4 cachedWorld{};
     };
 
     class MeshActor : public Actor
