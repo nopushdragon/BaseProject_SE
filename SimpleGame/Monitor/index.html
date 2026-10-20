@@ -525,6 +525,8 @@
             <option value="boss_defeated">보스 토벌</option>
             <option value="player_death">플레이어 사망</option>
             <option value="birth">탄생</option>
+            <option value="migration">가구 이사</option>
+            <option value="waystone">전송석</option>
           </select>
         </div>
       </div>
@@ -667,6 +669,8 @@
         murder: "모험가 살해",
         damage: "피해",
         adventurer_death: "모험가 전사",
+        migration: "가구 이사",
+        waystone: "전송석",
         monster_defeated: "일반 몬스터 토벌",
         boss_defeated: "보스 토벌",
         player_death: "사망",
@@ -811,19 +815,29 @@
             (region === "all" || n.region === Number(region)) &&
             (state === "all" ||
               (state === "active" ? n.simulating : !n.simulating)) &&
-            (!q || n.name.toLocaleLowerCase().includes(q) || n.id.includes(q)),
+            (!q ||
+              [
+                n.name,
+                n.id,
+                `주민 ${n.residentId}`,
+                n.housingStory,
+                `가족 ${n.familyId}`,
+                `가구 ${n.householdId}`,
+              ].some((v) => String(v || "").toLocaleLowerCase().includes(q))),
         );
         const rows = filtered.map((n) => {
           const tr = el("tr"),
             name = el("td");
           name.append(
             el("strong", n.name),
-            el("div", `#${n.id}`, "dim"),
+            el("div", `#${n.id} · 주민 ${n.residentId}`, "dim"),
             el("div", n.purpose || "", "dim"),
+            el("div", `가구 ${n.householdId} · 가족 ${n.familyId} · ${n.familyRole || ""}`, "dim"),
+            el("div", n.housingStory || "", "dim"),
           );
           tr.append(
             name,
-            el("td", d.regions[n.region].name),
+            el("td", `${d.regions[n.region].name} ${n.houseNumber}번 집`),
             el("td", roles[n.role]),
             el("td", actions[n.behavior] || n.behavior),
           );
@@ -913,7 +927,7 @@
             ),
             el(
               "div",
-              `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리`,
+              `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리 · 거주 ${r.occupiedHomes}/${r.homes}채 · 전송석 ${r.visited ? "등록됨" : "미방문"}`,
               "region-footer",
             ),
           );

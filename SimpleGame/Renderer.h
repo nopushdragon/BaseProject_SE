@@ -58,7 +58,7 @@ public:
     bool ShutdownTest();
     void SetPostComparison(bool enabled);
     void Shutdown();
-    void StartMonitoring(unsigned short port);
+    void StartMonitoring(unsigned short port, bool openBrowser);
     void UpdateMonitoring();
 
     void MonitorPresentedFrame(double intervalMs, double swapMs)

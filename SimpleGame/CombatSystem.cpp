@@ -241,7 +241,7 @@ namespace proto
             V3 p;
         };
 
-        std::array<std::vector<Opponent>, 6> regionalOpponents;
+        std::array<std::vector<Opponent>, RegionCount> regionalOpponents;
         for (const auto& a : scene->Query<Adventurer>(root))
         {
             if (!a.Dead())
@@ -264,7 +264,7 @@ namespace proto
             float distance = Distance(enemyPosition, foePosition);
             if (e.species >= 0 && !e.boss)
             {
-                for (const auto& other : regionalOpponents[e.species / 4])
+                for (const auto& other : regionalOpponents[e.region])
                 {
                     float d = Distance(enemyPosition, other.p);
                     if (d < std::min(distance, 16.f) &&
@@ -292,7 +292,7 @@ namespace proto
             if (authored && !e.boss)
             {
                 float homeDistance = Distance(enemyPosition, e.home);
-                bool safeTown = Distance(foePosition, TownPosition(e.species / 4)) < TownSafeRadius;
+                bool safeTown = Distance(foePosition, TownPosition(e.region)) < TownSafeRadius;
                 bool detected = !safeTown && distance < (e.alerted ? 22.f : 18.f) &&
                                 Distance(foePosition, e.home) < (e.alerted ? 17.f : 15.f);
                 if (detected && !e.alerted)

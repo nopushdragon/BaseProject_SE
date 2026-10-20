@@ -7,18 +7,18 @@ namespace proto
     {
         if (role == 0)
         {
-            return Regions()[region].giver;
+            return Regions()[originRegion].giver;
         }
         if (role == 1)
         {
-            return Regions()[region].sideNpc;
+            return Regions()[originRegion].sideNpc;
         }
         static const wchar_t* jobs[] = {
             L"화덕지기", L"상인",   L"대장장이", L"마구간지기", L"우물지기", L"농부",
             L"목수",     L"재봉사", L"문지기",   L"약제사",     L"여관지기", L"수레꾼",
             L"전령",     L"청소부", L"등불지기", L"정원사",     L"장부지기", L"견습생",
             L"연주자",   L"돌보미", L"길잡이",   L"마을장로"};
-        static const wchar_t* names[6][22] = {
+        static const wchar_t* names[RegionCount][22] = {
             {L"누리", L"하람", L"도윤", L"리오", L"예나", L"수호", L"이든", L"나린",
              L"건",   L"아린", L"라온", L"루카", L"세진", L"미루", L"단",   L"유하",
              L"보라", L"해솔", L"연우", L"다희", L"시온", L"가람"},
@@ -36,9 +36,25 @@ namespace proto
              L"우림", L"해든", L"서하", L"나봄", L"하온", L"이룸"},
             {L"솔",   L"레나", L"테온", L"아든", L"민서", L"단아", L"하진", L"리브",
              L"유성", L"아인", L"은솔", L"로이", L"찬",   L"주안", L"지온", L"노리",
-             L"예솔", L"류",   L"린",   L"새나", L"도겸", L"해람"}};
-        int job = std::clamp(resident, 0, 21);
-        return std::wstring(jobs[job]) + L" " + names[region][job];
+             L"예솔", L"류",   L"린",   L"새나", L"도겸", L"해람"},
+            {L"단비", L"도담", L"로운",   L"새론", L"소윤", L"수빈", L"온새", L"예담",
+             L"원우", L"유담", L"이든솔", L"지율", L"찬솔", L"초아", L"하솔", L"해인",
+             L"가온", L"결",   L"다온빛", L"별하", L"솔비", L"연솔"}};
+        int job = resident % 22;
+        std::wstring name = names[originRegion][job];
+        if (resident >= 48)
+        {
+            name = L"이어온 " + std::to_wstring(identity);
+        }
+        else if (resident >= 44)
+        {
+            name += L"윤";
+        }
+        else if (resident >= 22)
+        {
+            name += L"빈";
+        }
+        return std::wstring(child ? L"아이" : jobs[job]) + L" " + name;
     }
 
     std::wstring TownNpc::Purpose() const
@@ -77,6 +93,8 @@ namespace proto
             L"습지와 무너진 길의 표식을 고쳐요. 익숙한 길도 날씨가 바뀌면 다시 살펴야 해요.",
             L"남은 사람과 새로 온 사람의 이야기를 들어요. 떠난 이를 기억하되 오늘의 삶을 "
             L"강요하지는 않아요."};
-        return std::wstring(Regions()[region].name) + L"에서 " + work[std::clamp(resident, 0, 21)];
+        return std::wstring(Regions()[region].name) + L"에서 " +
+               (child ? L"이웃 아이들과 글을 배우고 집에서 작은 심부름을 해요."
+                      : work[resident % 22]);
     }
 } // namespace proto

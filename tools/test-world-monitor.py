@@ -10,9 +10,9 @@ from pathlib import Path
 
 def validate(data):
     assert data['schemaVersion'] == 2 and data['ready'] is True and data['sessionId']
-    assert data['world']['width'] == 1920 and data['world']['depth'] == 288
+    assert data['world']['width'] == 2240 and data['world']['depth'] == 288
     assert data['sequence'] > 0 and data['sampledAtUnixMs'] > 0
-    assert len(data['regions']) == 6
+    assert len(data['regions']) == 7
     npcs, enemies, counts = data['npcs'], data['enemies'], data['counts']
     assert len({n['id'] for n in npcs + enemies}) == len(npcs) + len(enemies)
     assert counts['npcs'] == len(npcs) == sum(r['npcs'] for r in data['regions'])
@@ -30,6 +30,16 @@ def validate(data):
     for n in npcs:
         assert n['name'] and 0 <= n['facing'] < 8 and n['health'] is None
         assert not n['simulating'] or n['active']
+        assert n['housingStory'] and n['familyRole'] and n['houseNumber'] > 0
+    households = {h['id']: h for h in data['households']}
+    assert len({(h['region'], h['houseNumber']) for h in households.values()}) == len(households)
+    assert len({n['residentId'] for n in npcs}) == len(npcs)
+    for n in npcs:
+        h = households[n['householdId']]
+        assert n['residentId'] in h['members']
+        assert n['familyId'] == h['familyId'] and n['region'] == h['region']
+        assert n['houseNumber'] == h['houseNumber']
+    assert sum(len(h['members']) for h in households.values()) == len(npcs)
     assert all(e['hp'] > 0 for e in enemies)
     assert all(0 <= e['facing'] < 8 and e['restSeconds'] >= 0 for e in enemies)
     people = data['adventurers']
@@ -59,21 +69,25 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--url', default='http://127.0.0.1:8765')
     parser.add_argument('--snapshots', type=Path, default=Path('artifacts'))
+    parser.add_argument('--snapshots-only', action='store_true',
+                        help='Validate saved game snapshots without starting or contacting a server')
     args = parser.parse_args()
     for phase in ('overworld', 'dungeon', 'completed'):
         data = json.loads((args.snapshots / f'monitor-{phase}.json').read_text(encoding='utf-8'))
         validate(data)
-        assert data['counts']['npcs'] == 144
+        assert data['counts']['npcs'] == 350
         if phase == 'dungeon':
             assert data['instance'] == 0
             assert data['counts']['npcsActive'] == 0
-            assert data['counts']['monsters'] == 360
+            assert data['counts']['monsters'] == 420
             assert data['counts']['spawnedBosses'] == 1
             assert data['counts']['enemiesActive'] == 1
         elif phase == 'completed':
             assert all(r['mainStage'] == 5 and r['bossDefeated'] for r in data['regions'])
             assert sum(e['kind'] == 'rumor' for e in data['events']) == 2
         print(f'PASS snapshot {phase}: counts, Korean UTF-8, regions, inactive actors')
+    if args.snapshots_only:
+        return
     first = read(args.url + '/api/state')
     health = read(args.url + '/api/health')
     assert health['running'] and health['published'] > 0 and health['requests'] > 0

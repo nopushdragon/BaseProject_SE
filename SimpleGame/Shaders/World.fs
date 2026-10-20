@@ -51,7 +51,7 @@ float visibility(vec3 normal)
 
 vec3 regionalGround(int region)
 {
-    float layer = float(region * 4);
+    float layer = float((region % 6) * 4);
     vec3 soil = texture(u_GroundAtlas, vec3(v_UV, layer)).rgb;
     vec3 grass = texture(u_GroundAtlas, vec3(v_UV, layer + 1)).rgb;
     vec3 path = texture(u_GroundAtlas, vec3(v_UV, layer + 2)).rgb;
@@ -89,9 +89,10 @@ void main()
     else if (mat > 9.5)
     {
         float regionX = (v_Position.x + u_WorldHalfWidth) / u_RegionSpacing - .5;
-        int left = clamp(int(floor(regionX)), 0, 5);
-        int right = min(left + 1, 5);
-        float gateX = (float(left) - 2.0) * u_RegionSpacing;
+        int last = int(round(2.0 * u_WorldHalfWidth / u_RegionSpacing)) - 1;
+        int left = clamp(int(floor(regionX)), 0, last);
+        int right = min(left + 1, last);
+        float gateX = float(left + 1) * u_RegionSpacing - u_WorldHalfWidth;
         float t = smoothstep(gateX - 32, gateX + 32, v_Position.x);
         c = mix(regionalGround(left), regionalGround(right), t) * .80;
     }

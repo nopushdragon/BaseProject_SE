@@ -3,6 +3,7 @@
 #include "CampaignWorld.h"
 #include "Renderer.h"
 #include <Windows.h>
+#include <shellapi.h>
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -24,7 +25,7 @@ namespace proto
 
             JsonWriter()
             {
-                text.reserve(220 * 1024);
+                text.reserve(640 * 1024);
             }
 
             JsonWriter& operator<<(const char* value)
@@ -168,7 +169,7 @@ namespace proto
             {
                 continue;
             }
-            int r = enemy.boss ? enemy.species - 24 : enemy.species / 4;
+            int r = enemy.region;
             if (r < 0 || r >= RegionCount)
             {
                 continue;
@@ -224,6 +225,8 @@ namespace proto
             << ",\"loadedChunks\":" << metrics.loadedChunks
             << ",\"aiTickMs\":" << world.aiMilliseconds
             << ",\"aiCandidates\":" << world.aiCandidates
+            << ",\"settlementTickMs\":" << world.settlementMilliseconds
+            << ",\"settlementEvaluations\":" << world.settlementEvaluations
             << ",\"cachedChunks\":" << metrics.cachedChunks << "}"
             << ",\"world\":{\"width\":" << WorldHalfWidth * 2 << ",\"depth\":" << WorldHalfDepth * 2
             << ",\"regionSpacing\":" << RegionSpacing << ",\"townRadius\":" << TownSafeRadius
@@ -254,6 +257,16 @@ namespace proto
                 out << "null";
             }
             out << ",\"unlocked\":" << (r <= world.UnlockedRegion())
+                << ",\"visited\":" << world.visited[r]
+                << ",\"homes\":" << VillageBuildings(r).size() << ",\"occupiedHomes\":"
+                << std::count_if(world.households.begin(),
+                                 world.households.end(),
+                                 [r](const Household& h)
+                                 {
+                                     return h.region == r;
+                                 })
+                << ",\"migrationAppeal\":" << world.settlementRumors[r]
+                << ",\"localDanger\":" << world.settlementDanger[r]
                 << ",\"mainStage\":" << world.mainStage[r] << ",\"mainQuest\":" << Json(spec.quest)
                 << ",\"sideStage\":" << world.sideStage[r]
                 << ",\"sideQuest\":" << Json(spec.sideName)
@@ -282,11 +295,41 @@ namespace proto
                 << ",\"simulating\":" << (active && !world.dialogOpen && !world.inventoryOpen)
                 << ",\"behavior\":\"" << Action(npc.behavior.Current())
                 << "\",\"purpose\":" << Json(npc.Purpose()) << ",\"facing\":" << npc.facing
+                << ",\"residentId\":" << npc.identity << ",\"householdId\":" << npc.household
+                << ",\"familyId\":" << npc.family << ",\"originRegion\":" << npc.originRegion
+                << ",\"houseNumber\":" << npc.building + 1
+                << ",\"familyRole\":" << Json(npc.relation)
+                << ",\"housingStory\":" << Json(npc.housingStory)
                 << ",\"health\":null,\"position\":";
             Position(out, npc.WorldPosition());
             out << ",\"home\":";
             Position(out, npc.home);
             out << '}';
+        }
+        out << "],\"households\":[";
+        first = true;
+        for (const auto& h : world.households)
+        {
+            if (!first)
+            {
+                out << ',';
+            }
+            first = false;
+            out << "{\"id\":" << h.id << ",\"region\":" << h.region
+                << ",\"houseNumber\":" << h.building + 1 << ",\"familyId\":" << h.family
+                << ",\"kind\":" << Json(HouseholdKindName(h.kind))
+                << ",\"temperament\":" << Json(TemperamentName(h.temperament))
+                << ",\"moves\":" << h.moves << ",\"lastMove\":" << h.lastMove
+                << ",\"reason\":" << Json(MigrationReason(h.reason)) << ",\"members\":[";
+            for (size_t i = 0; i < h.members.size(); ++i)
+            {
+                if (i)
+                {
+                    out << ',';
+                }
+                out << h.members[i];
+            }
+            out << "]}";
         }
         out << "],\"enemies\":[";
         first = true;
@@ -303,13 +346,13 @@ namespace proto
             first = false;
             bool active = world.scene->Active(enemy.Id());
             V3 delta = enemy.WorldPosition() - world.Player().WorldPosition();
-            out << "{\"id\":\"" << enemy.Id()
-                << "\",\"region\":" << (enemy.boss ? enemy.species - 24 : enemy.species / 4)
+            out << "{\"id\":\"" << enemy.Id() << "\",\"region\":" << (enemy.region)
                 << ",\"boss\":" << enemy.boss << ",\"active\":" << active << ",\"simulating\":"
                 << (active && !world.dialogOpen && !world.inventoryOpen && !world.Player().dead &&
                     !enemy.dormant)
-                << ",\"name\":" << Json(MonsterName(enemy.species)) << ",\"hp\":" << enemy.hp
-                << ",\"maxHp\":" << enemy.maxHp << ",\"behavior\":\""
+                << ",\"name\":"
+                << Json(enemy.boss ? Regions()[enemy.region].boss : MonsterName(enemy.species))
+                << ",\"hp\":" << enemy.hp << ",\"maxHp\":" << enemy.maxHp << ",\"behavior\":\""
                 << Action(enemy.behavior.Current()) << "\",\"facing\":" << enemy.facing
                 << ",\"moving\":" << enemy.moving << ",\"returningHome\":" << enemy.returningHome
                 << ",\"restSeconds\":" << enemy.restTime << ",\"position\":";
@@ -370,7 +413,9 @@ namespace proto
                                "birth",
                                "murder",
                                "damage",
-                               "adventurer_death"};
+                               "adventurer_death",
+                               "migration",
+                               "waystone"};
         for (const auto& event : world.Events())
         {
             if (!first)
@@ -389,7 +434,7 @@ namespace proto
     }
 } // namespace proto
 
-void Renderer::StartMonitoring(unsigned short port)
+void Renderer::StartMonitoring(unsigned short port, bool openBrowser)
 {
     if (!Campaign() || !port)
     {
@@ -411,6 +456,21 @@ void Renderer::StartMonitoring(unsigned short port)
                 << " enemies=" << scene->Query<proto::EnemyActor>(game->Root(), true).size();
         std::cout << message.str() << std::endl;
         profileLog << message.str() << std::endl;
+        if (openBrowser)
+        {
+            const std::wstring url = L"http://127.0.0.1:" + std::to_wstring(port) + L"/";
+            const auto result = reinterpret_cast<INT_PTR>(
+                ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+            if (result <= 32)
+            {
+                std::cerr << "[MONITOR] Could not open browser (ShellExecute " << result
+                          << "). Open http://127.0.0.1:" << port << "/ manually.\n";
+            }
+            else
+            {
+                std::cout << "[MONITOR] OPENED http://127.0.0.1:" << port << "/" << std::endl;
+            }
+        }
     }
     else
     {

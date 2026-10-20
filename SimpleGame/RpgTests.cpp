@@ -43,7 +43,7 @@ namespace proto
         }
         check(navigationMatches, "reused navigation clears old visits and matches fresh BFS");
         auto reachable = world.map->Distances(world.map->start);
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             for (auto point :
                  {TownPosition(r), CluePosition(r), SidePosition(r), EntrancePosition(r)})
@@ -60,8 +60,8 @@ namespace proto
             names.insert(npc.DisplayName());
             residents = residents && world.map->CanStand(npc.home, .32f) && !npc.Purpose().empty();
         }
-        check(residents && names.size() == 144,
-              "144 named residents have reachable homes and a purpose");
+        check(residents && names.size() == RegionCount * ResidentsPerTown,
+              "350 named residents have reachable homes and a purpose");
 
         // Controlled movement/combat sandbox removes autonomous influences, keeping real collision
         // code.
@@ -294,7 +294,7 @@ namespace proto
         std::error_code error;
         std::filesystem::remove(save, error);
         bool tables = true;
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             for (uint32_t roll = 0; roll < 1000; ++roll)
             {

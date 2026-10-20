@@ -13,7 +13,8 @@ namespace proto
         }
 
         // A fixed uniform grid bounds neighbour queries independently of total world population.
-        constexpr int Columns = 122, Rows = 20;
+        constexpr int Columns = int(WorldHalfWidth * 2 / 16) + 2,
+                      Rows = int(WorldHalfDepth * 2 / 16) + 2;
 
         int Bucket(V3 p)
         {
@@ -51,7 +52,8 @@ namespace proto
                 }
             }
         }
-        std::cout << "[AI_PLAYERS] population=36 decision_hz=10 grid_cell=16 query_radius=16 "
+        std::cout << "[AI_PLAYERS] population=" << RegionCount * 6
+                  << " decision_hz=10 grid_cell=16 query_radius=16 "
                      "no_global_pair_scan\n";
     }
 
@@ -109,7 +111,7 @@ namespace proto
         }
         enemy.hp = 0;
         RecordEvent(WorldEventKind::MonsterDefeated,
-                    enemy.species / 4,
+                    enemy.region,
                     L"모험가의 몬스터 사냥",
                     MonsterName(enemy.species),
                     source,

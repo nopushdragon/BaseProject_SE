@@ -10,7 +10,7 @@ namespace proto
 {
     bool CampaignWorld::SelfTest()
     {
-        bool ok = true;
+        bool ok = SettlementTest();
         auto check = [&](bool condition, const char* name)
         {
             std::cout << "Campaign test: " << name << ' ' << (condition ? "PASS" : "FAIL") << '\n';
@@ -123,8 +123,7 @@ namespace proto
         for (int r = 0; r < RegionCount; ++r)
         {
             const auto& houses = VillageBuildings(r);
-            const size_t coreCounts[] = {7, 7, 7, 7, 7, 7};
-            placementValid = placementValid && houses.size() == coreCounts[r] + 8 + r * 2;
+            placementValid = placementValid && houses.size() == HomesPerTown;
             for (size_t i = 0; i < houses.size(); ++i)
             {
                 for (size_t j = i + 1; j < houses.size(); ++j)
@@ -173,7 +172,7 @@ namespace proto
         }
         check(placementValid, "all town house counts, spacing and vegetation geometry clearance");
         check(populationValid,
-              "all 144 residents spawn on walkable terrain after house layout changes");
+              "all 350 residents spawn on walkable terrain after house layout changes");
         auto close = [&]()
         {
             while (world.dialogOpen)
@@ -195,7 +194,7 @@ namespace proto
         };
         auto reach = world.map->Distances(world.map->start);
         bool connected = true;
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             for (auto p : {TownPosition(r), CluePosition(r), EntrancePosition(r), SidePosition(r)})
             {
@@ -274,7 +273,7 @@ namespace proto
                      });
         check(world.Player().WorldPosition().x <= GatePosition(0).x - 4,
               "unfinished story gate blocks next village");
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             talk(r, 0);
             check(world.mainStage[r] == 1, "main quest accepted at its village");
@@ -317,7 +316,8 @@ namespace proto
                 std::ofstream("artifacts/monitor-dungeon.json") << CampaignSnapshot(world, 2);
             }
             auto* boss = const_cast<EnemyActor*>(world.Boss());
-            check(boss && boss->species == 24 + r, "region-specific boss configured");
+            check(boss && boss->species == (r == 6 ? 26 : 24 + RegionArt(r)) && boss->region == r,
+                  "region-specific boss configured");
             if (boss)
             {
                 auto id = boss->Id();
@@ -333,10 +333,11 @@ namespace proto
             world.LeaveDungeon();
             talk(r, 0);
             close();
-            check(world.mainStage[r] == 5 && world.UnlockedRegion() == std::min(5, r + 1),
+            check(world.mainStage[r] == 5 &&
+                      world.UnlockedRegion() == std::min(RegionCount - 1, r + 1),
                   "report opens next village without optional quest requirement");
         }
-        check(world.hope == 9 && !world.cleared,
+        check(world.hope == RegionCount + (RegionCount + 1) / 2 && !world.cleared,
               "ending preserves explorable world and optional quests");
         check(world.EventCount(1, WorldEventKind::Rumor) == 1 &&
                   world.EventCount(3, WorldEventKind::Rumor) == 1 &&
@@ -461,7 +462,7 @@ namespace proto
             return false;
         };
         bool journeyOk = true;
-        for (int r = 0; r < 6 && journeyOk; ++r)
+        for (int r = 0; r < RegionCount && journeyOk; ++r)
         {
             auto talkToGiver = [&]()
             {
@@ -532,8 +533,8 @@ namespace proto
                       << " health=" << journey.Player().hp << " stage=" << journey.mainStage[r]
                       << " instance=" << journey.instance << " complete=" << journeyOk << '\n';
         }
-        check(journeyOk && journey.mainStage[5] == 5,
-              "six-region journey through real movement, quests and combat without stat or kill "
+        check(journeyOk && journey.mainStage[RegionCount - 1] == 5,
+              "seven-region journey through real movement, quests and combat without stat or kill "
               "overrides");
         BehaviorTree enemy, npc(true);
         BtContext c;

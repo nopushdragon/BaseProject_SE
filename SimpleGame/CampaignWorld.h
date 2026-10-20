@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <deque>
 #include "Adventurer.h"
+#include "Settlement.h"
 
 namespace proto
 {
@@ -20,7 +21,9 @@ namespace proto
         Birth,
         Murder,
         Damage,
-        AdventurerDeath
+        AdventurerDeath,
+        Migration,
+        Waystone
     };
 
     struct WorldEvent
@@ -40,7 +43,10 @@ namespace proto
         TownNpc(int region, int role, int resident = 0);
         int region, role;
         int resident = 0;
-        V3 home;
+        int identity = 0, household = 0, family = 0, originRegion = 0, building = -1;
+        bool child = false;
+        std::wstring housingStory, relation;
+        V3 home, workplace;
         BehaviorTree behavior{true};
         std::wstring DisplayName() const;
         std::wstring Purpose() const;
@@ -101,6 +107,20 @@ namespace proto
         std::wstring SettlementSituation(int region) const;
         std::array<int, RegionCount> mainStage{}, sideStage{}, sideChoice{}, mainChoice{};
         std::array<bool, RegionCount> bossDefeated{};
+        std::array<bool, RegionCount> visited{};
+        std::array<float, RegionCount> settlementRumors{}, settlementDanger{};
+        std::vector<Household> households;
+        std::vector<ResidentIdentity> residents;
+        double settlementTime = 0;
+        double settlementMilliseconds = 0;
+        uint64_t settlementEvaluations = 0;
+        bool TeleportTo(int destination);
+        void DiscoverTown();
+        void UpdateSettlements(float dt);
+        bool RelocateHousehold(int id, int destination, int reason);
+        const Household* FindHousehold(int id) const;
+        int TownPopulation(int region) const;
+        static bool SettlementTest();
         int instance = -1, mapRevision = 0, hope = 0;
         int checkpoint = 0;
         bool dialogOpen = false, inventoryOpen = false;
@@ -148,14 +168,21 @@ namespace proto
         std::filesystem::path savePath;
         std::deque<WorldEvent> events;
         uint64_t nextEvent = 1;
-        std::array<std::array<uint64_t, 10>, RegionCount> eventCounts{};
+        std::array<std::array<uint64_t, 12>, RegionCount> eventCounts{};
         float aiTimer = 0, npcTimer = 0;
+        float settlementTimer = 0;
+        size_t householdCursor = 0;
+        void InitializeSettlements();
+        void BindResidents(bool recreate = false);
+        V3 ResidentHome(const Household& household, int member) const;
+        bool AddSuccessor();
+        void OpenWaystone(int region);
         void Populate();
         void Show(const std::wstring& name,
                   const std::wstring& text,
                   std::vector<std::wstring> options = {L"계속"},
                   std::function<void(int)> action = {});
         void Talk(TownNpc& npc);
-        void Configure(EnemyActor& enemy, int species, V3 home);
+        void Configure(EnemyActor& enemy, int species, V3 home, int region);
     };
 } // namespace proto

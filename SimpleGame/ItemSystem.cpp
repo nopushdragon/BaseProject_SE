@@ -103,7 +103,7 @@ namespace proto
                 throw std::runtime_error("Invalid drop table row");
             }
             DropSpec d{std::stoi(row[0]), std::stoi(row[1]), std::stoi(row[2])};
-            if (d.region < 0 || d.region >= 6 || !Find(d.item) || d.weight <= 0)
+            if (d.region < 0 || d.region >= RegionCount || !Find(d.item) || d.weight <= 0)
             {
                 throw std::runtime_error("Invalid drop table reference");
             }
@@ -116,13 +116,13 @@ namespace proto
                 throw std::runtime_error("Invalid reward table row");
             }
             int r = std::stoi(row[0]), main = std::stoi(row[1]), side = std::stoi(row[2]);
-            if (r < 0 || r >= 6 || !Find(main) || !Find(side))
+            if (r < 0 || r >= RegionCount || !Find(main) || !Find(side))
             {
                 throw std::runtime_error("Invalid quest reward reference");
             }
             rewards[r] = {main, side};
         }
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             if (!rewards[r][0] || !rewards[r][1] ||
                 std::none_of(drops.begin(),

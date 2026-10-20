@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "CampaignData.h"
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -47,7 +48,7 @@ namespace proto
         ItemDatabase();
         std::vector<ItemSpec> items;
         std::vector<DropSpec> drops;
-        std::array<std::array<int, 2>, 6> rewards{};
+        std::array<std::array<int, 2>, RegionCount> rewards{};
     };
 
     struct Inventory

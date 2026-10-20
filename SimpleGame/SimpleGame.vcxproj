@@ -184,7 +184,6 @@
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="WorldEvents.cpp" />
     <ClCompile Include="Actor.cpp" />
     <ClCompile Include="ItemSystem.cpp" />
     <ClCompile Include="PlayerMovement.cpp" />
@@ -216,7 +215,7 @@
     <ClCompile Include="EnvironmentRender.cpp" />
     <ClCompile Include="CampaignMap.cpp" />
     <ClCompile Include="BehaviorTree.cpp" />
-    <ClCompile Include="CampaignWorld.cpp" />
+    <ClCompile Include="CampaignWorld.cpp" /><ClCompile Include="WorldEvents.cpp" />
     <ClCompile Include="CampaignSave.cpp" />
     <ClCompile Include="CampaignTests.cpp" />
     <ClCompile Include="CampaignRenderer.cpp" />
@@ -224,6 +223,10 @@
     <ClCompile Include="World.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />
     <ClCompile Include="SpriteArt.cpp" />
+    <ClCompile Include="Settlement.cpp" />
+    <ClCompile Include="Waystone.cpp" />
+    <ClCompile Include="SettlementTests.cpp" />
+    <ClInclude Include="Settlement.h" />
     <ClCompile Include="SimpleGame.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>

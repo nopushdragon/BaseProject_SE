@@ -152,7 +152,7 @@ namespace proto
               L"대피로가 확보됐다. 시민이 빠져나갈 길을 남긴 채 마왕을 쓰러뜨릴 수 있다. 로엔에게 "
               L"준비가 끝났음을 알리자.",
               L"장치가 멎었어. 사람들은 스스로 문을 나서고 있어. 흑무가 모두 걷히려면 시간이 "
-              L"필요하지만, 내일을 정할 자유는 돌아왔어.",
+              L"필요하지만, 내일을 정할 자유는 돌아왔어. 동쪽 새벽터에서 돌아갈 집을 함께 세우자.",
               L"원정 전날의 식탁",
               L"보급관 은",
               L"마을마다 다른 음식을 가져왔어요. 길가 수레에 놓친 식기를 찾아 주면 오늘은 모두 한 "
@@ -165,7 +165,32 @@ namespace proto
               L"기분이겠지요.",
               {.29f, .32f, .30f},
               {.24f, .34f, .27f},
-              {.37f, .29f, .22f}}}};
+              {.37f, .29f, .22f}},
+             {L"새벽터",
+              L"떠날 자유와 돌아올 집",
+              L"다시 싹트는 개간지",
+              L"옛 격리 수문",
+              L"명령에 남은 파수병",
+              L"돌아갈 주소",
+              L"개간지의 주거 명부",
+              L"정착관 나래",
+              L"마왕은 쓰러졌지만 옛 수문은 아직 주민을 가두고 있어요. 동쪽 개간지에서 집을 "
+              L"되찾으려는 사람들의 명부를 찾아 주세요.",
+              L"명부에는 가족과 살 사람, 홀로 살 사람의 희망이 각각 적혀 있다. 옛 파수병은 "
+              L"주인을 잃은 격리 명령을 반복한다. 새 명부를 나래에게 전하자.",
+              L"수문이 열렸어요. 누구와 살지, 어디로 떠날지는 각자의 선택이에요. 전송석에는 "
+              L"돌아갈 주소를 남겼어요. 우리에게는 이제 지켜 갈 일상이 있어요.",
+              L"한 지붕, 다른 문",
+              L"목수 시루",
+              L"가족을 사랑하지만 따로 살기로 했어요. 개간지에 두고 온 문패를 찾아 주시겠어요?",
+              L"새집의 문패",
+              L"혼자 살 집의 문에 건다",
+              L"가족과 새집의 저녁을 나눈다",
+              L"혼자 사는 일이 혼자 남겨지는 일은 아니겠지요. 제 문을 제 손으로 열어 볼게요.",
+              L"식사가 끝나면 각자의 집으로 돌아가요. 다음에 만날 약속도 우리 스스로 정했어요.",
+              {.32f, .39f, .29f},
+              {.32f, .45f, .30f},
+              {.39f, .35f, .26f}}}};
         return data;
     }
 
@@ -181,12 +206,12 @@ namespace proto
         }
         // Streets stay open through the centre; outlying homes dissolve into the field.
         int placed = 0;
-        for (int attempt = 0; attempt < 3000 && placed < 12 + region * 2; ++attempt)
+        for (int attempt = 0; attempt < 12000 && houses.size() < HomesPerTown; ++attempt)
         {
             int n = placed;
             auto h = Hash(attempt, region, 701);
             // Irregular blocks follow bent lanes; different settlement sizes remain reproducible.
-            V3 p{float(int(h % 115) - 57), 0, float(int((h >> 9) % 119) - 59)};
+            V3 p{float(int(h % 139) - 69), 0, float(int((h >> 9) % 143) - 71)};
             HouseSpec candidate{p, 5.f + n % 3, 4.f + n % 2, 3.f + (region == 2 ? 2 : n % 2)};
             candidate.variant = int(houses.size() % 3);
             bool wet = false;
@@ -197,8 +222,11 @@ namespace proto
                     wet = wet || TownWater(TownPosition(region) + p + V3{x, 0, z});
                 }
             }
-            if (wet || TrailDistance(TownPosition(region) + p) <
-                           std::max(candidate.width, candidate.depth) * .5f + 4.f)
+            if (Dot(p - (WaystonePosition(region) - TownPosition(region)),
+                    p - (WaystonePosition(region) - TownPosition(region))) < 100 ||
+                wet ||
+                TrailDistance(TownPosition(region) + p) <
+                    std::max(candidate.width, candidate.depth) * .5f + 4.f)
             {
                 continue;
             }
@@ -282,7 +310,7 @@ namespace proto
 
     float RoadZ(float x)
     {
-        return 18.f * std::sin((x + RegionSpacing * 2.5f) * Pi / RegionSpacing);
+        return 18.f * std::sin((x + RegionSpacing * (RegionCount - 1) * .5f) * Pi / RegionSpacing);
     }
 
     V3 GatePosition(int r)
@@ -354,7 +382,18 @@ namespace proto
 
     V3 TownPosition(int r)
     {
-        return {RegionSpacing * (r - 2.5f), 0, 0};
+        return {RegionSpacing * (r - (RegionCount - 1) * .5f), 0, 0};
+    }
+
+    V3 WaystonePosition(int r)
+    {
+        return TownPosition(r) + V3{-14, 0, -4};
+    }
+
+    int RegionArt(int r)
+    {
+        // The rebuilding settlement reuses the woodland assets with its own regional palette.
+        return r % RegionArtCount;
     }
 
     V3 CluePosition(int r)

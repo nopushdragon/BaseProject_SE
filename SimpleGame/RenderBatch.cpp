@@ -150,8 +150,10 @@ void Renderer::InitializeBatches()
            "static_gpu_copy_bytes,static_reserved_bytes,static_subdraws\n";
     if (Campaign())
     {
-        profileLog << "rpg_props=" << game->map->props.size()
-                   << " cached_models=20 npc_count=144 adventurers=36 equipment_items=16 "
+        profileLog << "rpg_props=" << game->map->props.size() << " cached_models=20 npc_count="
+                   << scene->Query<proto::TownNpc>(game->Root(), true).size()
+                   << " adventurers=" << scene->Query<proto::Adventurer>(game->Root(), true).size()
+                   << " equipment_items=16 "
                       "sprite_atlas_bytes=88473600 ai_hz=10 npc_hz=10\n";
     }
     actors = Upload(Primitive(root / "MeshCache" / "sprite-v1.mesh", false, profileLog));

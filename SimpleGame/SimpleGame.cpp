@@ -20,6 +20,7 @@ but WITHOUT ANY WARRANTY.
 #include <iomanip>
 #include <sstream>
 #include <limits>
+#include <thread>
 #include <Windows.h>
 
 namespace
@@ -241,11 +242,12 @@ int main(int argc, char** argv)
 {
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
-         newGame = false;
+         newGame = false, monitorTest = false;
     uint32_t seed = 911;
     std::string capture, performanceCapture;
 
     unsigned short monitorPort = 8765;
+    bool openMonitor = true;
     for (int i = 1; i < argc; ++i)
     {
         std::string arg = argv[i];
@@ -257,6 +259,10 @@ int main(int argc, char** argv)
         else if (arg == "--campaign-test")
         {
             campaignTest = true;
+        }
+        else if (arg == "--monitor-test")
+        {
+            monitorTest = true;
         }
         else if (arg == "--legacy-level")
         {
@@ -281,6 +287,10 @@ int main(int argc, char** argv)
         else if (arg == "--level-test")
         {
             levelTest = true;
+        }
+        else if (arg == "--no-open-monitor")
+        {
+            openMonitor = false;
         }
         else if (arg == "--monitor-port" && i + 1 < argc)
         {
@@ -338,13 +348,25 @@ int main(int argc, char** argv)
         }
         else
         {
-            std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
-                         "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
-                         "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
-                         "0..65535] [--perf-test output.csv]\n";
+            std::cerr
+                << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
+                   "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
+                   "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
+                   "0..65535] [--no-open-monitor] [--monitor-test] [--perf-test output.csv]\n";
 
             return 2;
         }
+    }
+
+    if (monitorTest)
+    {
+        if (village || selfTest || gallery || levelTest || playTest || legacy || campaignTest ||
+            !performanceCapture.empty() || !capture.empty() || monitorPort == 0)
+        {
+            std::cerr << "Monitor test requires campaign mode, a port and no other test mode.\n";
+            return 2;
+        }
+        hidden = true;
     }
 
     // Only pass the executable name to GLUT; the application owns its CLI options.
@@ -387,8 +409,8 @@ int main(int argc, char** argv)
                                           !(village || selfTest || gallery),
                                           seed,
                                           campaignMode,
-                                          campaignMode && !campaignTest && capture.empty() &&
-                                              performanceCapture.empty(),
+                                          campaignMode && !campaignTest && !monitorTest &&
+                                              capture.empty() && performanceCapture.empty(),
                                           newGame);
 
     if (!renderer->IsInitialized())
@@ -470,7 +492,23 @@ int main(int argc, char** argv)
         renderer->SetPostComparison(false);
     }
 
-    renderer->StartMonitoring(monitorPort);
+    renderer->StartMonitoring(monitorPort, openMonitor && !hidden);
+
+    if (monitorTest)
+    {
+        // External HTTP checks get a bounded, save-isolated server. RAII shuts it down normally.
+        const auto started = std::chrono::steady_clock::now();
+        for (int frame = 0; frame < 2100; ++frame)
+        {
+            renderer->Update(1.f / 60, 0, 0);
+            renderer->UpdateMonitoring();
+            std::this_thread::sleep_until(started + std::chrono::microseconds((frame + 1) * 16667));
+        }
+        renderer.reset();
+        glutDestroyWindow(window);
+        std::cout << "MONITOR TEST COMPLETE: 35 seconds, hidden, no save, normal shutdown\n";
+        return 0;
+    }
 
     glutMouseFunc(
         [](int button, int state, int x, int y)

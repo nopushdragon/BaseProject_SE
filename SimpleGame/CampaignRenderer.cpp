@@ -116,6 +116,27 @@ void Renderer::Click(int x, int y)
                 selected = npc.Id();
             }
         }
+        for (const auto& stone : scene->Query<CampaignPoint>())
+        {
+            if (stone.kind != 4)
+            {
+                continue;
+            }
+            auto p = stone.WorldPosition() + V3{0, 1.4f, 0};
+            float sx = (currentVP.v[0] * p.x + currentVP.v[4] * p.y + currentVP.v[8] * p.z +
+                        currentVP.v[12]) *
+                           .5f +
+                       .5f;
+            float sy = (currentVP.v[1] * p.x + currentVP.v[5] * p.y + currentVP.v[9] * p.z +
+                        currentVP.v[13]) *
+                           .5f +
+                       .5f;
+            if (std::abs(X - sx * 1600) < 28 && std::abs(Y - (1 - sy) * 900) < 42)
+            {
+                hit = true;
+                selected = stone.Id();
+            }
+        }
         if (hit)
         {
             campaign->Interact(selected);
@@ -169,6 +190,27 @@ void Renderer::CampaignOverlay()
             currentVP.v[1] * p.x + currentVP.v[5] * p.y + currentVP.v[9] * p.z + currentVP.v[13];
         return V3{(X * .5f + .5f) * 1600, (.5f - Y * .5f) * 900, 0};
     };
+    ActorId focusedResident = 0;
+    float focusDistance = 4.2f * 4.2f;
+    for (const auto& npc : scene->Query<TownNpc>())
+    {
+        V3 delta = npc.WorldPosition() - player;
+        float distance = Dot(delta, delta);
+        if (distance >= 4.2f * 4.2f)
+        {
+            continue;
+        }
+        if (world.dialogOpen && npc.DisplayName() == world.speaker)
+        {
+            focusedResident = npc.Id();
+            break;
+        }
+        if (distance < focusDistance)
+        {
+            focusedResident = npc.Id();
+            focusDistance = distance;
+        }
+    }
     for (const auto& npc : scene->Query<TownNpc>())
     {
         V3 p = npc.WorldPosition();
@@ -180,7 +222,7 @@ void Renderer::CampaignOverlay()
             npc.WorldMatrix(), {0, SpriteHeadHeight(npc.frame, npc.facing) * npc.spriteScale, 0}));
         bool quest = npc.role == 0 ? world.mainStage[npc.region] < 5
                                    : npc.role == 1 && world.sideStage[npc.region] < 3;
-        bool showName = Dot(p - player, p - player) < 4.2f * 4.2f;
+        bool showName = npc.Id() == focusedResident;
         float nameWidth = showName ? draw.Nameplate(screen.x, screen.y - 2, npc.DisplayName()) : 0;
         if (quest)
         {
@@ -217,7 +259,7 @@ void Renderer::CampaignOverlay()
     if (const auto* boss = world.Boss())
     {
         draw.Panel(480, 103, 640, 66);
-        draw.Text(650, 111, 430, 29, MonsterName(boss->species), 20);
+        draw.Text(650, 111, 430, 29, Regions()[boss->region].boss, 20);
         draw.Fill(502, 148, 596, 6, {.23f, .15f, .18f});
         draw.Fill(502, 148, 596 * boss->hp / boss->maxHp, 6, {.72f, .29f, .30f});
     }
@@ -352,7 +394,7 @@ bool Renderer::CampaignTest(const std::string& captures)
              SpriteContactSheet(captures + "-player-poses.bmp", 2) &&
              SpriteContactSheet(captures + "-items.bmp", 3) && ok;
     }
-    for (int r = 0; r < 6; ++r)
+    for (int r = 0; r < RegionCount; ++r)
     {
         for (int prior = 0; prior < r; ++prior)
         {
@@ -447,7 +489,49 @@ bool Renderer::CampaignTest(const std::string& captures)
         campaign->LeaveDungeon();
         SyncCampaignScene();
     }
+    campaign->visited.fill(true);
+    campaign->Player().SetWorldPosition(WaystonePosition(0) + V3{0, 0, 3});
+    ++campaign->mapRevision;
+    SyncCampaignScene();
+    campaign->Interact();
+    Draw();
+    bool stoneUi = campaign->dialogOpen && campaign->choices.size() == RegionCount;
+    if (!captures.empty())
+    {
+        ok = Capture(captures + "-waystone-menu.bmp") && ok;
+    }
+    // Select the seventh town through the same scaled mouse hit region used by the player.
+    Click(int((250 + (RegionCount - 1.5f) * 1100.f / RegionCount) * width / 1600),
+          height * 807 / 900);
+    Draw();
+    stoneUi = stoneUi && !campaign->dialogOpen && campaign->Region() == RegionCount - 1 &&
+              game->map->CanStand(campaign->Player().WorldPosition()) &&
+              glGetError() == GL_NO_ERROR;
+    if (!captures.empty())
+    {
+        ok = Capture(captures + "-waystone-arrival.bmp") && ok;
+    }
+    for (const auto& npc : scene->Query<TownNpc>())
+    {
+        if (npc.region == RegionCount - 1 && npc.role == 2 && !npc.child)
+        {
+            campaign->Player().SetWorldPosition(npc.WorldPosition() + V3{0, 0, 1.8f});
+            ++campaign->mapRevision;
+            SyncCampaignScene();
+            campaign->Interact(npc.Id());
+            Draw();
+            if (!captures.empty())
+            {
+                ok = Capture(captures + "-family-dialogue.bmp") && ok;
+            }
+            campaign->Choose(0);
+            break;
+        }
+    }
+    std::cout << "WAYSTONE INPUT " << (stoneUi ? "PASS" : "FAIL")
+              << ": seven destination buttons, actual click, safe arrival and scene streaming\n";
+    ok = stoneUi && ok;
     std::cout << "CAMPAIGN RENDER " << (ok ? "PASS" : "FAIL")
-              << ": six villages, Korean sprite UI, dialogue, six boss instances, GL state\n";
+              << ": seven villages, Korean sprite UI, dialogue, seven boss instances, GL state\n";
     return ok;
 }

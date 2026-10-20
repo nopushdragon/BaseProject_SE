@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include <fstream>
 #include <iostream>
+#include <set>
+#include <iomanip>
 
 namespace proto
 {
@@ -17,11 +19,12 @@ namespace proto
         auto temporary = savePath;
         temporary += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
         std::ofstream out(temporary);
-        out << "LAST_LANTERN_CAMPAIGN 3 " << overworldMap->seed << '\n';
+        out << std::setprecision(17);
+        out << "LAST_LANTERN_CAMPAIGN 4 " << overworldMap->seed << '\n';
         // Resume in the last safe village, never inside a missing or already-cleared instance.
         out << Player().level << ' ' << Player().xp << ' ' << Player().weapon << ' ' << checkpoint
             << ' ' << hope << '\n';
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             out << mainStage[r] << ' ' << sideStage[r] << ' ' << sideChoice[r] << ' '
                 << bossDefeated[r] << ' ' << mainChoice[r] << '\n';
@@ -41,6 +44,40 @@ namespace proto
             out << id << ' ';
         }
         out << '\n';
+        out << "SETTLEMENTS " << RegionCount << ' ' << households.size() << ' ' << residents.size()
+            << ' ' << settlementTime << '\n';
+        for (bool value : visited)
+        {
+            out << value << ' ';
+        }
+        out << '\n';
+        for (float value : settlementRumors)
+        {
+            out << value << ' ';
+        }
+        out << '\n';
+        for (float value : settlementDanger)
+        {
+            out << value << ' ';
+        }
+        out << '\n';
+        for (const auto& h : households)
+        {
+            out << h.id << ' ' << h.region << ' ' << h.building << ' ' << h.family << ' '
+                << int(h.kind) << ' ' << int(h.temperament) << ' ' << h.lastMove << ' ' << h.moves
+                << ' ' << h.reason << ' ' << h.members.size();
+            for (int member : h.members)
+            {
+                out << ' ' << member;
+            }
+            out << '\n';
+        }
+        for (const auto& identity : residents)
+        {
+            out << identity.id << ' ' << identity.origin << ' ' << identity.ordinal << ' '
+                << identity.household << ' ' << identity.family << ' ' << identity.member << '\n';
+        }
+        out << "END\n";
         out.close();
         bool saved = bool(out) &&
                      MoveFileExW(temporary.c_str(), savePath.c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -61,19 +98,20 @@ namespace proto
         std::string magic;
         int version, level, xp, weapon, town, savedHope;
         uint32_t seed;
-        std::array<int, 6> main{}, side{}, choice{}, boss{}, mainDecision{};
+        std::array<int, RegionCount> main{}, side{}, choice{}, boss{}, mainDecision{};
         if (!(in >> magic >> version >> seed >> level >> xp >> weapon >> town >> savedHope) ||
-            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 3) ||
+            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 4) ||
             seed != overworldMap->seed)
         {
             return false;
         }
         if (level < 1 || level > 20 || xp < 0 || xp > 300 || weapon < 0 || weapon > 20 ||
-            town < 0 || town > 5 || savedHope < 0 || savedHope > 12)
+            town < 0 || town >= (version < 4 ? 6 : RegionCount) || savedHope < 0 ||
+            savedHope > RegionCount * 2)
         {
             return false;
         }
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < (version < 4 ? 6 : RegionCount); ++r)
         {
             if (!(in >> main[r] >> side[r] >> choice[r] >> boss[r] >> mainDecision[r]))
             {
@@ -94,7 +132,7 @@ namespace proto
             }
         }
         int unlocked = 0;
-        while (unlocked < 5 && main[unlocked] == 5)
+        while (unlocked < RegionCount - 1 && main[unlocked] == 5)
         {
             ++unlocked;
         }
@@ -103,7 +141,7 @@ namespace proto
             return false;
         }
         int expectedHope = 0;
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             expectedHope += (main[r] == 5) + (side[r] == 3);
         }
@@ -151,13 +189,188 @@ namespace proto
                 }
             }
         }
+        std::array<bool, RegionCount> savedVisited{};
+        std::array<float, RegionCount> rumors{}, danger{};
+        double clock = 0;
+        std::vector<Household> savedHouseholds;
+        std::vector<ResidentIdentity> savedResidents;
+        if (version == 4)
+        {
+            int regions, homes, people;
+            std::string tag;
+            if (!(in >> tag >> regions >> homes >> people >> clock) || tag != "SETTLEMENTS" ||
+                regions != RegionCount || homes < RegionCount * InitialHouseholdsPerTown ||
+                homes > RegionCount * HomesPerTown || people < RegionCount * ResidentsPerTown ||
+                people > 4096 || !std::isfinite(clock) || clock < 0 || clock > 1e12)
+            {
+                return false;
+            }
+            for (int r = 0; r < RegionCount; ++r)
+            {
+                int value;
+                if (!(in >> value) || value < 0 || value > 1 || (value && r > unlocked))
+                {
+                    return false;
+                }
+                savedVisited[r] = value != 0;
+            }
+            if (!savedVisited[0] || !savedVisited[town])
+            {
+                return false;
+            }
+            for (auto* signals : {&rumors, &danger})
+            {
+                for (auto& value : *signals)
+                {
+                    if (!(in >> value) || !std::isfinite(value) || value < 0 || value > 8)
+                    {
+                        return false;
+                    }
+                }
+            }
+            std::set<std::pair<int, int>> addresses;
+            std::vector<int> membership(people + 1);
+            for (int n = 0; n < homes; ++n)
+            {
+                Household h;
+                int kind, temperament, count;
+                if (!(in >> h.id >> h.region >> h.building >> h.family >> kind >> temperament >>
+                      h.lastMove >> h.moves >> h.reason >> count) ||
+                    h.id != n + 1 || h.region < 0 || h.region >= RegionCount || h.building < 0 ||
+                    h.building >= HomesPerTown || h.family < 1 || h.family > homes || kind < 0 ||
+                    kind > int(HouseholdKind::Successor) || temperament < 0 ||
+                    temperament > int(ResidentTemperament::FamilyOriented) ||
+                    !std::isfinite(h.lastMove) || h.lastMove < -300 || h.lastMove > clock ||
+                    h.moves < 0 || h.reason < 0 || h.reason > 5 || count < 1 || count > 128 ||
+                    !addresses.insert({h.region, h.building}).second)
+                {
+                    return false;
+                }
+                h.kind = HouseholdKind(kind);
+                h.temperament = ResidentTemperament(temperament);
+                if (n < RegionCount * InitialHouseholdsPerTown)
+                {
+                    const auto& original = households[n];
+                    if (h.kind != original.kind || h.family != original.family ||
+                        h.temperament != original.temperament ||
+                        (h.kind == HouseholdKind::Core &&
+                         (h.region != n / InitialHouseholdsPerTown ||
+                          h.building != n % InitialHouseholdsPerTown ||
+                          count != int(original.members.size()))) ||
+                        (h.moves && h.region > unlocked))
+                    {
+                        return false;
+                    }
+                }
+                else if (h.kind != HouseholdKind::Successor)
+                {
+                    return false;
+                }
+                for (int i = 0; i < count; ++i)
+                {
+                    int member;
+                    if (!(in >> member) || member < 1 || member > people || membership[member])
+                    {
+                        return false;
+                    }
+                    membership[member] = h.id;
+                    h.members.push_back(member);
+                }
+                savedHouseholds.push_back(std::move(h));
+            }
+            for (int n = 0; n < people; ++n)
+            {
+                ResidentIdentity identity;
+                if (!(in >> identity.id >> identity.origin >> identity.ordinal >>
+                      identity.household >> identity.family >> identity.member) ||
+                    identity.id != n + 1 || identity.origin < 0 || identity.origin >= RegionCount ||
+                    identity.ordinal < 0 || identity.ordinal > 10000 || identity.household < 1 ||
+                    identity.household > homes || membership[identity.id] != identity.household)
+                {
+                    return false;
+                }
+                const auto& h = savedHouseholds[identity.household - 1];
+                if (identity.family != h.family || identity.member < 0 ||
+                    identity.member >= int(h.members.size()) ||
+                    h.members[identity.member] != identity.id)
+                {
+                    return false;
+                }
+                if (n < RegionCount * ResidentsPerTown)
+                {
+                    const auto& original = residents[n];
+                    if (identity.origin != original.origin ||
+                        identity.ordinal != original.ordinal ||
+                        identity.household != original.household ||
+                        identity.family != original.family || identity.member != original.member)
+                    {
+                        return false;
+                    }
+                }
+                else if (identity.ordinal < ResidentsPerTown)
+                {
+                    return false;
+                }
+                savedResidents.push_back(identity);
+            }
+            if (!(in >> tag) || tag != "END")
+            {
+                return false;
+            }
+        }
+        else
+        {
+            // Old saves used six towns and had no residence/visit records. Keep their story IDs.
+            savedHouseholds.assign(households.begin(),
+                                   households.begin() + RegionCount * InitialHouseholdsPerTown);
+            savedResidents.assign(residents.begin(),
+                                  residents.begin() + RegionCount * ResidentsPerTown);
+            for (auto& h : savedHouseholds)
+            {
+                h.region = (h.id - 1) / InitialHouseholdsPerTown;
+                h.building = (h.id - 1) % InitialHouseholdsPerTown;
+                h.lastMove = -300;
+                h.moves = h.reason = 0;
+                h.members.clear();
+            }
+            for (const auto& identity : savedResidents)
+            {
+                savedHouseholds[identity.household - 1].members.push_back(identity.id);
+            }
+            for (int r = 0; r < 6; ++r)
+            {
+                savedVisited[r] = r <= town || main[r] > 0 || side[r] > 0;
+            }
+        }
+        try
+        {
+            for (const auto& identity : savedResidents)
+            {
+                ResidentHome(savedHouseholds[identity.household - 1], identity.member);
+            }
+        }
+        catch (const std::runtime_error&)
+        {
+            return false;
+        }
+        // No live state is changed until the complete story, inventory and residence graph
+        // validates.
+        households = std::move(savedHouseholds);
+        residents = std::move(savedResidents);
+        visited = savedVisited;
+        settlementRumors = rumors;
+        settlementDanger = danger;
+        settlementTime = clock;
+        settlementTimer = 0;
+        householdCursor = 0;
+        BindResidents(true);
         rewardMailbox = savedMailbox;
         Player().inventory = savedInventory;
         mainStage = main;
         mainChoice = mainDecision;
         sideStage = side;
         sideChoice = choice;
-        for (int r = 0; r < 6; ++r)
+        for (int r = 0; r < RegionCount; ++r)
         {
             bossDefeated[r] = boss[r] != 0;
         }

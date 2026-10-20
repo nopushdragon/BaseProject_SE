@@ -49,6 +49,7 @@ namespace proto
                     }
                     for (V3 landmark : {CluePosition(region),
                                         SidePosition(region),
+                                        WaystonePosition(region),
                                         EntrancePosition(region),
                                         TownPosition(region) + V3{0, 0, -5},
                                         TownPosition(region) + V3{0, 0, -10}})
@@ -149,7 +150,7 @@ namespace proto
                 auto h = Hash(attempt, r, seed + 817);
                 V3 p = TownPosition(r) +
                        V3{float(int(h % 101) - 50), 0, float(int((h >> 10) % 111) - 55)};
-                if (place(p, townKinds[r][townCount % 10], r, int(h >> 25) % 4))
+                if (place(p, townKinds[RegionArt(r)][townCount % 10], r, int(h >> 25) % 4))
                 {
                     ++townCount;
                 }

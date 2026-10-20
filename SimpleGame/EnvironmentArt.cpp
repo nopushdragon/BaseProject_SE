@@ -139,7 +139,7 @@ namespace proto
                             {
                                 throw std::runtime_error("Too many house silhouettes in atlas row");
                             }
-                            art.houseRects[variant * 6 + region++] = {
+                            art.houseRects[variant * RegionArtCount + region++] = {
                                 left, top, x - left, bottom - top + 1};
                         }
                         left = -1;
@@ -161,7 +161,7 @@ namespace proto
     void HouseSprite(Geometry& g, V3 base, float width, int region, int variant)
     {
         const auto& art = EnvironmentArt::Get();
-        const auto& rect = art.houseRects.at(variant * 6 + region);
+        const auto& rect = art.houseRects.at(variant * RegionArtCount + RegionArt(region));
         // Same fixed camera-facing plane as character sprites; geometry remains static and batched.
         V3 up{0, .778f, -.628f}, normal{0, .628f, .778f};
         float height = width * float(rect.height) / rect.width;
@@ -232,7 +232,8 @@ namespace proto
             {
                 auto extent = [&](const HouseSpec& house)
                 {
-                    const auto& r = art.houseRects[house.variant * 6 + region];
+                    const auto& r =
+                        art.houseRects[house.variant * RegionArtCount + RegionArt(region)];
                     float bottom = -.628f * (house.position.z + house.depth * .5f);
                     return std::pair<float, float>{bottom,
                                                    bottom + (house.width + 1) * r.height / r.width};

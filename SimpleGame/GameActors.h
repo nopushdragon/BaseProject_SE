@@ -87,6 +87,7 @@ namespace proto
 
         BehaviorTree behavior;
         int species = -1;
+        int region = 0;
         V3 home;
         float moveSpeed = 1.65f, attackRange = 1.3f, attackDamage = 9, attackRadius = 1.5f;
         V3 patrolTarget;

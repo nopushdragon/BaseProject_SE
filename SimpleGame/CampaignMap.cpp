@@ -8,7 +8,7 @@ namespace proto
     void FarmingMap::GenerateCampaign()
     {
         start = dungeon ? V3{0, 0, 12} : TownPosition(0) + V3{0, 0, 5};
-        bossRoom = dungeon ? V3{0, 0, -8} : EntrancePosition(5);
+        bossRoom = dungeon ? V3{0, 0, -8} : EntrancePosition(RegionCount - 1);
         for (int z = 0; z < rows; ++z)
         {
             for (int x = 0; x < dimension; ++x)
@@ -41,6 +41,11 @@ namespace proto
                     }
                     wall = wall || BuildingFootprint(p, r) ||
                            (TownWater(p) && TrailDistance(p) > 3.8f);
+                    V3 stone = p - WaystonePosition(r);
+                    if (Dot(stone, stone) < 36)
+                    {
+                        wall = std::abs(stone.x) < 1.1f && std::abs(stone.z) < 1.1f;
+                    }
                     if (r == 1 && std::abs(d.x) < 1.4f && std::abs(p.z + 10) < 1.4f)
                     {
                         wall = true;
@@ -276,6 +281,37 @@ namespace proto
             for (int r = 0; r < RegionCount; ++r)
             {
                 const auto& region = Regions()[r];
+                V3 stone = WaystonePosition(r);
+                if (belongs(stone))
+                {
+                    MeshSection section(data, "Village waystone", stone);
+                    Box(g, stone + V3{-1, 0, -1}, {2, .35f, 2}, {.30f, .34f, .35f}, 2);
+                    Box(g,
+                        stone + V3{-.65f, .35f, -.65f},
+                        {1.3f, .45f, 1.3f},
+                        {.42f, .47f, .45f},
+                        2);
+                    const V3 corners[] = {{-.55f, 1.4f, -.55f},
+                                          {-.55f, 1.4f, .55f},
+                                          {.55f, 1.4f, .55f},
+                                          {.55f, 1.4f, -.55f}};
+                    for (int face = 0; face < 4; ++face)
+                    {
+                        V3 color = V3{.26f, .76f, .82f} * (1.f - face * .10f);
+                        Triangle(g,
+                                 stone + corners[face],
+                                 stone + corners[(face + 1) % 4],
+                                 stone + V3{0, 2.8f, 0},
+                                 color,
+                                 6);
+                        Triangle(g,
+                                 stone + corners[(face + 1) % 4],
+                                 stone + corners[face],
+                                 stone + V3{0, .8f, 0},
+                                 color,
+                                 6);
+                    }
+                }
                 for (const auto& house : VillageBuildings(r))
                 {
                     V3 p = TownPosition(r) + house.position;

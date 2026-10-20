@@ -22,15 +22,11 @@ namespace proto
         home = TownPosition(r) + (role == 0   ? V3{-3, 0, 3}
                                   : role == 1 ? V3{3, 0, 4}
                                               : V3{0, 0, -3});
-        if (role == 2)
-        {
-            const auto& houses = VillageBuildings(r);
-            const auto& house = houses[resident % houses.size()];
-            home = TownPosition(r) + house.position +
-                   V3{float(resident / int(houses.size())) * 2, 0, house.depth * .5f + 4};
-        }
+        originRegion = r;
+        workplace = home;
         position = home;
-        frame = role == 2 ? SpriteResidentFirst + resident * 6 : 32 + (region * 3 + role) * 6;
+        frame = role == 2 ? SpriteResidentFirst + (child ? 4 : resident % 22) * 6
+                          : 32 + (RegionArt(originRegion) * 3 + role) * 6;
         tint = {1, 1, 1};
     }
 
@@ -44,7 +40,7 @@ namespace proto
         c.walking = role == 2 ? std::fmod(time + region * 3 + resident * 1.7f, 18.f) < 7.f
                               : std::fmod(time + region * 3 + role * 5, 12.f) > 8;
         auto action = behavior.Tick(c);
-        V3 target = home;
+        V3 target = workplace;
         if (action == BtAction::Talk)
         {
             facing = Direction(player.x - old.x, player.z - old.z);
@@ -53,13 +49,13 @@ namespace proto
         {
             if (action == BtAction::Flee)
             {
-                target = home + V3{0, 0, 2};
+                target = workplace + V3{0, 0, 2};
             }
             if (action == BtAction::Patrol)
             {
-                target = home + V3{std::sin(time * .3f + region + resident) * 2,
-                                   0,
-                                   std::cos(time * .25f + resident) * 1.2f};
+                target = workplace + V3{std::sin(time * .3f + region + resident) * 2,
+                                        0,
+                                        std::cos(time * .25f + resident) * 1.2f};
             }
             V3 delta = target - old;
             if (Dot(delta, delta) > .04f)
@@ -73,7 +69,8 @@ namespace proto
             }
         }
         bool moving = Distance(old, WorldPosition()) > .001f;
-        frame = (role == 2 ? SpriteResidentFirst + resident * 6 : 32 + (region * 3 + role) * 6) +
+        frame = (role == 2 ? SpriteResidentFirst + (child ? 4 : resident % 22) * 6
+                           : 32 + (RegionArt(originRegion) * 3 + role) * 6) +
                 (moving ? 2 + int(time * 7) % 4 : int(time * 1.3f) % 2);
     }
 
@@ -81,8 +78,8 @@ namespace proto
         : SpriteActor("Story interaction"), region(r), kind(type)
     {
         position = p;
-        visible = type >= 2;
-        frame = SpriteObjectFirst + region + (type >= 2 ? 12 : type == 1 ? 6 : 0);
+        visible = type == 2 || type == 3;
+        frame = SpriteObjectFirst + RegionArt(region) + (type >= 2 ? 12 : type == 1 ? 6 : 0);
         spriteScale = type == 3 ? 1.6f : (type == 2 ? 1.2f : .75f);
         material = type >= 2 ? 9.f : 8.f;
         tint = type == 1 ? V3{.4f, .85f, 1} : V3{1, .8f, .42f};
@@ -106,35 +103,14 @@ namespace proto
         map = overworldMap;
         Player().SetWorldPosition(map->start);
         overworld = scene->Spawn<Actor>(root, "Connected story world").Id();
+        InitializeSettlements();
         for (int r = 0; r < RegionCount; ++r)
         {
-            std::vector<V3> occupied;
-            for (int n = 0; n < ResidentsPerTown; ++n)
-            {
-                auto& npc = scene->Spawn<TownNpc>(overworld, r, n < 2 ? n : 2, std::max(0, n - 2));
-                V3 desired = npc.home;
-                for (int offset = 0; offset < 625; ++offset)
-                {
-                    V3 p = offset == 0
-                               ? desired
-                               : desired + V3{float(offset % 25 - 12), 0, float(offset / 25 - 12)};
-                    bool separated = true;
-                    for (V3 other : occupied)
-                    {
-                        separated = separated && Dot(p - other, p - other) > 2.25f;
-                    }
-                    if (separated && map->CanStand(p, .45f))
-                    {
-                        npc.home = npc.position = p;
-                        occupied.push_back(p);
-                        break;
-                    }
-                }
-            }
+            scene->Spawn<CampaignPoint>(overworld, r, 4, WaystonePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 0, CluePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 1, SidePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 2, EntrancePosition(r));
-            if (r < 5)
+            if (r < RegionCount - 1)
             {
                 scene->Spawn<CampaignPoint>(overworld, r, 3, GatePosition(r) + V3{-4, 0, 0});
             }
@@ -169,7 +145,7 @@ namespace proto
     int CampaignWorld::UnlockedRegion() const
     {
         int r = 0;
-        while (r < 5 && mainStage[r] == 5)
+        while (r < RegionCount - 1 && mainStage[r] == 5)
         {
             ++r;
         }
@@ -302,7 +278,6 @@ namespace proto
             {
                 mainStage[r] = 5;
                 GrantEquipment(ItemDatabase::Get().Reward(r, false));
-                GrantEquipment(ItemDatabase::Get().Reward(r, false));
                 RecordEvent(WorldEventKind::Quest, r, L"마을 문제 해결", d.conclusion, npc.Id());
                 ++hope;
                 GainXp(45 + r * 20);
@@ -335,7 +310,6 @@ namespace proto
                      {
                          sideStage[r] = 3;
                          GrantEquipment(ItemDatabase::Get().Reward(r, true));
-                         GrantEquipment(ItemDatabase::Get().Reward(r, true));
                          sideChoice[r] = option + 1;
                          RecordEvent(WorldEventKind::Quest,
                                      r,
@@ -355,14 +329,15 @@ namespace proto
         }
         else
         {
-            if (npc.resident == 9 || npc.resident == 10)
+            if (!npc.child && (npc.resident % 22 == 9 || npc.resident % 22 == 10))
             {
                 Player().hp = MaxHp();
             }
             Show(npc.DisplayName(),
-                 npc.Purpose() + (mainStage[r] == 5 ? L" 오늘은 돌아오는 사람이 더 많아졌어요."
-                                                    : std::wstring(L" 이곳은 지금 ‘") + d.mood +
-                                                          L"’이라는 말을 자주 듣죠."));
+                 npc.Purpose() + L"\n" + npc.housingStory +
+                     (mainStage[r] == 5
+                          ? L" 오늘은 돌아오는 사람이 더 많아졌어요."
+                          : std::wstring(L" 이곳은 지금 ‘") + d.mood + L"’이라는 말을 자주 듣죠."));
         }
     }
 
@@ -378,6 +353,7 @@ namespace proto
             Respawn();
             return;
         }
+        DiscoverTown();
         V3 p = Player().WorldPosition();
         if (instance >= 0)
         {
@@ -385,6 +361,14 @@ namespace proto
             {
                 LeaveDungeon();
             }
+            return;
+        }
+        int stoneRegion = Region();
+        if ((!target || (dynamic_cast<CampaignPoint*>(scene->Find(target)) &&
+                         dynamic_cast<CampaignPoint*>(scene->Find(target))->kind == 4)) &&
+            Distance(p, WaystonePosition(stoneRegion)) < 4.2f)
+        {
+            OpenWaystone(stoneRegion);
             return;
         }
         if (target)
@@ -451,12 +435,24 @@ namespace proto
         {
             return Distance(p, map->start) < 4 ? L"필드로 돌아간다" : L"";
         }
+        if (Distance(p, WaystonePosition(Region())) < 4.2f)
+        {
+            return L"전송석";
+        }
+        const TownNpc* closest = nullptr;
+        float distance = 4.2f;
         for (const auto& npc : scene->Query<TownNpc>(overworld))
         {
-            if (Distance(p, npc.WorldPosition()) < 4.2f)
+            float current = Distance(p, npc.WorldPosition());
+            if (current < distance)
             {
-                return npc.DisplayName();
+                closest = &npc;
+                distance = current;
             }
+        }
+        if (closest)
+        {
+            return closest->DisplayName();
         }
         int r = Region();
         if (mainStage[r] == 1 && Distance(p, CluePosition(r)) < 3.5f)
@@ -489,7 +485,7 @@ namespace proto
         {
             return EntrancePosition(r);
         }
-        if (mainStage[r] == 5 && r < 5)
+        if (mainStage[r] == 5 && r < RegionCount - 1)
         {
             return TownPosition(r + 1);
         }
@@ -518,16 +514,16 @@ namespace proto
             case 4:
                 return std::wstring(d.giver) + L"에게 승리 보고";
             default:
-                return r == 5 ? L"열린 길, 계속되는 삶"
-                              : std::wstring(Regions()[r + 1].name) + L"로 향하기";
+                return r == RegionCount - 1 ? L"열린 길, 계속되는 삶"
+                                            : std::wstring(Regions()[r + 1].name) + L"로 향하기";
         }
     }
 
-    void CampaignWorld::Configure(EnemyActor& e, int species, V3 home)
+    void CampaignWorld::Configure(EnemyActor& e, int species, V3 home, int r)
     {
         e.species = species;
         e.home = home;
-        int r = species >= 24 ? species - 24 : species / 4;
+        e.region = r;
         e.hp = e.maxHp = e.boss ? 160.f + r * 80.f : 22.f + r * 15.f + (species % 4) * 5.f;
         e.moveSpeed = e.boss ? 1.25f + r * .08f : 1.45f + (species % 4) * .22f;
         e.attackRange = e.boss ? 8.f : species % 4 == 3 ? 5.5f : 1.3f;
@@ -576,7 +572,7 @@ namespace proto
                         continue;
                     }
                     auto& e = scene->Spawn<EnemyActor>(overworld, nextId++, p);
-                    Configure(e, r * 4 + i % 4, p);
+                    Configure(e, RegionArt(r) * 4 + i % 4, p, r);
                     occupied.push_back(p);
                     break;
                 }
@@ -586,7 +582,7 @@ namespace proto
 
     void CampaignWorld::EnterDungeon(int r)
     {
-        if (instance >= 0 || r < 0 || r >= 6 || mainStage[r] < 3)
+        if (instance >= 0 || r < 0 || r >= RegionCount || mainStage[r] < 3)
         {
             return;
         }
@@ -609,7 +605,8 @@ namespace proto
                                                       V3{},
                                                       0,
                                                       true);
-                Configure(boss, 24 + r, map->bossRoom);
+                // The reconstruction area's abandoned sentinel shares the armored guard art.
+                Configure(boss, r == 6 ? 26 : 24 + RegionArt(r), map->bossRoom, r);
             }
         }
         scene->Find(dungeonRoots[r])->active = true;
@@ -653,9 +650,8 @@ namespace proto
 
     void CampaignWorld::Defeat(EnemyActor& enemy)
     {
-        int item = ItemDatabase::Get().Drop(enemy.boss ? enemy.species - 24 : enemy.species / 4,
-                                            Hash(enemy.spawnIndex, kills, map->seed),
-                                            enemy.boss);
+        int item = ItemDatabase::Get().Drop(
+            enemy.region, Hash(enemy.spawnIndex, kills, map->seed), enemy.boss);
         if (item)
         {
             scene->Spawn<LootActor>(instance >= 0 ? dungeonRoots[instance] : overworld,
@@ -666,7 +662,7 @@ namespace proto
         if (!enemy.boss)
         {
             RecordEvent(WorldEventKind::MonsterDefeated,
-                        enemy.species / 4,
+                        enemy.region,
                         L"필드 몬스터 토벌",
                         MonsterName(enemy.species),
                         Player().Id(),
@@ -779,7 +775,7 @@ namespace proto
         {
             int unlocked = UnlockedRegion();
             auto p = Player().WorldPosition();
-            if (unlocked < 5 && p.x > RidgeX(unlocked, p.z) - 4.f)
+            if (unlocked < RegionCount - 1 && p.x > RidgeX(unlocked, p.z) - 4.f)
             {
                 p = GatePosition(unlocked) + V3{-6, 0, 0};
                 Player().SetWorldPosition(p);
@@ -787,12 +783,13 @@ namespace proto
             int r = Region();
             if (Distance(p, TownPosition(r)) < TownSafeRadius)
             {
-                checkpoint = r;
+                DiscoverTown();
                 if (!Player().dead)
                 {
                     Player().hp = std::min(MaxHp(), Player().hp + dt * 10);
                 }
             }
+            UpdateSettlements(std::clamp(dt, 0.f, .05f));
             npcTimer += std::clamp(dt, 0.f, .05f);
             if (npcTimer >= .1f)
             {
@@ -804,7 +801,7 @@ namespace proto
                 {
                     if (enemy.hp > 0 && !enemy.boss)
                     {
-                        threats[enemy.species / 4].push_back(enemy.WorldPosition());
+                        threats[enemy.region].push_back(enemy.WorldPosition());
                     }
                 }
                 for (const auto& a : scene->Query<Adventurer>(overworld))
@@ -831,6 +828,11 @@ namespace proto
             }
             for (auto& point : scene->Query<CampaignPoint>(overworld))
             {
+                if (point.kind == 4)
+                {
+                    point.visible = false;
+                    continue;
+                }
                 point.visible =
                     (point.kind == 3 ? mainStage[point.region] < 5 : point.kind == 2) ||
                     (point.kind == 0 ? mainStage[point.region] == 1 : sideStage[point.region] == 1);
@@ -849,15 +851,7 @@ namespace proto
             LeaveDungeon();
         }
         // A new resident is independent; the shared journal preserves the expedition's work.
-        auto& heir = scene->Spawn<TownNpc>(overworld, checkpoint, 2);
-        heir.home = TownPosition(checkpoint) + V3{4, 0, -3};
-        heir.position = heir.home;
-        RecordEvent(WorldEventKind::Birth,
-                    checkpoint,
-                    L"전승자 탄생",
-                    heir.DisplayName(),
-                    Player().Id(),
-                    heir.Id());
+        AddSuccessor();
         Player().stamina = Player().MaxStamina();
         Player().dashTime = Player().dashCooldown = 0;
         Player().exhausted = Player().attacking = Player().dashRequested = false;

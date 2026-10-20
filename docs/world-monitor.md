@@ -1,37 +1,39 @@
 # 확대 월드와 로컬 모니터
 
-작성: 2026-10-06. 갱신: 2026-10-13. 현재 여섯 지역 캠페인을 넓히고 실행 중인 월드를 브라우저에서 관측한다.
+작성: 2026-10-06. 갱신: 2026-10-20. 현재 일곱 지역 캠페인을 넓히고 실행 중인 월드를 브라우저에서 관측한다.
 
 ## 월드 구성
 
 | 항목 | 기존 캠페인 | 변경 후 |
 |---|---:|---:|
 | 마을 중심 간격 | 60m | 320m |
-| 월드 외곽 범위 | 약 368×42m | 1,920×288m |
+| 월드 외곽 범위 | 약 368×42m | 2,240×288m |
 | 마을 안전 반경 | 12~15m | 44m |
-| NPC 인구 | 18명 | 144명, 마을당 24명 |
-| 일반 몬스터 | 72마리 | 360마리, 지역당 60마리 |
-| 일반 몬스터 종류 / 스토리 보스 종류 | 24 / 6 | 24 / 6 |
+| NPC 인구 | 18명 | 350명, 마을당 50명 |
+| 일반 몬스터 | 72마리 | 420마리, 지역당 60마리 |
+| 일반 몬스터 아트 / 스토리 보스 | 24 / 6 | 24종 아트 / 7보스(6종 아트 공유) |
 | 상주 지형 청크 | 최대 49 | 최대 49 유지 |
 
 외곽 범위에는 산악 경계와 통행 불가능한 지형도 포함된다. 실제 이동 가능한 면적과 같은 수치가 아니다. 각 마을에서 동서남북으로 100m 이상 떨어진 필드 지점까지 접근 가능하다. 다음 마을의 개방은 기존 메인 퀘스트·보스 토벌·보고 조건을 따른다.
 
-마을 중앙의 집과 시설을 유지하면서 외곽 주택을 추가했다. 마을별 총 건물 수는 15/17/19/21/23/25동이다. 불규칙한 마을 토양의 색 변화, 64m 폭의 지역 색상 혼합, 굽은 주도로와 퀘스트 샛길로 마을과 필드를 잇는다. 마을마다 남북의 들판과 서쪽 우회 탐험 공간이 있으며, 동쪽의 조사 지점과 던전 입구까지 필드가 이어진다.
+마을 중앙의 집과 시설을 유지하면서 외곽 주택을 추가했다. 마을별 주택 26채에 초기 20가구를 배정하며 빈집 6채를 이사·새 주민에 사용한다. 불규칙한 마을 토양의 색 변화, 64m 폭의 지역 색상 혼합, 굽은 주도로와 퀘스트 샛길로 마을과 필드를 잇는다. 마을마다 남북의 들판과 서쪽 우회 탐험 공간이 있으며, 동쪽의 조사 지점과 던전 입구까지 필드가 이어진다.
 
 인접 지역 사이의 산악 능선은 월드 남북 경계까지 닿는다. 능선마다 약 10m 폭의 산길 하나만 통과할 수 있다. 메인 보고 전에는 해당 길에서 이동을 차단하고, 완료 후에는 양방향으로 이동한다. 검증에서는 산길의 열린 셀을 막은 뒤 BFS로 다음 마을에 도달할 수 없음을 확인한다. 보스 방만 별도 인스턴스이며 일반 필드 이동은 동일 월드에서 스트리밍한다.
 
 단서와 입구는 마을에서 각각 약 69m, 114m 떨어져 있다. 서브 퀘스트 물품은 반대편 약 68m 지점이다. 마을 간 직선 이동은 초기 이동 속도로 약 70초이며 전투·우회 시간은 별도다.
 
-생활 직업 의상 22종을 추가했으며 주민별 이름·목적·생활 동선을 갖는다. AI 모험가는 별도 36명이다. 일반 몬스터는 주도로에 12마리, 주변 야생 지역에 48마리를 분산한다. 자동 웨이브 재생성은 추가하지 않았으며 기존 성장·전리품·저장 규칙을 유지한다.
+생활 직업 의상 22종을 공유하며 주민별 이름·목적·생활 동선·가족과 주소를 갖는다. AI 모험가는 별도 42명이다. 일반 몬스터는 주도로에 12마리, 주변 야생 지역에 48마리를 분산한다. 자동 웨이브 재생성은 추가하지 않았다. [가구 이사·전송석·저장 규칙](settlements-and-waystones.md).
 
 ## 실행
 
 ```powershell
-# 기본 게임: 저장된 진행을 불러오고 로컬 모니터 시작
+# 기본 게임: 저장된 진행을 불러오고 로컬 모니터와 브라우저 시작
 .\x64\Release\SimpleGame.exe
 ```
 
-브라우저에서 **http://127.0.0.1:8765/** 에 접속한다. 게임 실행 파일 옆 `Monitor/index.html`을 내장 서버가 제공한다. 별도 Node/Python 서버나 인터넷 접속은 필요 없다. HTML을 파일로 직접 더블클릭하는 방식은 사용하지 않는다.
+기본 캠페인을 실행하면 **http://127.0.0.1:8765/** 의 HTML 모니터가 기본 브라우저에서 자동으로 열린다. 서버 시작과 첫 JSON 발행을 완료한 뒤 브라우저를 열며, FPS와 draw call을 포함한 현재 상태를 확인할 수 있다. `--monitor-port`로 포트를 변경하면 해당 주소를 연다. 게임 실행 파일 옆 `Monitor/index.html`을 내장 서버가 제공한다. 별도 Node/Python 서버나 인터넷 접속은 필요 없다. HTML을 파일로 직접 더블클릭하는 방식은 사용하지 않는다.
+
+`--no-open-monitor`는 모니터 서버를 유지하고 브라우저 자동 열기만 끈다. `--hidden` 및 테스트·캡처 실행에서도 브라우저를 자동으로 열지 않는다. 서버 시작이나 브라우저 열기가 실패해도 게임은 계속 실행하며 콘솔에 이유를 표시한다.
 
 `tools/OpenMonitor.cmd`를 더블클릭해도 된다. 먼저 서버를 확인하고 브라우저를 연다. 게임이 꺼져 있으면 실행 방법을 안내하며, 게임을 임의로 시작하거나 저장을 초기화하지 않는다. HTML을 직접 연 경우에도 서버 주소로 접속하라는 안내가 나타난다.
 
@@ -43,6 +45,9 @@
 
 # 모니터 비활성화
 .\x64\Release\SimpleGame.exe --monitor-port 0
+
+# 서버를 유지하고 브라우저 자동 열기만 비활성화
+.\x64\Release\SimpleGame.exe --no-open-monitor
 ```
 
 기본 포트가 사용 중이면 콘솔에 이유를 남기고 게임은 계속 실행한다. 새 포트를 지정해 다시 실행하면 된다. 게임 종료 후에는 마지막 값과 연결 끊김을 표시하고, 같은 포트로 게임을 다시 열면 자동 재연결한다. 대화/가방이 열리면 일시 정지 상태를 표시한다. 사망 여부도 별도 안내한다.
@@ -53,13 +58,13 @@
 
 - 전체 NPC 수, 일반 몬스터 생존 수, 보스 토벌 수, 희망, 실제 표시 프레임 기준 FPS와 glDraw 수.
 - 월드 개요도: 마을, 산길, NPC, 몬스터, 플레이어 위치. 던전에서는 소속 마을 위에 플레이어를 표시하고 툴팁에 실제 던전 이름을 표시한다. 축척은 월드 좌표 기반이며 지형 메시 전체를 그리는 지도는 아니다.
-- 마을 카드: 컨셉·마을 유형·사회 분위기·현재 상황, 개방 여부, 메인/서브 퀘스트 단계, 보스 상태, 주민과 주변 몬스터 수, 들은 소문 수.
-- NPC 표: 고유 Actor ID, 이름, 소속, 역할, 행동 트리의 현재 행동, 시뮬레이션 여부, X/Z 위치, 8방향 시선. 이름/ID, 마을, 활동 여부로 필터링한다.
+- 마을 카드: 컨셉·마을 유형·사회 분위기·현재 상황, 개방·방문 여부, 메인/서브 퀘스트 단계, 보스 상태, 주민과 주변 몬스터 수, 들은 소문 수, 입주 주택/전체 주택.
+- NPC 표: 고유 Actor ID, 영구 주민 ID, 이름, 소속, 역할, 가구·가족 ID, 주거 사연, 행동 트리의 현재 행동, 시뮬레이션 여부, X/Z 위치, 8방향 시선. 이름/ID/가족/가구, 마을, 활동 여부로 필터링한다.
 - 몬스터 표: 이름/ID, 마을, 행동, 체력, 실제 이동 여부, 시선, 위치, 순찰 목표 또는 남은 휴식 시간. 이름/ID와 행동으로 필터링한다.
-- 사건 기록: 관측 시작, 퀘스트 진행, 실제 대화에서 들은 소문, 일반 몬스터/보스 토벌, 플레이어 사망, 전승 NPC 탄생. 마을·종류별 필터와 관련 Actor ID를 제공한다.
+- 사건 기록: 관측 시작, 퀘스트 진행, 실제 대화에서 들은 소문, 일반 몬스터/보스 토벌, 플레이어 사망, 전승 NPC 탄생, 가구 이사와 전송석 발견·이용. 마을·종류별 필터와 관련 Actor ID를 제공한다.
 - 원본 JSON 보기와 API 링크, 수신 시각·메시지 번호·시드·프로세스 ID.
 
-NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null이다. 임의의 정상/부상 수치를 만들어 표시하지 않는다. 퀘스트 완료에 따른 별도 경제·치안·식량 시뮬레이션도 이번 구현 범위에는 없다. 마을의 전체 상태는 실제 저장된 퀘스트·보스·개방·인구 상태에 근거한다. 마을 유형과 사회 분위기는 여섯 마을의 설정 및 메인 퀘스트 완료 상태에 따른다. 현재 설정에 없는 해적 마을이나 임의의 선악 점수를 만들지 않는다.
+NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null이다. 임의의 정상/부상 수치를 만들어 표시하지 않는다. 퀘스트 완료에 따른 별도 경제·치안·식량 시뮬레이션도 이번 구현 범위에는 없다. 마을의 전체 상태는 실제 저장된 퀘스트·보스·개방·인구 상태에 근거한다. 마을 유형과 사회 분위기는 일곱 마을의 설정 및 메인 퀘스트 완료 상태에 따른다. 현재 설정에 없는 해적 마을이나 임의의 선악 점수를 만들지 않는다.
 
 ### 사건 수집 범위
 
@@ -84,10 +89,11 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 | seed, simulationSeconds, paused, instance, hope | 월드 시드, 시뮬레이션 시간, 대화 정지, 던전 번호(-1=필드), 희망 |
 | player | position, region, location, level, hp, maxHp, stamina, maxStamina, inventoryItems, dead |
 | counts | adventurers, adventurersAlive, npcs, npcsActive, monsters, spawnedBosses, enemiesActive, enemiesSimulating |
-| performance | fps, drawCalls, prepareMs, loadedChunks, cachedChunks, aiTickMs, aiCandidates |
+| performance | fps, drawCalls, prepareMs, loadedChunks, cachedChunks, aiTickMs, aiCandidates, settlementTickMs, settlementEvaluations |
 | world | width, depth, regionSpacing, townRadius |
-| regions[] | id, name, mood, settlementType, ethos, situation, rumorsHeard, murdersRecorded, field, position, gate, unlocked, mainStage, mainQuest, sideStage, sideQuest, bossDefeated, bossName, npcs, npcsActive, monsters, spawnedBosses, enemiesActive |
-| npcs[] | id(문자열), name, region, role, purpose, active, simulating, behavior, facing, health, position, home |
+| regions[] | id, name, mood, settlementType, ethos, situation, rumorsHeard, murdersRecorded, field, position, gate, unlocked, visited, homes, occupiedHomes, migrationAppeal, localDanger, mainStage, mainQuest, sideStage, sideQuest, bossDefeated, bossName, npcs, npcsActive, monsters, spawnedBosses, enemiesActive |
+| npcs[] | id(문자열 Actor ID), residentId, householdId, familyId, originRegion, houseNumber, familyRole, housingStory, name, region, role, purpose, active, simulating, behavior, facing, health, position, home |
+| households[] | id, region, houseNumber, familyId, kind, temperament, moves, lastMove, reason, members(영구 주민 ID 목록) |
 | enemies[] | id(문자열), region, boss, active, simulating, name, hp, maxHp, behavior, facing, moving, returningHome, restSeconds, position, home, patrolTarget(null 또는 좌표) |
 | adventurers[] | id, name, region, concept, behavior, targetId, hp, maxHp, stamina, active, dead, position, equipment[4] |
 | eventMonitoring | scope(session), capacity(200), total, dropped, npcMurderGameplay(false), adventurerCombat(true), rumorSource(story_dialogue) |
@@ -118,15 +124,15 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 ## 구조와 비용
 
 - CampaignData: 위치·반경·산길·샛길 함수와 한 번 생성한 건물 배치를 공유한다.
-- FarmingMap: 캠페인 내비게이션을 961×145 직사각형으로 저장한다. 장애물 약 136KiB, int 거리장 약 544KiB. 던전과 기존 파밍 모드는 41×41 유지.
-- GameplayUpdate: 전투 거리장은 48셀 이내로 BFS 방문을 제한한다. 거리 벡터 초기화는 아직 전체 셀 크기이며, 무한 확장 시 청크 단위 내비게이션이 필요하다.
+- FarmingMap: 캠페인 내비게이션을 1121×145 직사각형으로 저장한다. 장애물 약 159KiB, int 거리장 약 635KiB. 던전과 기존 파밍 모드는 41×41 유지.
+- GameplayUpdate: 전투 거리장은 48셀 이내로 BFS 방문을 제한하고 방문 셀과 큐를 재사용한다. 벡터 저장 용량은 월드 크기에 비례하며 무한 확장 시 청크 단위 내비게이션이 필요하다.
 - CampaignWorld: NPC 위협 검사는 10Hz로 지역별 적 좌표를 모아 재사용한다. 모험가는 16m 공간 격자의 주변 후보를 10Hz로 확인한다. 원거리 적은 움직임·경로 계산을 생략한다.
 - Renderer: 청크 49개, 비활성 청크 캐시 최대 128개/128MiB, 정적 배치·스프라이트 인스턴싱을 유지한다. 메시를 전체 월드 크기만큼 미리 만들지 않는다.
 - CampaignMonitoring: 메인 스레드에서 숫자와 문자열만 읽어 JSON 스냅샷을 만든다.
 - MonitorServer: 별도 네트워크 스레드는 mutex로 보호된 완성 문자열만 복사한다. Actor 포인터나 OpenGL 객체를 읽지 않는다. 제한된 경로와 GET만 제공하고 CORS는 허용하지 않는다. 수신/송신 타임아웃과 크기 제한으로 지연 클라이언트가 게임을 막지 않게 한다.
 - 콘솔/세션 로그: `[WORLD]`에 크기·거리·내비게이션 셀·인구, `[MONITOR]`에 메시지 순서·바이트·생성 CPU 시간·샘플 간격을 기록한다. 모니터 상세 로그는 첫 샘플과 약 30초마다 남긴다.
 
-현재 여섯 지역은 유한한 주선 월드다. 무한 외곽 생성, 영구 생태계 저장, 먼 지역의 저빈도 AI, 부분 정적 배치 업로드는 이후 확장 지점이다.
+현재 일곱 지역은 유한한 주선 월드다. 무한 외곽 생성, 영구 생태계 저장, 먼 지역의 저빈도 AI는 이후 확장 지점이다. 부분 정적 배치 업로드는 구현되어 있다.
 
 ## 검증
 
@@ -136,6 +142,13 @@ NPC에는 아직 피해/체력 시스템이 없으므로 JSON `health`는 null�
 
 # 위 테스트가 작성한 스냅샷과 실행 중인 모니터 검증
 python tools/test-world-monitor.py --url http://127.0.0.1:8765
+
+# 저장 파일과 분리된 숨김 모니터: 35초 뒤 정상 종료(별도 터미널에서 API 검사)
+.\x64\Release\SimpleGame.exe --monitor-test --monitor-port 18765 --seed 911
+python tools/test-world-monitor.py --url http://127.0.0.1:18765
+
+# 서버 없이 게임이 생성한 JSON만 검증
+python tools/test-world-monitor.py --snapshots-only
 
 # 기존 모드 회귀
 .\x64\Release\SimpleGame.exe --level-test --hidden --seed 911

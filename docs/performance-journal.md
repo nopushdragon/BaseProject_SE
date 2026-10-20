@@ -119,3 +119,25 @@
 - 960프레임 모두 API draw 16회. 마을 정적 업로드 0, 이동 업로드 발생 56프레임·최대 124,704bytes로 이전과 동일했다. 인스턴스 수도 마을 중앙값/최대 90/96, 이동 84/96으로 동일하다. 별도 warm 120프레임도 16 calls·정적 업로드 0을 확인했다. API 호출 수와 논리적인 하위 draw 수는 기존 분석의 구분을 유지한다.
 - Release/Debug 빌드와 양쪽 캠페인·실제 여정·저장·장비·UI 검사 PASS. 대쉬의 다른 조준 방향/대각선 정규화/방향 잠금/정지 방향 기억/스태미나/벽 비관통 PASS. 8방향 원화 차이와 몸체·16개 장비의 전체 모션 셀 검사 PASS. Release 레거시 전투·스트리밍·HDR/안개/블러/비네트·메시 캐시·종료 검사 PASS. 마을 이름표, 13개 NPC 직업, 30개 몬스터, 플레이어 16포즈/4장비 세트, 20개 드롭의 비교 캡처를 확인했다.
 - 원본 및 검증: `artifacts/sprite-refresh/performance-release.csv`, `performance-comparison.json`, `campaign-verified.log`, `campaign-verified-debug.log`, `self-test.log`, `level-test.log`, `verified-*.bmp`. 원본 기준은 `artifacts/perf-audit/optimized-release-2.csv`. 빌드 로그는 `build-verified-release.log`, `build-verified-debug.log`. 모든 테스트는 숨긴 창에서 수행하고 종료했다.
+
+## 2026-10-20 — 7마을·350명 주민·가구 이사·전송석
+
+- 규모: 여섯 마을에서 일곱 마을로 확장, 외곽 2,240×288m. 초기 생활 NPC 350명(마을당 50명), 140가구, 실제 주택 182채, 빈집 42채. AI 모험가 42명, 일반 적 420마리. 새벽터는 마왕 토벌 후 거처를 되찾는 재건 지역이다. 기존 아틀라스/아트를 공유하며 수문 파수병은 갑주 보스 아트를 사용한다. [구현·주거 데이터·저장 규칙](settlements-and-waystones.md).
+- 성능 구조: 주민/장비는 기존 인스턴스 배치, 전송석은 캐시되는 청크 정적 메시로 제출한다. 주택 배치는 초기 생성 후 재사용한다. 일반 보행은 변경 청크만 갱신하며, 전송 시에는 기존 장면을 정리하고 도착 위치의 청크를 준비한다. 평상시 상주 청크 49개·캐시 상한·생성 작업 2개 제한을 유지한다. 전송석에 별도 draw API 호출을 추가하지 않았다.
+- 이사 판단은 시뮬레이션 30초마다 최대 한 가구다. 전체 가구 수 이내의 순환 검사와 300초 재이사 대기, 인구 44~56명·빈집·열린 길·플레이어 75m 거리 조건을 적용한다. 성향·퀘스트·소문·실제 교전 위험·친족 위치를 평가하며 가구 구성원 전체를 이동한다. 화면 밖 거주 상태 전환이고 장거리 행렬 애니메이션은 없다.
+- 계측: `[SETTLEMENT]`은 초기 규모, `[SETTLEMENT_TICK]`은 평가 누계/CPU ms, `[MIGRATION]`은 출발·도착·가구·인원·집·사유, `[WAYSTONE]`은 전송과 맵 버전을 기록한다. JSON schema 2에 주거/방문/이사 필드와 `performance.settlementTickMs`, `settlementEvaluations`를 추가했다. tick 시간은 마지막 값이 반복되므로 프레임별로 합산하지 않는다.
+- Release 캠페인 검사에서 이사 판단 152회 CPU 중앙값/p95/최대 0.015/0.275/0.346ms. 30초를 직접 진행하는 120회(1시간) 검사와 실제 전투 여정의 tick을 포함한다. 해당 테스트는 영구 저장을 끄므로 디스크 저장 비용이나 일반 실행의 프레임 지연을 포함하는 측정이 아니다. 원본 `artifacts/settlements/migration-timing.json`, `campaign-release.log`.
+- 렌더 측정 조건: x64 Release, RTX 4060 / NVIDIA 591.86, 1600×900, seed 911, 기본 후처리. 다른 게임 테스트 종료 후 준비 60 + 마을 360 + 120m 이동 600프레임, AI·수동 발사체·2Hz JSON 유지. 숨김 창에서 GPU 완료까지 기다리며 화면 swap·프레임 타이머·입력 지연은 제외한다. 표시 FPS로 환산하지 않는다.
+
+| 처리 시간 ms | 이전 6마을·144명 (중앙값 / p95 / 최대) | 현재 7마을·350명 (중앙값 / p95 / 최대) |
+|---|---|---|
+| 마을 | 0.939 / 1.095 / 1.658 | 1.052 / 1.766 / 3.511 |
+| 이동 | 0.919 / 1.354 / 3.631 | 1.087 / 1.964 / 3.423 |
+
+- 이전 값은 `artifacts/sprite-refresh/performance-release.csv`, 현재 값은 `artifacts/settlements/performance-release.csv`. 경로의 상대 길이와 해상도는 같지만 주민·건물·월드·JSON 내용이 다르므로 최적화율을 계산하지 않는다. 각각 한 실행의 관측이며 비동기 청크 완료·OS/GPU 상태에 따라 달라진다. 비교 원본 `performance-comparison.json`.
+- 960프레임 모두 API draw 16회. 정적 지형은 glMultiDrawArrays 하위 범위를 포함하므로 논리적 작업 수와 API 호출 수는 다르다. 별도 120 warm 검사도 16회·정적 업로드 0. 측정 마을 프레임 전체 정적 업로드 0, 이동 중 56프레임 업로드·최대 126,432bytes. sprite 인스턴스 중앙값/최대는 마을 113/120, 이동 87/120이다.
+- 실제 NPC 판단 샘플 중앙값/p95/최대는 마을 0.123/0.169/0.254ms(60회), 이동 0.121/0.183/0.285ms(100회). JSON 생성은 마을 1.216/2.019/2.019ms(12회), 이동 1.337/1.975/2.010ms(20회). 미실행 프레임의 0은 제외했다. 생성된 세 상태 JSON은 376,723~389,101bytes이며 2Hz 수신 가정 시 약 0.75~0.78MB/s(HTTP 헤더 제외). 이벤트·전승자 증가에 따라 크기는 변한다.
+- 검증: Release/Debug 빌드와 7지역 전체 여정, 350명 고유 이름/신원·실제 주소, 모든 주택의 4인 출입 위치, 부모와 따로 사는 성인 자녀·보호자와 사는 핵심 아동 NPC, 가족 동반 이사, 핵심 가구 고정, 인구 상하한·빈집·대기·화면 근접 제한, 1시간 이사 불변 조건, 빈집이 없는 전승자 수용, 저장 v4 복원/손상 거부 및 v3의 기존 6마을 호환 PASS. 전송은 미방문·잘못된 목적지·거리 제한, 왕복·취소·성장 보존과 실제 목적지 클릭/청크 전환을 확인했다.
+- Release 기존 레벨·HDR/거리 안개/블러/비네트·캐시·스트리밍·정상 종료 검사 PASS. 필드/던전/완료 JSON의 지역 합계·가족 참조·중복 집·구성원·한글·활성 상태를 `tools/test-world-monitor.py --snapshots-only`로 검증했고 HTML의 JavaScript 구문 검사도 통과했다.
+- 제한: 로컬 HTTP 서버 실행 명령이 자동 승인 검토에서 차단되었으며, 저장과 분리한 35초 자동 종료 실행도 차단됐다. 상세 사유는 제공되지 않았다. 이번 변경의 실제 HTTP 송수신·브라우저 DOM 갱신은 미검증이다. 검증용 `--monitor-test --monitor-port 18765`는 숨김·저장 비활성·자동 종료 진입점이며 기존 포트나 실행 중인 사용자 프로세스를 종료하지 않는다.
+- 결과: `artifacts/settlements/build-release.log`, `build-debug.log`, `campaign-release.log`, `campaign-debug.log`, `level-test.log`, `self-test.log`, `monitor-snapshots.log`, `performance-release.csv`; 검수 캡처 `verified-town-*.bmp`, `verified-waystone-menu.bmp`, `verified-waystone-arrival.bmp`, `verified-family-dialogue.bmp`. 실제 표시 FPS/입력 체감, 장거리 전송 순간의 최악 지연, 누적 전승 인구, 모니터 DOM 비용은 별도 관측 대상이다.

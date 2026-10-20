@@ -5,12 +5,15 @@
 
 namespace proto
 {
-    constexpr int RegionCount = 6;
+    constexpr int RegionCount = 7;
+    constexpr int RegionArtCount = 6;
     constexpr float RegionSpacing = 320.f;
     constexpr float WorldHalfWidth = RegionCount * RegionSpacing * .5f;
     constexpr float WorldHalfDepth = 144.f;
     constexpr float TownSafeRadius = 44.f;
-    constexpr int ResidentsPerTown = 24;
+    constexpr int ResidentsPerTown = 50;
+    constexpr int HomesPerTown = 26;
+    constexpr int InitialHouseholdsPerTown = 20;
     constexpr int MonstersPerRegion = 60;
     float RoadZ(float x);
     V3 GatePosition(int region);
@@ -56,6 +59,8 @@ namespace proto
     bool BuildingClearance(V3 p, int region);
     const std::array<RegionSpec, RegionCount>& Regions();
     V3 TownPosition(int region);
+    V3 WaystonePosition(int region);
+    int RegionArt(int region);
     V3 CluePosition(int region);
     V3 EntrancePosition(int region);
     V3 SidePosition(int region);
