@@ -2,6 +2,7 @@
 #include "FarmingMap.h"
 #include "CampaignData.h"
 #include "EnvironmentArt.h"
+#include "LowPoly.h"
 
 namespace proto
 {
@@ -196,65 +197,21 @@ namespace proto
                                 g, p + corners[face], p + corners[(face + 1) % 4], peak, stone, 0);
                         }
                     }
-                    else if (vegetationRegion == 1)
-                    {
-                        Box(g, p + V3{-.8f, 0, -.65f}, {1.6f, .9f, 1.3f}, {.58f, .46f, .23f}, 4);
-                        for (float band : {-.45f, .4f})
-                        {
-                            Box(g, p + V3{band, 0, -.7f}, {.1f, 1.f, 1.4f}, {.29f, .22f, .12f}, 4);
-                        }
-                    }
-                    else if (vegetationRegion == 2)
-                    {
-                        Box(g, p + V3{-.8f, 0, -.8f}, {1.6f, 1.3f, 1.6f}, {.27f, .28f, .29f}, 2);
-                        Triangle(g,
-                                 p + V3{-.9f, 1.2f, 0},
-                                 p + V3{0, 2.2f, 0},
-                                 p + V3{.9f, 1.2f, 0},
-                                 {.48f, .37f, .22f},
-                                 2);
-                    }
-                    else if (vegetationRegion == 3)
-                    {
-                        Box(g, p + V3{-.9f, 0, -.9f}, {1.8f, .12f, 1.8f}, {.15f, .29f, .33f}, 5);
-                        for (int n = 0; n < 7; ++n)
-                        {
-                            float shift = (n - 3) * .24f;
-                            Triangle(g,
-                                     p + V3{shift - .1f, 0, 0},
-                                     p + V3{shift, 1.7f, 0},
-                                     p + V3{shift + .1f, 0, 0},
-                                     {.31f, .44f, .30f},
-                                     7);
-                        }
-                    }
-                    else if (vegetationRegion == 4)
-                    {
-                        Box(g, p + V3{-.55f, 0, -.25f}, {1.1f, 1.4f, .5f}, {.42f, .43f, .43f}, 2);
-                        Box(g, p + V3{-.3f, .35f, .26f}, {.6f, .04f, .03f}, {.17f, .18f, .18f}, 2);
-                    }
-                    else if (vegetationRegion == 5)
-                    {
-                        Box(g, p + V3{-.9f, 0, -.65f}, {1.8f, 1.5f, 1.3f}, {.30f, .32f, .29f}, 2);
-                        Box(g, p + V3{-.75f, 1.5f, -.5f}, {.65f, .6f, 1}, {.32f, .33f, .29f}, 2);
-                    }
                     else
                     {
-                        Box(g, p + V3{-.12f, 0, -.12f}, {.24f, 2.5f, .24f}, {.24f, .19f, .13f}, 4);
-                        for (int n = 0; n < 3; ++n)
-                        {
-                            float w = 1.1f - n * .22f, h = 1.1f + n * .7f;
-                            for (int q = 0; q < 6; ++q)
-                            {
-                                float a = q * Pi / 3, b = (q + 1) * Pi / 3;
-                                Triangle(g,
-                                         p + V3{std::cos(a) * w, h, std::sin(a) * w},
-                                         p + V3{0, h + 1.6f, 0},
-                                         p + V3{std::cos(b) * w, h, std::sin(b) * w},
-                                         vegetation.foliage,
-                                         7);
-                            }
-                        }
+                        const int trees[] = {40000, 40003, 40001, 40004, 40005, 40017};
+                        int id = trees[vegetationRegion % 6];
+                        const auto* model = LowPolyLibrary::Get().Model(id);
+                        V3 size = model->maximum - model->minimum;
+                        float fit =
+                            std::min(1.9f / std::max(size.x, size.z), 4.f / std::max(size.y, .1f));
+                        data.objects.push_back({"Regional vegetation",
+                                                p,
+                                                0,
+                                                0,
+                                                id,
+                                                {fit, fit, fit},
+                                                float(Hash(x, z, seed) % 8) * Pi / 4});
                     }
                 }
                 else if (!wall && !clearance && !town && !road && !dungeon)
@@ -320,8 +277,20 @@ namespace proto
                         continue;
                     }
                     MeshSection section(data, "Village architecture", p);
-                    HouseSprite(
-                        g, p + V3{0, 0, house.depth * .5f}, house.width + 1.f, r, house.variant);
+                    int id = 30000 + RegionArt(r) * 100 + house.variant % 3;
+                    const auto* model = LowPolyLibrary::Get().Model(id);
+                    if (model)
+                    {
+                        V3 size = model->maximum - model->minimum;
+                        V3 fit{house.width * .94f / size.x,
+                               house.height / size.y,
+                               house.depth * .94f / size.z};
+                        V3 offset{-(model->minimum.x + model->maximum.x) * .5f * fit.x,
+                                  -model->minimum.y * fit.y,
+                                  -(model->minimum.z + model->maximum.z) * .5f * fit.z};
+                        data.objects.push_back(
+                            {"Village architecture", p + offset, 0, 0, id, fit, 0});
+                    }
                 }
                 V3 feature = TownPosition(r) + V3{r == 3 ? -8.f : 0.f, 0, r == 3 ? 10.f : -10.f};
                 if (belongs(feature))

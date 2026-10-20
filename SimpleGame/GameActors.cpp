@@ -91,7 +91,7 @@ namespace proto
                 EmitSpriteInstance(output,
                                    {0, depth, depth},
                                    facing,
-                                   SpriteGearFirst + (id - 1) * 16 + pose,
+                                   SpriteGearFirst + ItemDatabase::Get().Find(id)->icon * 16 + pose,
                                    tint);
                 depth += .006f;
             }
@@ -172,15 +172,27 @@ namespace proto
 
     void ProjectileActor::Gather(RenderInstances& output, const FrameContext&) const
     {
-        EmitSpriteInstance(output, {0, .8f, 0}, 0, 31, {1, 1, 1}, .27f, 9);
+        V3 color = visualKind == 3   ? V3{.48f, .72f, 1.3f}
+                   : visualKind == 2 ? V3{1.1f, .8f, .45f}
+                                     : V3{1, 1, 1};
+        EmitSpriteInstance(output,
+                           {0, .8f, 0},
+                           Direction(direction.x, direction.z),
+                           31,
+                           color,
+                           visualKind == 3 ? .35f
+                           : visualKind    ? .16f
+                                           : .27f,
+                           9);
     }
 
     void LootActor::Gather(RenderInstances& output, const FrameContext& context) const
     {
-        int row = kind == LootKind::Equipment ? SpriteDropFirst + value - 1
-                  : kind == LootKind::Health  ? 28
-                  : kind == LootKind::Weapon  ? 29
-                                              : 30;
+        int row = kind == LootKind::Equipment
+                      ? SpriteDropFirst + ItemDatabase::Get().Find(value)->icon
+                  : kind == LootKind::Health ? 28
+                  : kind == LootKind::Weapon ? 29
+                                             : 30;
         EmitSpriteInstance(output,
                            {0, .12f + std::sin(context.clock * 3 + WorldPosition().x) * .06f, 0},
                            int(Id() % 8),

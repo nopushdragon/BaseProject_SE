@@ -1,0 +1,4292 @@
+{
+  "schema_version": "3.0",
+  "title": "마지막 등불 애니메이션 v3",
+  "fps": 30,
+  "units": "meter",
+  "forward": "-Y",
+  "up": "+Z",
+  "counts": {
+    "human": 15,
+    "monster": 120,
+    "monster_species": 30,
+    "environment": 15,
+    "actions": 150
+  },
+  "human_rig_family": "HUMAN_V1",
+  "human_rotation_mode": "QUATERNION",
+  "loop_export_range": "1..duration_frames, closing duplicate at duration_frames+1 is excluded from looping samples",
+  "one_shot_export_range": "1..duration_frames+1 inclusive; keep final pose for death",
+  "root_motion_policy": "walk/run/monster move in place; HUM_roll uses oscillating pivot compensation with zero net travel; HUM_roll_forward has net -Y 2.2m; export root-bone transforms",
+  "human_aliases": {
+    "idle": "HUM_idle",
+    "walk": "HUM_walk",
+    "run": "HUM_run",
+    "roll": "HUM_roll",
+    "attack": "HUM_attack_melee",
+    "hit": "HUM_hit",
+    "death": "HUM_death"
+  },
+  "weapon_actions": {
+    "BOW": "HUM_attack_bow",
+    "CROSSBOW": "HUM_attack_crossbow",
+    "SWORD": "HUM_attack_melee",
+    "AXE": "HUM_attack_heavy",
+    "MACE": "HUM_attack_heavy",
+    "SPEAR": "HUM_attack_thrust",
+    "DAGGER": "HUM_attack_thrust",
+    "STAFF": "HUM_attack_cast",
+    "UNARMED": "HUM_attack_unarmed",
+    "SHIELD": "HUM_block"
+  },
+  "clips": [
+    {
+      "name": "HUM_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 100000,
+      "category": "human",
+      "semantic": "idle",
+      "label_ko": "대기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_walk",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 89,
+      "keyframes": 1513,
+      "clip_id": 100001,
+      "category": "human",
+      "semantic": "walk",
+      "label_ko": "걷기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "foot_L",
+          "frame": 1
+        },
+        {
+          "name": "foot_R",
+          "frame": 17
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_run",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 89,
+      "keyframes": 1157,
+      "clip_id": 100002,
+      "category": "human",
+      "semantic": "run",
+      "label_ko": "뛰기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "foot_L",
+          "frame": 1
+        },
+        {
+          "name": "foot_R",
+          "frame": 13
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": true
+    },
+    {
+      "name": "HUM_roll",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 89,
+      "keyframes": 1657,
+      "clip_id": 100003,
+      "category": "human",
+      "semantic": "roll",
+      "label_ko": "제자리 구르기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "roll_start",
+          "frame": 6
+        },
+        {
+          "name": "roll_end",
+          "frame": 27
+        }
+      ],
+      "root_motion": "pivot_compensation_only",
+      "airborne": false
+    },
+    {
+      "name": "HUM_roll_forward",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 89,
+      "keyframes": 1657,
+      "clip_id": 100004,
+      "category": "human",
+      "semantic": "roll_forward",
+      "label_ko": "전진 구르기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "roll_start",
+          "frame": 6
+        },
+        {
+          "name": "roll_end",
+          "frame": 27
+        }
+      ],
+      "root_motion": "forward_2.2m",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_melee",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 89,
+      "keyframes": 1513,
+      "clip_id": 100005,
+      "category": "human",
+      "semantic": "attack_melee",
+      "label_ko": "검·한손 베기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "hit",
+          "frame": 15
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_heavy",
+      "duration_frames": 44,
+      "frame_start": 1,
+      "frame_end_inclusive": 45,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.4667,
+      "curves": 89,
+      "keyframes": 2047,
+      "clip_id": 100006,
+      "category": "human",
+      "semantic": "attack_heavy",
+      "label_ko": "중무기 내려치기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "hit",
+          "frame": 22
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_thrust",
+      "duration_frames": 34,
+      "frame_start": 1,
+      "frame_end_inclusive": 35,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.1333,
+      "curves": 89,
+      "keyframes": 1602,
+      "clip_id": 100007,
+      "category": "human",
+      "semantic": "attack_thrust",
+      "label_ko": "창·단검 찌르기",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "hit",
+          "frame": 16
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_bow",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 100008,
+      "category": "human",
+      "semantic": "attack_bow",
+      "label_ko": "활 당기기·발사",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "release",
+          "frame": 34
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_crossbow",
+      "duration_frames": 42,
+      "frame_start": 1,
+      "frame_end_inclusive": 43,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.4,
+      "curves": 89,
+      "keyframes": 1958,
+      "clip_id": 100009,
+      "category": "human",
+      "semantic": "attack_crossbow",
+      "label_ko": "석궁 조준·발사",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "release",
+          "frame": 30
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_cast",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 100010,
+      "category": "human",
+      "semantic": "attack_cast",
+      "label_ko": "지팡이 시전",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "release",
+          "frame": 34
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_attack_unarmed",
+      "duration_frames": 30,
+      "frame_start": 1,
+      "frame_end_inclusive": 31,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.0,
+      "curves": 89,
+      "keyframes": 1424,
+      "clip_id": 100011,
+      "category": "human",
+      "semantic": "attack_unarmed",
+      "label_ko": "맨손 공격",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "hit",
+          "frame": 14
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_hit",
+      "duration_frames": 20,
+      "frame_start": 1,
+      "frame_end_inclusive": 21,
+      "loop": false,
+      "fps": 30,
+      "seconds": 0.6667,
+      "curves": 89,
+      "keyframes": 979,
+      "clip_id": 100012,
+      "category": "human",
+      "semantic": "hit",
+      "label_ko": "피격",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "impact",
+          "frame": 5
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 100013,
+      "category": "human",
+      "semantic": "death",
+      "label_ko": "죽음",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "land",
+          "frame": 47
+        },
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "HUM_block",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 100014,
+      "category": "human",
+      "semantic": "block",
+      "label_ko": "방패 방어",
+      "rig_family": "HUMAN_V1",
+      "compatible": [
+        "M",
+        "F",
+        "player",
+        "npc",
+        "ai_player"
+      ],
+      "events": [
+        {
+          "name": "guard_ready",
+          "frame": 11
+        }
+      ],
+      "root_motion": "in_place",
+      "airborne": false
+    },
+    {
+      "name": "MON_00_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 82,
+      "keyframes": 3034,
+      "clip_id": 200000,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "서리 늑대 idle",
+      "asset_index": 20000,
+      "monster_kind": 0,
+      "source_rig": "RIG_MON_00_WOLF",
+      "family": "wolf",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_00_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 82,
+      "keyframes": 1394,
+      "clip_id": 200001,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "서리 늑대 move",
+      "asset_index": 20000,
+      "monster_kind": 0,
+      "source_rig": "RIG_MON_00_WOLF",
+      "family": "wolf",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_00_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 82,
+      "keyframes": 1558,
+      "clip_id": 200002,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "서리 늑대 attack",
+      "asset_index": 20000,
+      "monster_kind": 0,
+      "source_rig": "RIG_MON_00_WOLF",
+      "family": "wolf",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_00_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 82,
+      "keyframes": 2542,
+      "clip_id": 200003,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "서리 늑대 death",
+      "asset_index": 20000,
+      "monster_kind": 0,
+      "source_rig": "RIG_MON_00_WOLF",
+      "family": "wolf",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_01_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 78,
+      "keyframes": 2886,
+      "clip_id": 200010,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "가시 멧돼지 idle",
+      "asset_index": 20001,
+      "monster_kind": 1,
+      "source_rig": "RIG_MON_01_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_01_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 78,
+      "keyframes": 1326,
+      "clip_id": 200011,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "가시 멧돼지 move",
+      "asset_index": 20001,
+      "monster_kind": 1,
+      "source_rig": "RIG_MON_01_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_01_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 78,
+      "keyframes": 1482,
+      "clip_id": 200012,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "가시 멧돼지 attack",
+      "asset_index": 20001,
+      "monster_kind": 1,
+      "source_rig": "RIG_MON_01_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_01_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 78,
+      "keyframes": 2418,
+      "clip_id": 200013,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "가시 멧돼지 death",
+      "asset_index": 20001,
+      "monster_kind": 1,
+      "source_rig": "RIG_MON_01_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_02_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 85,
+      "keyframes": 3145,
+      "clip_id": 200020,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "벌목 거미 idle",
+      "asset_index": 20002,
+      "monster_kind": 2,
+      "source_rig": "RIG_MON_02_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_02_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 85,
+      "keyframes": 1615,
+      "clip_id": 200021,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "벌목 거미 move",
+      "asset_index": 20002,
+      "monster_kind": 2,
+      "source_rig": "RIG_MON_02_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_02_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 85,
+      "keyframes": 1615,
+      "clip_id": 200022,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "벌목 거미 attack",
+      "asset_index": 20002,
+      "monster_kind": 2,
+      "source_rig": "RIG_MON_02_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_02_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 85,
+      "keyframes": 2635,
+      "clip_id": 200023,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "벌목 거미 death",
+      "asset_index": 20002,
+      "monster_kind": 2,
+      "source_rig": "RIG_MON_02_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_03_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200030,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "썩은 그루터기 idle",
+      "asset_index": 20003,
+      "monster_kind": 3,
+      "source_rig": "RIG_MON_03_TREE",
+      "family": "tree",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_03_move",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 200031,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "썩은 그루터기 move",
+      "asset_index": 20003,
+      "monster_kind": 3,
+      "source_rig": "RIG_MON_03_TREE",
+      "family": "tree",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_03_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200032,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "썩은 그루터기 attack",
+      "asset_index": 20003,
+      "monster_kind": 3,
+      "source_rig": "RIG_MON_03_TREE",
+      "family": "tree",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_03_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200033,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "썩은 그루터기 death",
+      "asset_index": 20003,
+      "monster_kind": 3,
+      "source_rig": "RIG_MON_03_TREE",
+      "family": "tree",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_04_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 45,
+      "keyframes": 1665,
+      "clip_id": 200040,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "곡식 까마귀 idle",
+      "asset_index": 20004,
+      "monster_kind": 4,
+      "source_rig": "RIG_MON_04_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_04_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 45,
+      "keyframes": 585,
+      "clip_id": 200041,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "곡식 까마귀 move",
+      "asset_index": 20004,
+      "monster_kind": 4,
+      "source_rig": "RIG_MON_04_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_04_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 45,
+      "keyframes": 855,
+      "clip_id": 200042,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "곡식 까마귀 attack",
+      "asset_index": 20004,
+      "monster_kind": 4,
+      "source_rig": "RIG_MON_04_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_04_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 45,
+      "keyframes": 1395,
+      "clip_id": 200043,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "곡식 까마귀 death",
+      "asset_index": 20004,
+      "monster_kind": 4,
+      "source_rig": "RIG_MON_04_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_05_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200050,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "바늘 허수아비 idle",
+      "asset_index": 20005,
+      "monster_kind": 5,
+      "source_rig": "RIG_MON_05_SCARECROW",
+      "family": "scarecrow",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_05_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200051,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "바늘 허수아비 move",
+      "asset_index": 20005,
+      "monster_kind": 5,
+      "source_rig": "RIG_MON_05_SCARECROW",
+      "family": "scarecrow",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_05_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200052,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "바늘 허수아비 attack",
+      "asset_index": 20005,
+      "monster_kind": 5,
+      "source_rig": "RIG_MON_05_SCARECROW",
+      "family": "scarecrow",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_05_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200053,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "바늘 허수아비 death",
+      "asset_index": 20005,
+      "monster_kind": 5,
+      "source_rig": "RIG_MON_05_SCARECROW",
+      "family": "scarecrow",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_06_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 82,
+      "keyframes": 3034,
+      "clip_id": 200060,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "수로 쥐 idle",
+      "asset_index": 20006,
+      "monster_kind": 6,
+      "source_rig": "RIG_MON_06_RAT",
+      "family": "rat",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_06_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 82,
+      "keyframes": 1394,
+      "clip_id": 200061,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "수로 쥐 move",
+      "asset_index": 20006,
+      "monster_kind": 6,
+      "source_rig": "RIG_MON_06_RAT",
+      "family": "rat",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_06_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 82,
+      "keyframes": 1558,
+      "clip_id": 200062,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "수로 쥐 attack",
+      "asset_index": 20006,
+      "monster_kind": 6,
+      "source_rig": "RIG_MON_06_RAT",
+      "family": "rat",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_06_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 82,
+      "keyframes": 2542,
+      "clip_id": 200063,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "수로 쥐 death",
+      "asset_index": 20006,
+      "monster_kind": 6,
+      "source_rig": "RIG_MON_06_RAT",
+      "family": "rat",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_07_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 37,
+      "keyframes": 1369,
+      "clip_id": 200070,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "갈대 나방 idle",
+      "asset_index": 20007,
+      "monster_kind": 7,
+      "source_rig": "RIG_MON_07_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_07_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 37,
+      "keyframes": 481,
+      "clip_id": 200071,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "갈대 나방 move",
+      "asset_index": 20007,
+      "monster_kind": 7,
+      "source_rig": "RIG_MON_07_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_07_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 37,
+      "keyframes": 703,
+      "clip_id": 200072,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "갈대 나방 attack",
+      "asset_index": 20007,
+      "monster_kind": 7,
+      "source_rig": "RIG_MON_07_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_07_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 37,
+      "keyframes": 1147,
+      "clip_id": 200073,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "갈대 나방 death",
+      "asset_index": 20007,
+      "monster_kind": 7,
+      "source_rig": "RIG_MON_07_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_08_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 113,
+      "keyframes": 4181,
+      "clip_id": 200080,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "광산 전갈 idle",
+      "asset_index": 20008,
+      "monster_kind": 8,
+      "source_rig": "RIG_MON_08_SCORPION",
+      "family": "scorpion",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_08_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 113,
+      "keyframes": 2147,
+      "clip_id": 200081,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "광산 전갈 move",
+      "asset_index": 20008,
+      "monster_kind": 8,
+      "source_rig": "RIG_MON_08_SCORPION",
+      "family": "scorpion",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_08_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 113,
+      "keyframes": 2147,
+      "clip_id": 200082,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "광산 전갈 attack",
+      "asset_index": 20008,
+      "monster_kind": 8,
+      "source_rig": "RIG_MON_08_SCORPION",
+      "family": "scorpion",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_08_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 113,
+      "keyframes": 3503,
+      "clip_id": 200083,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "광산 전갈 death",
+      "asset_index": 20008,
+      "monster_kind": 8,
+      "source_rig": "RIG_MON_08_SCORPION",
+      "family": "scorpion",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_09_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200090,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "잿불 골렘 idle",
+      "asset_index": 20009,
+      "monster_kind": 9,
+      "source_rig": "RIG_MON_09_GOLEM",
+      "family": "golem",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_09_move",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 200091,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "잿불 골렘 move",
+      "asset_index": 20009,
+      "monster_kind": 9,
+      "source_rig": "RIG_MON_09_GOLEM",
+      "family": "golem",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_09_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200092,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "잿불 골렘 attack",
+      "asset_index": 20009,
+      "monster_kind": 9,
+      "source_rig": "RIG_MON_09_GOLEM",
+      "family": "golem",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_09_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200093,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "잿불 골렘 death",
+      "asset_index": 20009,
+      "monster_kind": 9,
+      "source_rig": "RIG_MON_09_GOLEM",
+      "family": "golem",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_10_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200100,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "녹슨 파수병 idle",
+      "asset_index": 20010,
+      "monster_kind": 10,
+      "source_rig": "RIG_MON_10_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_10_move",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 200101,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "녹슨 파수병 move",
+      "asset_index": 20010,
+      "monster_kind": 10,
+      "source_rig": "RIG_MON_10_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_10_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200102,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "녹슨 파수병 attack",
+      "asset_index": 20010,
+      "monster_kind": 10,
+      "source_rig": "RIG_MON_10_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_10_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200103,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "녹슨 파수병 death",
+      "asset_index": 20010,
+      "monster_kind": 10,
+      "source_rig": "RIG_MON_10_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_11_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 37,
+      "keyframes": 1369,
+      "clip_id": 200110,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "연기 박쥐 idle",
+      "asset_index": 20011,
+      "monster_kind": 11,
+      "source_rig": "RIG_MON_11_BAT",
+      "family": "bat",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_11_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 37,
+      "keyframes": 481,
+      "clip_id": 200111,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "연기 박쥐 move",
+      "asset_index": 20011,
+      "monster_kind": 11,
+      "source_rig": "RIG_MON_11_BAT",
+      "family": "bat",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_11_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 37,
+      "keyframes": 703,
+      "clip_id": 200112,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "연기 박쥐 attack",
+      "asset_index": 20011,
+      "monster_kind": 11,
+      "source_rig": "RIG_MON_11_BAT",
+      "family": "bat",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_11_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 37,
+      "keyframes": 1147,
+      "clip_id": 200113,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "연기 박쥐 death",
+      "asset_index": 20011,
+      "monster_kind": 11,
+      "source_rig": "RIG_MON_11_BAT",
+      "family": "bat",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_12_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 53,
+      "keyframes": 1961,
+      "clip_id": 200120,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "늪 개구리 idle",
+      "asset_index": 20012,
+      "monster_kind": 12,
+      "source_rig": "RIG_MON_12_FROG",
+      "family": "frog",
+      "locomotion_class": "hopping",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_12_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 53,
+      "keyframes": 1007,
+      "clip_id": 200121,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "늪 개구리 move",
+      "asset_index": 20012,
+      "monster_kind": 12,
+      "source_rig": "RIG_MON_12_FROG",
+      "family": "frog",
+      "locomotion_class": "hopping",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_12_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 53,
+      "keyframes": 1007,
+      "clip_id": 200122,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "늪 개구리 attack",
+      "asset_index": 20012,
+      "monster_kind": 12,
+      "source_rig": "RIG_MON_12_FROG",
+      "family": "frog",
+      "locomotion_class": "hopping",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_12_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 53,
+      "keyframes": 1643,
+      "clip_id": 200123,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "늪 개구리 death",
+      "asset_index": 20012,
+      "monster_kind": 12,
+      "source_rig": "RIG_MON_12_FROG",
+      "family": "frog",
+      "locomotion_class": "hopping",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_13_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 93,
+      "keyframes": 3441,
+      "clip_id": 200130,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "진흙 게 idle",
+      "asset_index": 20013,
+      "monster_kind": 13,
+      "source_rig": "RIG_MON_13_CRAB",
+      "family": "crab",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_13_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 93,
+      "keyframes": 1767,
+      "clip_id": 200131,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "진흙 게 move",
+      "asset_index": 20013,
+      "monster_kind": 13,
+      "source_rig": "RIG_MON_13_CRAB",
+      "family": "crab",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_13_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 93,
+      "keyframes": 1767,
+      "clip_id": 200132,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "진흙 게 attack",
+      "asset_index": 20013,
+      "monster_kind": 13,
+      "source_rig": "RIG_MON_13_CRAB",
+      "family": "crab",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_13_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 93,
+      "keyframes": 2883,
+      "clip_id": 200133,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "진흙 게 death",
+      "asset_index": 20013,
+      "monster_kind": 13,
+      "source_rig": "RIG_MON_13_CRAB",
+      "family": "crab",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_14_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200140,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "물풀 망령 idle",
+      "asset_index": 20014,
+      "monster_kind": 14,
+      "source_rig": "RIG_MON_14_GHOST",
+      "family": "ghost",
+      "locomotion_class": "floating",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_14_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200141,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "물풀 망령 move",
+      "asset_index": 20014,
+      "monster_kind": 14,
+      "source_rig": "RIG_MON_14_GHOST",
+      "family": "ghost",
+      "locomotion_class": "floating",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_14_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200142,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "물풀 망령 attack",
+      "asset_index": 20014,
+      "monster_kind": 14,
+      "source_rig": "RIG_MON_14_GHOST",
+      "family": "ghost",
+      "locomotion_class": "floating",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_14_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200143,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "물풀 망령 death",
+      "asset_index": 20014,
+      "monster_kind": 14,
+      "source_rig": "RIG_MON_14_GHOST",
+      "family": "ghost",
+      "locomotion_class": "floating",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_15_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 70,
+      "keyframes": 2590,
+      "clip_id": 200150,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "호수 뱀 idle",
+      "asset_index": 20015,
+      "monster_kind": 15,
+      "source_rig": "RIG_MON_15_SERPENT",
+      "family": "serpent",
+      "locomotion_class": "serpentine",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_15_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 70,
+      "keyframes": 1330,
+      "clip_id": 200151,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "호수 뱀 move",
+      "asset_index": 20015,
+      "monster_kind": 15,
+      "source_rig": "RIG_MON_15_SERPENT",
+      "family": "serpent",
+      "locomotion_class": "serpentine",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_15_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 70,
+      "keyframes": 1330,
+      "clip_id": 200152,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "호수 뱀 attack",
+      "asset_index": 20015,
+      "monster_kind": 15,
+      "source_rig": "RIG_MON_15_SERPENT",
+      "family": "serpent",
+      "locomotion_class": "serpentine",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_15_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 70,
+      "keyframes": 2170,
+      "clip_id": 200153,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "호수 뱀 death",
+      "asset_index": 20015,
+      "monster_kind": 15,
+      "source_rig": "RIG_MON_15_SERPENT",
+      "family": "serpent",
+      "locomotion_class": "serpentine",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_16_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 37,
+      "keyframes": 1369,
+      "clip_id": 200160,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "먹물 나방 idle",
+      "asset_index": 20016,
+      "monster_kind": 16,
+      "source_rig": "RIG_MON_16_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_16_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 37,
+      "keyframes": 481,
+      "clip_id": 200161,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "먹물 나방 move",
+      "asset_index": 20016,
+      "monster_kind": 16,
+      "source_rig": "RIG_MON_16_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_16_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 37,
+      "keyframes": 703,
+      "clip_id": 200162,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "먹물 나방 attack",
+      "asset_index": 20016,
+      "monster_kind": 16,
+      "source_rig": "RIG_MON_16_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_16_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 37,
+      "keyframes": 1147,
+      "clip_id": 200163,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "먹물 나방 death",
+      "asset_index": 20016,
+      "monster_kind": 16,
+      "source_rig": "RIG_MON_16_MOTH",
+      "family": "moth",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_17_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200170,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "서고 인형 idle",
+      "asset_index": 20017,
+      "monster_kind": 17,
+      "source_rig": "RIG_MON_17_PUPPET",
+      "family": "puppet",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_17_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200171,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "서고 인형 move",
+      "asset_index": 20017,
+      "monster_kind": 17,
+      "source_rig": "RIG_MON_17_PUPPET",
+      "family": "puppet",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_17_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200172,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "서고 인형 attack",
+      "asset_index": 20017,
+      "monster_kind": 17,
+      "source_rig": "RIG_MON_17_PUPPET",
+      "family": "puppet",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_17_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200173,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "서고 인형 death",
+      "asset_index": 20017,
+      "monster_kind": 17,
+      "source_rig": "RIG_MON_17_PUPPET",
+      "family": "puppet",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_18_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 82,
+      "keyframes": 3034,
+      "clip_id": 200180,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "묘지 사냥개 idle",
+      "asset_index": 20018,
+      "monster_kind": 18,
+      "source_rig": "RIG_MON_18_SKELETON",
+      "family": "skeleton",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_18_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 82,
+      "keyframes": 1394,
+      "clip_id": 200181,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "묘지 사냥개 move",
+      "asset_index": 20018,
+      "monster_kind": 18,
+      "source_rig": "RIG_MON_18_SKELETON",
+      "family": "skeleton",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_18_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 82,
+      "keyframes": 1558,
+      "clip_id": 200182,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "묘지 사냥개 attack",
+      "asset_index": 20018,
+      "monster_kind": 18,
+      "source_rig": "RIG_MON_18_SKELETON",
+      "family": "skeleton",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_18_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 82,
+      "keyframes": 2542,
+      "clip_id": 200183,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "묘지 사냥개 death",
+      "asset_index": 20018,
+      "monster_kind": 18,
+      "source_rig": "RIG_MON_18_SKELETON",
+      "family": "skeleton",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_19_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 85,
+      "keyframes": 3145,
+      "clip_id": 200190,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "유리 눈 거미 idle",
+      "asset_index": 20019,
+      "monster_kind": 19,
+      "source_rig": "RIG_MON_19_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_19_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 85,
+      "keyframes": 1615,
+      "clip_id": 200191,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "유리 눈 거미 move",
+      "asset_index": 20019,
+      "monster_kind": 19,
+      "source_rig": "RIG_MON_19_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_19_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 85,
+      "keyframes": 1615,
+      "clip_id": 200192,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "유리 눈 거미 attack",
+      "asset_index": 20019,
+      "monster_kind": 19,
+      "source_rig": "RIG_MON_19_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_19_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 85,
+      "keyframes": 2635,
+      "clip_id": 200193,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "유리 눈 거미 death",
+      "asset_index": 20019,
+      "monster_kind": 19,
+      "source_rig": "RIG_MON_19_SPIDER",
+      "family": "spider",
+      "locomotion_class": "arthropod",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_20_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200200,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "흑무 기사 idle",
+      "asset_index": 20020,
+      "monster_kind": 20,
+      "source_rig": "RIG_MON_20_KNIGHT",
+      "family": "knight",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_20_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200201,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "흑무 기사 move",
+      "asset_index": 20020,
+      "monster_kind": 20,
+      "source_rig": "RIG_MON_20_KNIGHT",
+      "family": "knight",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_20_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200202,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "흑무 기사 attack",
+      "asset_index": 20020,
+      "monster_kind": 20,
+      "source_rig": "RIG_MON_20_KNIGHT",
+      "family": "knight",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_20_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200203,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "흑무 기사 death",
+      "asset_index": 20020,
+      "monster_kind": 20,
+      "source_rig": "RIG_MON_20_KNIGHT",
+      "family": "knight",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_21_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 82,
+      "keyframes": 3034,
+      "clip_id": 200210,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "사슬 짐승 idle",
+      "asset_index": 20021,
+      "monster_kind": 21,
+      "source_rig": "RIG_MON_21_CHAIN",
+      "family": "chain",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_21_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 82,
+      "keyframes": 1394,
+      "clip_id": 200211,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "사슬 짐승 move",
+      "asset_index": 20021,
+      "monster_kind": 21,
+      "source_rig": "RIG_MON_21_CHAIN",
+      "family": "chain",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_21_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 82,
+      "keyframes": 1558,
+      "clip_id": 200212,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "사슬 짐승 attack",
+      "asset_index": 20021,
+      "monster_kind": 21,
+      "source_rig": "RIG_MON_21_CHAIN",
+      "family": "chain",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_21_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 82,
+      "keyframes": 2542,
+      "clip_id": 200213,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "사슬 짐승 death",
+      "asset_index": 20021,
+      "monster_kind": 21,
+      "source_rig": "RIG_MON_21_CHAIN",
+      "family": "chain",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_22_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 45,
+      "keyframes": 1665,
+      "clip_id": 200220,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "검은 날개 idle",
+      "asset_index": 20022,
+      "monster_kind": 22,
+      "source_rig": "RIG_MON_22_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_22_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 45,
+      "keyframes": 585,
+      "clip_id": 200221,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "검은 날개 move",
+      "asset_index": 20022,
+      "monster_kind": 22,
+      "source_rig": "RIG_MON_22_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_22_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 45,
+      "keyframes": 855,
+      "clip_id": 200222,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "검은 날개 attack",
+      "asset_index": 20022,
+      "monster_kind": 22,
+      "source_rig": "RIG_MON_22_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_22_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 45,
+      "keyframes": 1395,
+      "clip_id": 200223,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "검은 날개 death",
+      "asset_index": 20022,
+      "monster_kind": 22,
+      "source_rig": "RIG_MON_22_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_23_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200230,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "왕좌의 잔영 idle",
+      "asset_index": 20023,
+      "monster_kind": 23,
+      "source_rig": "RIG_MON_23_ECHO",
+      "family": "echo",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_23_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200231,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "왕좌의 잔영 move",
+      "asset_index": 20023,
+      "monster_kind": 23,
+      "source_rig": "RIG_MON_23_ECHO",
+      "family": "echo",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_23_attack",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200232,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "왕좌의 잔영 attack",
+      "asset_index": 20023,
+      "monster_kind": 23,
+      "source_rig": "RIG_MON_23_ECHO",
+      "family": "echo",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 18
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_23_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200233,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "왕좌의 잔영 death",
+      "asset_index": 20023,
+      "monster_kind": 23,
+      "source_rig": "RIG_MON_23_ECHO",
+      "family": "echo",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_24_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 78,
+      "keyframes": 2886,
+      "clip_id": 200240,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "흑무의 멧돼지 idle",
+      "asset_index": 20024,
+      "monster_kind": 24,
+      "source_rig": "RIG_MON_24_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_24_move",
+      "duration_frames": 32,
+      "frame_start": 1,
+      "frame_end_inclusive": 33,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.0667,
+      "curves": 78,
+      "keyframes": 1326,
+      "clip_id": 200241,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "흑무의 멧돼지 move",
+      "asset_index": 20024,
+      "monster_kind": 24,
+      "source_rig": "RIG_MON_24_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_24_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 78,
+      "keyframes": 1950,
+      "clip_id": 200242,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "흑무의 멧돼지 attack",
+      "asset_index": 20024,
+      "monster_kind": 24,
+      "source_rig": "RIG_MON_24_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_24_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 78,
+      "keyframes": 2418,
+      "clip_id": 200243,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "흑무의 멧돼지 death",
+      "asset_index": 20024,
+      "monster_kind": 24,
+      "source_rig": "RIG_MON_24_BOAR",
+      "family": "boar",
+      "locomotion_class": "quadruped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_25_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 49,
+      "keyframes": 1813,
+      "clip_id": 200250,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "굶주린 종지기 idle",
+      "asset_index": 20025,
+      "monster_kind": 25,
+      "source_rig": "RIG_MON_25_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_25_move",
+      "duration_frames": 24,
+      "frame_start": 1,
+      "frame_end_inclusive": 25,
+      "loop": true,
+      "fps": 30,
+      "seconds": 0.8,
+      "curves": 49,
+      "keyframes": 637,
+      "clip_id": 200251,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "굶주린 종지기 move",
+      "asset_index": 20025,
+      "monster_kind": 25,
+      "source_rig": "RIG_MON_25_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [],
+      "airborne": true
+    },
+    {
+      "name": "MON_25_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 49,
+      "keyframes": 1225,
+      "clip_id": 200252,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "굶주린 종지기 attack",
+      "asset_index": 20025,
+      "monster_kind": 25,
+      "source_rig": "RIG_MON_25_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": true
+    },
+    {
+      "name": "MON_25_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 49,
+      "keyframes": 1519,
+      "clip_id": 200253,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "굶주린 종지기 death",
+      "asset_index": 20025,
+      "monster_kind": 25,
+      "source_rig": "RIG_MON_25_CROW",
+      "family": "crow",
+      "locomotion_class": "flying",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_26_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200260,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "징집관의 갑주 idle",
+      "asset_index": 20026,
+      "monster_kind": 26,
+      "source_rig": "RIG_MON_26_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_26_move",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 200261,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "징집관의 갑주 move",
+      "asset_index": 20026,
+      "monster_kind": 26,
+      "source_rig": "RIG_MON_26_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_26_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 200262,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "징집관의 갑주 attack",
+      "asset_index": 20026,
+      "monster_kind": 26,
+      "source_rig": "RIG_MON_26_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_26_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200263,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "징집관의 갑주 death",
+      "asset_index": 20026,
+      "monster_kind": 26,
+      "source_rig": "RIG_MON_26_ARMOR",
+      "family": "armor",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_27_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200270,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "메아리의 수문장 idle",
+      "asset_index": 20027,
+      "monster_kind": 27,
+      "source_rig": "RIG_MON_27_GUARDIAN",
+      "family": "guardian",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_27_move",
+      "duration_frames": 40,
+      "frame_start": 1,
+      "frame_end_inclusive": 41,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.3333,
+      "curves": 89,
+      "keyframes": 1869,
+      "clip_id": 200271,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "메아리의 수문장 move",
+      "asset_index": 20027,
+      "monster_kind": 27,
+      "source_rig": "RIG_MON_27_GUARDIAN",
+      "family": "guardian",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_27_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 200272,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "메아리의 수문장 attack",
+      "asset_index": 20027,
+      "monster_kind": 27,
+      "source_rig": "RIG_MON_27_GUARDIAN",
+      "family": "guardian",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_27_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200273,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "메아리의 수문장 death",
+      "asset_index": 20027,
+      "monster_kind": 27,
+      "source_rig": "RIG_MON_27_GUARDIAN",
+      "family": "guardian",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_28_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200280,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "이름을 지우는 서기 idle",
+      "asset_index": 20028,
+      "monster_kind": 28,
+      "source_rig": "RIG_MON_28_SCRIBE",
+      "family": "scribe",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_28_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200281,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "이름을 지우는 서기 move",
+      "asset_index": 20028,
+      "monster_kind": 28,
+      "source_rig": "RIG_MON_28_SCRIBE",
+      "family": "scribe",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_28_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 200282,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "이름을 지우는 서기 attack",
+      "asset_index": 20028,
+      "monster_kind": 28,
+      "source_rig": "RIG_MON_28_SCRIBE",
+      "family": "scribe",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_28_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200283,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "이름을 지우는 서기 death",
+      "asset_index": 20028,
+      "monster_kind": 28,
+      "source_rig": "RIG_MON_28_SCRIBE",
+      "family": "scribe",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_29_idle",
+      "duration_frames": 72,
+      "frame_start": 1,
+      "frame_end_inclusive": 73,
+      "loop": true,
+      "fps": 30,
+      "seconds": 2.4,
+      "curves": 89,
+      "keyframes": 3293,
+      "clip_id": 200290,
+      "category": "monster",
+      "semantic": "idle",
+      "label_ko": "마왕 아르덴 idle",
+      "asset_index": 20029,
+      "monster_kind": 29,
+      "source_rig": "RIG_MON_29_ARDEN",
+      "family": "arden",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_29_move",
+      "duration_frames": 36,
+      "frame_start": 1,
+      "frame_end_inclusive": 37,
+      "loop": true,
+      "fps": 30,
+      "seconds": 1.2,
+      "curves": 89,
+      "keyframes": 1691,
+      "clip_id": 200291,
+      "category": "monster",
+      "semantic": "move",
+      "label_ko": "마왕 아르덴 move",
+      "asset_index": 20029,
+      "monster_kind": 29,
+      "source_rig": "RIG_MON_29_ARDEN",
+      "family": "arden",
+      "locomotion_class": "biped",
+      "events": [],
+      "airborne": false
+    },
+    {
+      "name": "MON_29_attack",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "loop": false,
+      "fps": 30,
+      "seconds": 1.6,
+      "curves": 89,
+      "keyframes": 2225,
+      "clip_id": 200292,
+      "category": "monster",
+      "semantic": "attack",
+      "label_ko": "마왕 아르덴 attack",
+      "asset_index": 20029,
+      "monster_kind": 29,
+      "source_rig": "RIG_MON_29_ARDEN",
+      "family": "arden",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "hit",
+          "frame": 24
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "name": "MON_29_death",
+      "duration_frames": 60,
+      "frame_start": 1,
+      "frame_end_inclusive": 61,
+      "loop": false,
+      "fps": 30,
+      "seconds": 2.0,
+      "curves": 89,
+      "keyframes": 2759,
+      "clip_id": 200293,
+      "category": "monster",
+      "semantic": "death",
+      "label_ko": "마왕 아르덴 death",
+      "asset_index": 20029,
+      "monster_kind": 29,
+      "source_rig": "RIG_MON_29_ARDEN",
+      "family": "arden",
+      "locomotion_class": "biped",
+      "events": [
+        {
+          "name": "dead_hold",
+          "frame": 53
+        }
+      ],
+      "airborne": false
+    },
+    {
+      "clip_id": 300000,
+      "name": "ENV_40000_sway",
+      "category": "environment",
+      "asset_index": 40000,
+      "label_ko": "서리 전나무 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300001,
+      "name": "ENV_40001_sway",
+      "category": "environment",
+      "asset_index": 40001,
+      "label_ko": "벌목장 소나무 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300002,
+      "name": "ENV_40002_sway",
+      "category": "environment",
+      "asset_index": 40002,
+      "label_ko": "숲 참나무 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300003,
+      "name": "ENV_40003_sway",
+      "category": "environment",
+      "asset_index": 40003,
+      "label_ko": "물잠 버드나무 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300004,
+      "name": "ENV_40005_sway",
+      "category": "environment",
+      "asset_index": 40005,
+      "label_ko": "백서원 측백 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300005,
+      "name": "ENV_40006_sway",
+      "category": "environment",
+      "asset_index": 40006,
+      "label_ko": "밀하 과수 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300006,
+      "name": "ENV_40007_sway",
+      "category": "environment",
+      "asset_index": 40007,
+      "label_ko": "숲 관목 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300007,
+      "name": "ENV_40008_sway",
+      "category": "environment",
+      "asset_index": 40008,
+      "label_ko": "열매 관목 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300008,
+      "name": "ENV_40010_sway",
+      "category": "environment",
+      "asset_index": 40010,
+      "label_ko": "짧은 풀 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300009,
+      "name": "ENV_40011_sway",
+      "category": "environment",
+      "asset_index": 40011,
+      "label_ko": "수로 갈대 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300010,
+      "name": "ENV_40012_sway",
+      "category": "environment",
+      "asset_index": 40012,
+      "label_ko": "밀 이삭 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300011,
+      "name": "ENV_40013_sway",
+      "category": "environment",
+      "asset_index": 40013,
+      "label_ko": "산길 약초 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300012,
+      "name": "ENV_40014_sway",
+      "category": "environment",
+      "asset_index": 40014,
+      "label_ko": "순례길 꽃 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300013,
+      "name": "ENV_50017_sway",
+      "category": "environment",
+      "asset_index": 50017,
+      "label_ko": "빨랫줄 흔들림",
+      "duration_frames": 120,
+      "frame_start": 1,
+      "frame_end_inclusive": 121,
+      "seconds": 4.0,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    },
+    {
+      "clip_id": 300014,
+      "name": "ENV_50009_flicker",
+      "category": "environment",
+      "asset_index": 50009,
+      "label_ko": "야영 모닥불 불꽃",
+      "duration_frames": 48,
+      "frame_start": 1,
+      "frame_end_inclusive": 49,
+      "seconds": 1.6,
+      "fps": 30,
+      "loop": true,
+      "root_motion": "none",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ],
+      "curves": 2
+    }
+  ],
+  "monster_sets": [
+    {
+      "monster_kind": 0,
+      "asset_index": 20000,
+      "label_ko": "서리 늑대",
+      "rig": "RIG_MON_00_WOLF",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_00_idle",
+        "move": "MON_00_move",
+        "attack": "MON_00_attack",
+        "death": "MON_00_death"
+      }
+    },
+    {
+      "monster_kind": 1,
+      "asset_index": 20001,
+      "label_ko": "가시 멧돼지",
+      "rig": "RIG_MON_01_BOAR",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_01_idle",
+        "move": "MON_01_move",
+        "attack": "MON_01_attack",
+        "death": "MON_01_death"
+      }
+    },
+    {
+      "monster_kind": 2,
+      "asset_index": 20002,
+      "label_ko": "벌목 거미",
+      "rig": "RIG_MON_02_SPIDER",
+      "locomotion_class": "arthropod",
+      "clips": {
+        "idle": "MON_02_idle",
+        "move": "MON_02_move",
+        "attack": "MON_02_attack",
+        "death": "MON_02_death"
+      }
+    },
+    {
+      "monster_kind": 3,
+      "asset_index": 20003,
+      "label_ko": "썩은 그루터기",
+      "rig": "RIG_MON_03_TREE",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_03_idle",
+        "move": "MON_03_move",
+        "attack": "MON_03_attack",
+        "death": "MON_03_death"
+      }
+    },
+    {
+      "monster_kind": 4,
+      "asset_index": 20004,
+      "label_ko": "곡식 까마귀",
+      "rig": "RIG_MON_04_CROW",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_04_idle",
+        "move": "MON_04_move",
+        "attack": "MON_04_attack",
+        "death": "MON_04_death"
+      }
+    },
+    {
+      "monster_kind": 5,
+      "asset_index": 20005,
+      "label_ko": "바늘 허수아비",
+      "rig": "RIG_MON_05_SCARECROW",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_05_idle",
+        "move": "MON_05_move",
+        "attack": "MON_05_attack",
+        "death": "MON_05_death"
+      }
+    },
+    {
+      "monster_kind": 6,
+      "asset_index": 20006,
+      "label_ko": "수로 쥐",
+      "rig": "RIG_MON_06_RAT",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_06_idle",
+        "move": "MON_06_move",
+        "attack": "MON_06_attack",
+        "death": "MON_06_death"
+      }
+    },
+    {
+      "monster_kind": 7,
+      "asset_index": 20007,
+      "label_ko": "갈대 나방",
+      "rig": "RIG_MON_07_MOTH",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_07_idle",
+        "move": "MON_07_move",
+        "attack": "MON_07_attack",
+        "death": "MON_07_death"
+      }
+    },
+    {
+      "monster_kind": 8,
+      "asset_index": 20008,
+      "label_ko": "광산 전갈",
+      "rig": "RIG_MON_08_SCORPION",
+      "locomotion_class": "arthropod",
+      "clips": {
+        "idle": "MON_08_idle",
+        "move": "MON_08_move",
+        "attack": "MON_08_attack",
+        "death": "MON_08_death"
+      }
+    },
+    {
+      "monster_kind": 9,
+      "asset_index": 20009,
+      "label_ko": "잿불 골렘",
+      "rig": "RIG_MON_09_GOLEM",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_09_idle",
+        "move": "MON_09_move",
+        "attack": "MON_09_attack",
+        "death": "MON_09_death"
+      }
+    },
+    {
+      "monster_kind": 10,
+      "asset_index": 20010,
+      "label_ko": "녹슨 파수병",
+      "rig": "RIG_MON_10_ARMOR",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_10_idle",
+        "move": "MON_10_move",
+        "attack": "MON_10_attack",
+        "death": "MON_10_death"
+      }
+    },
+    {
+      "monster_kind": 11,
+      "asset_index": 20011,
+      "label_ko": "연기 박쥐",
+      "rig": "RIG_MON_11_BAT",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_11_idle",
+        "move": "MON_11_move",
+        "attack": "MON_11_attack",
+        "death": "MON_11_death"
+      }
+    },
+    {
+      "monster_kind": 12,
+      "asset_index": 20012,
+      "label_ko": "늪 개구리",
+      "rig": "RIG_MON_12_FROG",
+      "locomotion_class": "hopping",
+      "clips": {
+        "idle": "MON_12_idle",
+        "move": "MON_12_move",
+        "attack": "MON_12_attack",
+        "death": "MON_12_death"
+      }
+    },
+    {
+      "monster_kind": 13,
+      "asset_index": 20013,
+      "label_ko": "진흙 게",
+      "rig": "RIG_MON_13_CRAB",
+      "locomotion_class": "arthropod",
+      "clips": {
+        "idle": "MON_13_idle",
+        "move": "MON_13_move",
+        "attack": "MON_13_attack",
+        "death": "MON_13_death"
+      }
+    },
+    {
+      "monster_kind": 14,
+      "asset_index": 20014,
+      "label_ko": "물풀 망령",
+      "rig": "RIG_MON_14_GHOST",
+      "locomotion_class": "floating",
+      "clips": {
+        "idle": "MON_14_idle",
+        "move": "MON_14_move",
+        "attack": "MON_14_attack",
+        "death": "MON_14_death"
+      }
+    },
+    {
+      "monster_kind": 15,
+      "asset_index": 20015,
+      "label_ko": "호수 뱀",
+      "rig": "RIG_MON_15_SERPENT",
+      "locomotion_class": "serpentine",
+      "clips": {
+        "idle": "MON_15_idle",
+        "move": "MON_15_move",
+        "attack": "MON_15_attack",
+        "death": "MON_15_death"
+      }
+    },
+    {
+      "monster_kind": 16,
+      "asset_index": 20016,
+      "label_ko": "먹물 나방",
+      "rig": "RIG_MON_16_MOTH",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_16_idle",
+        "move": "MON_16_move",
+        "attack": "MON_16_attack",
+        "death": "MON_16_death"
+      }
+    },
+    {
+      "monster_kind": 17,
+      "asset_index": 20017,
+      "label_ko": "서고 인형",
+      "rig": "RIG_MON_17_PUPPET",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_17_idle",
+        "move": "MON_17_move",
+        "attack": "MON_17_attack",
+        "death": "MON_17_death"
+      }
+    },
+    {
+      "monster_kind": 18,
+      "asset_index": 20018,
+      "label_ko": "묘지 사냥개",
+      "rig": "RIG_MON_18_SKELETON",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_18_idle",
+        "move": "MON_18_move",
+        "attack": "MON_18_attack",
+        "death": "MON_18_death"
+      }
+    },
+    {
+      "monster_kind": 19,
+      "asset_index": 20019,
+      "label_ko": "유리 눈 거미",
+      "rig": "RIG_MON_19_SPIDER",
+      "locomotion_class": "arthropod",
+      "clips": {
+        "idle": "MON_19_idle",
+        "move": "MON_19_move",
+        "attack": "MON_19_attack",
+        "death": "MON_19_death"
+      }
+    },
+    {
+      "monster_kind": 20,
+      "asset_index": 20020,
+      "label_ko": "흑무 기사",
+      "rig": "RIG_MON_20_KNIGHT",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_20_idle",
+        "move": "MON_20_move",
+        "attack": "MON_20_attack",
+        "death": "MON_20_death"
+      }
+    },
+    {
+      "monster_kind": 21,
+      "asset_index": 20021,
+      "label_ko": "사슬 짐승",
+      "rig": "RIG_MON_21_CHAIN",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_21_idle",
+        "move": "MON_21_move",
+        "attack": "MON_21_attack",
+        "death": "MON_21_death"
+      }
+    },
+    {
+      "monster_kind": 22,
+      "asset_index": 20022,
+      "label_ko": "검은 날개",
+      "rig": "RIG_MON_22_CROW",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_22_idle",
+        "move": "MON_22_move",
+        "attack": "MON_22_attack",
+        "death": "MON_22_death"
+      }
+    },
+    {
+      "monster_kind": 23,
+      "asset_index": 20023,
+      "label_ko": "왕좌의 잔영",
+      "rig": "RIG_MON_23_ECHO",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_23_idle",
+        "move": "MON_23_move",
+        "attack": "MON_23_attack",
+        "death": "MON_23_death"
+      }
+    },
+    {
+      "monster_kind": 24,
+      "asset_index": 20024,
+      "label_ko": "흑무의 멧돼지",
+      "rig": "RIG_MON_24_BOAR",
+      "locomotion_class": "quadruped",
+      "clips": {
+        "idle": "MON_24_idle",
+        "move": "MON_24_move",
+        "attack": "MON_24_attack",
+        "death": "MON_24_death"
+      }
+    },
+    {
+      "monster_kind": 25,
+      "asset_index": 20025,
+      "label_ko": "굶주린 종지기",
+      "rig": "RIG_MON_25_CROW",
+      "locomotion_class": "flying",
+      "clips": {
+        "idle": "MON_25_idle",
+        "move": "MON_25_move",
+        "attack": "MON_25_attack",
+        "death": "MON_25_death"
+      }
+    },
+    {
+      "monster_kind": 26,
+      "asset_index": 20026,
+      "label_ko": "징집관의 갑주",
+      "rig": "RIG_MON_26_ARMOR",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_26_idle",
+        "move": "MON_26_move",
+        "attack": "MON_26_attack",
+        "death": "MON_26_death"
+      }
+    },
+    {
+      "monster_kind": 27,
+      "asset_index": 20027,
+      "label_ko": "메아리의 수문장",
+      "rig": "RIG_MON_27_GUARDIAN",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_27_idle",
+        "move": "MON_27_move",
+        "attack": "MON_27_attack",
+        "death": "MON_27_death"
+      }
+    },
+    {
+      "monster_kind": 28,
+      "asset_index": 20028,
+      "label_ko": "이름을 지우는 서기",
+      "rig": "RIG_MON_28_SCRIBE",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_28_idle",
+        "move": "MON_28_move",
+        "attack": "MON_28_attack",
+        "death": "MON_28_death"
+      }
+    },
+    {
+      "monster_kind": 29,
+      "asset_index": 20029,
+      "label_ko": "마왕 아르덴",
+      "rig": "RIG_MON_29_ARDEN",
+      "locomotion_class": "biped",
+      "clips": {
+        "idle": "MON_29_idle",
+        "move": "MON_29_move",
+        "attack": "MON_29_attack",
+        "death": "MON_29_death"
+      }
+    }
+  ],
+  "environment_sets": [
+    {
+      "asset_index": 40000,
+      "action": "ENV_40000_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40001,
+      "action": "ENV_40001_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40002,
+      "action": "ENV_40002_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40003,
+      "action": "ENV_40003_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40005,
+      "action": "ENV_40005_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40006,
+      "action": "ENV_40006_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40007,
+      "action": "ENV_40007_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40008,
+      "action": "ENV_40008_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40010,
+      "action": "ENV_40010_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40011,
+      "action": "ENV_40011_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40012,
+      "action": "ENV_40012_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40013,
+      "action": "ENV_40013_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 40014,
+      "action": "ENV_40014_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 50017,
+      "action": "ENV_50017_sway",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    },
+    {
+      "asset_index": 50009,
+      "action": "ENV_50009_flicker",
+      "mechanism": "shape_keys",
+      "shape_keys": [
+        "ANIM_SWAY_A",
+        "ANIM_SWAY_B"
+      ]
+    }
+  ]
+}

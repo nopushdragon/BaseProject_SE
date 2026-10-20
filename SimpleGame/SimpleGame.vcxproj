@@ -161,6 +161,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="LowPoly.h" />
+    <ClInclude Include="LowPolyRender.h" />
     <ClInclude Include="Actor.h" />
     <ClInclude Include="ItemSystem.h" />
     <ClInclude Include="Adventurer.h" />
@@ -184,6 +186,11 @@
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="LowPolyTests.cpp" />
+    <ClCompile Include="LowPoly.cpp" />
+    <ClCompile Include="LowPolyRender.cpp" />
+    <ClCompile Include="ModelActors.cpp" />
+    <ClCompile Include="WeaponActions.cpp" />
     <ClCompile Include="Actor.cpp" />
     <ClCompile Include="ItemSystem.cpp" />
     <ClCompile Include="PlayerMovement.cpp" />
@@ -250,14 +257,22 @@
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
+    <LowPolyArt Include="Assets\LowPoly\*" />
     <PrototypeArt Include="Assets\*.png;Assets\*.csv" />
-    <PrototypeShader Include="Shaders\UI.vs;Shaders\UI.fs;Shaders\World.vs;Shaders\World.fs;Shaders\Shadow.vs;Shaders\Atmosphere.vs;Shaders\Bloom.vs;Shaders\Shadow.fs;Shaders\Post.vs;Shaders\Post.fs;Shaders\Atmosphere.fs;Shaders\Bloom.fs" />
+    <PrototypeShader Include="Shaders\LowPoly.vs;Shaders\LowPolyShadow.fs;Shaders\UI.vs;Shaders\UI.fs;Shaders\World.vs;Shaders\World.fs;Shaders\Shadow.vs;Shaders\Atmosphere.vs;Shaders\Bloom.vs;Shaders\Shadow.fs;Shaders\Post.vs;Shaders\Post.fs;Shaders\Atmosphere.fs;Shaders\Bloom.fs" />
     <PrototypeRuntime Include="..\x64\Debug\freeglut.dll;..\x64\Debug\glew32.dll" Condition="'$(Platform)'=='x64'" />
     <PrototypeRuntime Include="..\Debug\freeglut.dll;..\Debug\glew32.dll" Condition="'$(Platform)'=='Win32'" />
   </ItemGroup>
+  <PropertyGroup>
+    <LowPolyPython Condition="'$(LowPolyPython)'==''">python</LowPolyPython>
+  </PropertyGroup>
+  <Target Name="PrepareLowPolyAssets" BeforeTargets="PrepareForBuild">
+    <Exec Command="&quot;$(LowPolyPython)&quot; -X utf8 &quot;$(ProjectDir)..\tools\prepare-lowpoly.py&quot;" />
+  </Target>
   <Target Name="CopyPrototypeAssets" AfterTargets="Build">
-    <MakeDir Directories="$(OutDir)Shaders;$(OutDir)Monitor;$(OutDir)Assets" />
+    <MakeDir Directories="$(OutDir)Shaders;$(OutDir)Monitor;$(OutDir)Assets;$(OutDir)Assets\LowPoly" />
     <Copy SourceFiles="Monitor\index.html" DestinationFolder="$(OutDir)Monitor" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LowPolyArt)" DestinationFolder="$(OutDir)Assets\LowPoly" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PrototypeArt)" DestinationFolder="$(OutDir)Assets" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PrototypeShader)" DestinationFolder="$(OutDir)Shaders" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PrototypeRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />

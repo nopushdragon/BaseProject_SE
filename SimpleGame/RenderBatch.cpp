@@ -128,7 +128,7 @@ void Renderer::InitializeBatches()
     profileLog << "configuration=Release ";
     std::cout << "[PROFILE] configuration=Release\n";
 #endif
-    profileLog << "schema=5 cache_version=" << CacheVersion
+    profileLog << "schema=6 cache_version=" << CacheVersion
                << " seed=" << (game ? game->map->seed : 0) << " gpu=" << glGetString(GL_RENDERER)
                << " gl=" << glGetString(GL_VERSION) << " build=" << __DATE__ << " " << __TIME__
                << " width=" << width << " height=" << height << std::endl;
@@ -147,14 +147,25 @@ void Renderer::InitializeBatches()
            "tick_cpu_ms,ai_candidate_tests,stamina,inventory_items,update_cpu_ms,stream_cpu_ms,"
            "navigation_cpu_ms,projectile_cpu_ms,enemy_cpu_ms,resident_cpu_ms,static_prepare_cpu_ms,"
            "instance_prepare_cpu_ms,ui_cpu_ms,monitor_cpu_ms,previous_present_ms,previous_swap_ms,"
-           "static_gpu_copy_bytes,static_reserved_bytes,static_subdraws\n";
+           "static_gpu_copy_bytes,static_reserved_bytes,static_subdraws,model_instances,model_"
+           "calls,model_instance_bytes\n";
     if (Campaign())
     {
         profileLog << "rpg_props=" << game->map->props.size() << " cached_models=20 npc_count="
                    << scene->Query<proto::TownNpc>(game->Root(), true).size()
                    << " adventurers=" << scene->Query<proto::Adventurer>(game->Root(), true).size()
-                   << " equipment_items=16 "
+                   << " equipment_items=" << ItemDatabase::Get().All().size()
+                   << " "
                       "sprite_atlas_bytes=88473600 ai_hz=10 npc_hz=10\n";
+    }
+    if (modelBatch)
+    {
+        const auto& library = LowPolyLibrary::Get();
+        profileLog << "lowpoly_models=" << library.Models().size()
+                   << " clips=" << library.Clips().size()
+                   << " vertex_bytes=" << library.vertices.size() * 4
+                   << " bone_bytes=" << library.bones.size() * 4
+                   << " mesh_upload=once pose_update=instance_only\n";
     }
     actors = Upload(Primitive(root / "MeshCache" / "sprite-v1.mesh", false, profileLog));
     ringPrimitive = Upload(Primitive(root / "MeshCache" / "ring-v1.mesh", true, profileLog));

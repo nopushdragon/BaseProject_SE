@@ -141,3 +141,16 @@
 - Release 기존 레벨·HDR/거리 안개/블러/비네트·캐시·스트리밍·정상 종료 검사 PASS. 필드/던전/완료 JSON의 지역 합계·가족 참조·중복 집·구성원·한글·활성 상태를 `tools/test-world-monitor.py --snapshots-only`로 검증했고 HTML의 JavaScript 구문 검사도 통과했다.
 - 제한: 로컬 HTTP 서버 실행 명령이 자동 승인 검토에서 차단되었으며, 저장과 분리한 35초 자동 종료 실행도 차단됐다. 상세 사유는 제공되지 않았다. 이번 변경의 실제 HTTP 송수신·브라우저 DOM 갱신은 미검증이다. 검증용 `--monitor-test --monitor-port 18765`는 숨김·저장 비활성·자동 종료 진입점이며 기존 포트나 실행 중인 사용자 프로세스를 종료하지 않는다.
 - 결과: `artifacts/settlements/build-release.log`, `build-debug.log`, `campaign-release.log`, `campaign-debug.log`, `level-test.log`, `self-test.log`, `monitor-snapshots.log`, `performance-release.csv`; 검수 캡처 `verified-town-*.bmp`, `verified-waystone-menu.bmp`, `verified-waystone-arrival.bmp`, `verified-family-dialogue.bmp`. 실제 표시 FPS/입력 체감, 장거리 전송 순간의 최악 지연, 누적 전승 인구, 모니터 DOM 비용은 별도 관측 대상이다.
+
+
+## 2026-10-20 — LowPoly GPU 스키닝과 모델 배치
+
+- 자산: 메시 286개·클립 150개. 정점 28,222,992bytes + 포즈 8,581,696bytes를 한 번 올린다.
+- 서로 다른 모델을 삼각형 수 버킷으로 묶어 vertex pulling + instancing으로 제출한다. 매 프레임 메시를 생성하지 않는다. 의상 가림 마스크는 조합별 캐시한다.
+- 렌더 로그 schema 6에 model_instances/model_calls/model_instance_bytes를 추가했다. 기존 draw_calls에도 모델 draw가 중복 없이 포함된다.
+- Release x64, 1600×900, seed 911, 960프레임(정지 360 + 이동 600). 총 draw 중앙값/p95/최대 26, 그중 모델 10. 기존 2D 렌더 16회와는 표현 비용이 다르며 감소율을 주장하지 않는다. 각 모델별 개별 draw 대신 버킷 단위 제출로 호출 수를 제한한다.
+- 마지막 검증의 총 시간 중앙값/p95: 마을 1.262/1.532ms, 이동 1.175/1.658ms. GPU 완료를 기다리는 테스트 시간이며 표시 FPS가 아니다. 이 샘플은 Debug 빌드와 실행 시간이 겹쳤으므로 통제된 전후 비교가 아니다.
+- 정지 구간 정적 메시 업로드 0. 모델 인스턴스 및 바이트, GPU 시간, 이동 중 업로드 분포는 [수치 기록](lowpoly-performance-2026-10-20.json)에 저장했다.
+- Release/Debug 빌드, 양쪽 캠페인 검증, Release 기존 레벨/후처리/캐시 회귀 통과. 신규 테스트는 모든 무기 클립 이벤트, 루프/단발 마지막 자세, 30종 몬스터 호환성, 근접 사거리/방향/단일 타격, 대쉬 취소, 잘못된 팩 헤더를 검사한다.
+- 결과: artifacts/lowpoly/campaign-final.log, campaign-debug.log, build.log, build-debug.log, level-test.log, self-test.log, performance-final.csv, final-*.bmp. 구현 설명: [LowPoly 런타임](lowpoly-runtime.md).
+- 한계: 현재 클립 전환에는 crossfade가 없고 근접 판정은 모델 크기 기반 부채꼴이다. 전송 직후의 최악 지연과 실제 전경 입력 체감은 별도 측정 대상이다. HTTP 모니터 송수신은 이번 작업에서 재검증하지 않았다.

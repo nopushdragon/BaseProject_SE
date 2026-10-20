@@ -6,7 +6,7 @@ uniform sampler2D u_HouseAtlas;
 
 void main()
 {
-    if (v_Material > 10.5 && texture(u_HouseAtlas, v_UV).a < .5)
+    if (v_Material > 10.5 && v_Material < 11.5 && texture(u_HouseAtlas, v_UV).a < .5)
     {
         discard;
     }

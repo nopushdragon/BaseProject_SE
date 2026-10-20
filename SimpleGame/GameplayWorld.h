@@ -87,6 +87,12 @@ namespace proto
         void Collect(float dt);
         EnemyActor* Target();
         void UpdateProjectiles(float dt);
+        void BeginWeaponAttack(WeaponAction& action,
+                               const Inventory& inventory,
+                               V3 direction,
+                               float damage,
+                               float tempo = 1);
+        void AdvanceWeaponAttack(Actor& owner, WeaponAction& action, float dt);
         void UpdateEnemies(float dt);
         ActorId root = 0, playerId = 0;
         uint32_t random = 1;

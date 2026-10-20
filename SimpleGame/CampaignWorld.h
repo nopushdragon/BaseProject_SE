@@ -44,7 +44,8 @@ namespace proto
         int region, role;
         int resident = 0;
         int identity = 0, household = 0, family = 0, originRegion = 0, building = -1;
-        bool child = false;
+        bool child = false, moving = false;
+        mutable int modelOutfit = 0, modelRegion = -1;
         std::wstring housingStory, relation;
         V3 home, workplace;
         BehaviorTree behavior{true};
@@ -130,6 +131,7 @@ namespace proto
         void GrantEquipment(int item);
         void DeliverRewards();
         static bool RpgTest();
+        static bool LowPolyTest();
         bool EquipItem(int index);
         bool DropItem(int index);
         bool UnequipItem(int slot);

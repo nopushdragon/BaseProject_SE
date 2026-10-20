@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "ItemSystem.h"
+#include "LowPoly.h"
 #include <Windows.h>
 #include <filesystem>
 #include <fstream>
@@ -92,9 +93,41 @@ namespace proto
             }
             items.push_back(std::move(item));
         }
-        if (items.size() != 16)
+        for (const auto& row : ReadTable(L"equipment-models.csv"))
         {
-            throw std::runtime_error("Expected sixteen equipment items");
+            if (row.size() != 8)
+            {
+                throw std::runtime_error("Invalid model binding");
+            }
+            int id = std::stoi(row[0]);
+            if (!Find(id) || items[id - 1].model)
+            {
+                throw std::runtime_error("Invalid/duplicate item binding");
+            }
+            auto& item = items[id - 1];
+            item.model = std::stoi(row[1]);
+            item.family = row[2];
+            item.clip = row[3];
+            item.reach = std::stof(row[4]);
+            item.projectileSpeed = std::stof(row[5]);
+            item.arcCos = std::stof(row[6]);
+            item.duration = std::stof(row[7]);
+            const auto& assets = LowPolyLibrary::Get();
+            if (!assets.Model(item.model) || !assets.Clip(item.clip) ||
+                !std::isfinite(item.reach + item.projectileSpeed + item.arcCos + item.duration) ||
+                item.reach < 0 || item.reach > 30 || item.projectileSpeed < 0 ||
+                item.projectileSpeed > 100 || item.arcCos < -1 || item.arcCos > 1 ||
+                (item.slot == EquipmentSlot::Weapon && (item.duration <= 0 || item.duration > 5)))
+            {
+                throw std::runtime_error("Invalid item model/attack profile");
+            }
+        }
+        for (const auto& item : items)
+        {
+            if (!item.model)
+            {
+                throw std::runtime_error("Unbound equipment model");
+            }
         }
         for (const auto& row : ReadTable(L"loot-tables.csv"))
         {
@@ -135,7 +168,8 @@ namespace proto
                 throw std::runtime_error("Missing regional RPG table");
             }
         }
-        std::cout << "[ITEMS] items=16 slots=4 capacity=32 tables=validated load=once\n";
+        std::cout << "[ITEMS] items=" << items.size()
+                  << " slots=4 capacity=32 tables=validated load=once\n";
     }
 
     const ItemDatabase& ItemDatabase::Get()

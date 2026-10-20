@@ -68,7 +68,7 @@ namespace proto
                 facing = Direction(delta.x, delta.z);
             }
         }
-        bool moving = Distance(old, WorldPosition()) > .001f;
+        moving = Distance(old, WorldPosition()) > .001f;
         frame = (role == 2 ? SpriteResidentFirst + (child ? 4 : resident % 22) * 6
                            : 32 + (RegionArt(originRegion) * 3 + role) * 6) +
                 (moving ? 2 + int(time * 7) % 4 : int(time * 1.3f) % 2);

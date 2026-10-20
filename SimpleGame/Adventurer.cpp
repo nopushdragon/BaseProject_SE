@@ -19,6 +19,16 @@ namespace proto
         {
             inventory.equipped[slot] = tier * 4 + slot + 1;
         }
+        const char* families[] = {"BOW", "DAGGER", "SPEAR", "AXE", "CROSSBOW", "STAFF"};
+        for (const auto& item : ItemDatabase::Get().All())
+        {
+            if (item.slot == EquipmentSlot::Weapon && item.tier == tier &&
+                item.family == families[p % 6])
+            {
+                inventory.equipped[0] = item.id;
+                break;
+            }
+        }
         maxHp = hp = 90 + r * 30 + Stats(inventory).health;
         rest = 1.f + p * .4f;
     }

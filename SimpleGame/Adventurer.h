@@ -21,6 +21,7 @@ namespace proto
         int region = 0, persona = 0;
         std::wstring displayName;
         Inventory inventory;
+        WeaponAction weaponAction;
         V3 home, destination;
         ActorId target = 0, aggressor = 0;
         float hp = 100, maxHp = 100, cooldown = 0, rest = 1, walkTime = 0;

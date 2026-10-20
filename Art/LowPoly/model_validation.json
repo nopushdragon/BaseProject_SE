@@ -1,0 +1,1303 @@
+{
+  "asset_count": 104,
+  "rigged_assets": 32,
+  "errors": [],
+  "assets": [
+    {
+      "asset_index": 1,
+      "name": "CHR_M_BASE",
+      "triangles": 850,
+      "vertices": 447,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 2,
+      "name": "CHR_F_BASE",
+      "triangles": 850,
+      "vertices": 447,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20000,
+      "name": "MON_00_WOLF",
+      "triangles": 706,
+      "vertices": 398,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20001,
+      "name": "MON_01_BOAR",
+      "triangles": 766,
+      "vertices": 422,
+      "material_slots": 1,
+      "deform_bones": 17,
+      "bones": 18,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20002,
+      "name": "MON_02_SPIDER",
+      "triangles": 556,
+      "vertices": 306,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20003,
+      "name": "MON_03_TREE",
+      "triangles": 704,
+      "vertices": 398,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20004,
+      "name": "MON_04_CROW",
+      "triangles": 367,
+      "vertices": 205,
+      "material_slots": 1,
+      "deform_bones": 8,
+      "bones": 9,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20005,
+      "name": "MON_05_SCARECROW",
+      "triangles": 612,
+      "vertices": 340,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20006,
+      "name": "MON_06_RAT",
+      "triangles": 852,
+      "vertices": 460,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20007,
+      "name": "MON_07_MOTH",
+      "triangles": 628,
+      "vertices": 338,
+      "material_slots": 1,
+      "deform_bones": 6,
+      "bones": 7,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20008,
+      "name": "MON_08_SCORPION",
+      "triangles": 956,
+      "vertices": 524,
+      "material_slots": 1,
+      "deform_bones": 25,
+      "bones": 26,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20009,
+      "name": "MON_09_GOLEM",
+      "triangles": 536,
+      "vertices": 296,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20010,
+      "name": "MON_10_ARMOR",
+      "triangles": 676,
+      "vertices": 384,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20011,
+      "name": "MON_11_BAT",
+      "triangles": 294,
+      "vertices": 164,
+      "material_slots": 1,
+      "deform_bones": 6,
+      "bones": 7,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20012,
+      "name": "MON_12_FROG",
+      "triangles": 756,
+      "vertices": 406,
+      "material_slots": 1,
+      "deform_bones": 10,
+      "bones": 11,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20013,
+      "name": "MON_13_CRAB",
+      "triangles": 876,
+      "vertices": 482,
+      "material_slots": 1,
+      "deform_bones": 20,
+      "bones": 21,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20014,
+      "name": "MON_14_GHOST",
+      "triangles": 472,
+      "vertices": 262,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20015,
+      "name": "MON_15_SERPENT",
+      "triangles": 416,
+      "vertices": 216,
+      "material_slots": 1,
+      "deform_bones": 15,
+      "bones": 16,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20016,
+      "name": "MON_16_MOTH",
+      "triangles": 628,
+      "vertices": 338,
+      "material_slots": 1,
+      "deform_bones": 6,
+      "bones": 7,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20017,
+      "name": "MON_17_PUPPET",
+      "triangles": 552,
+      "vertices": 312,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20018,
+      "name": "MON_18_SKELETON",
+      "triangles": 874,
+      "vertices": 498,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20019,
+      "name": "MON_19_SPIDER",
+      "triangles": 556,
+      "vertices": 306,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20020,
+      "name": "MON_20_KNIGHT",
+      "triangles": 681,
+      "vertices": 391,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20021,
+      "name": "MON_21_CHAIN",
+      "triangles": 806,
+      "vertices": 446,
+      "material_slots": 1,
+      "deform_bones": 18,
+      "bones": 19,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20022,
+      "name": "MON_22_CROW",
+      "triangles": 367,
+      "vertices": 205,
+      "material_slots": 1,
+      "deform_bones": 8,
+      "bones": 9,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20023,
+      "name": "MON_23_ECHO",
+      "triangles": 681,
+      "vertices": 391,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20024,
+      "name": "MON_24_BOAR",
+      "triangles": 829,
+      "vertices": 463,
+      "material_slots": 1,
+      "deform_bones": 17,
+      "bones": 18,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20025,
+      "name": "MON_25_CROW",
+      "triangles": 443,
+      "vertices": 249,
+      "material_slots": 1,
+      "deform_bones": 9,
+      "bones": 10,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 1
+    },
+    {
+      "asset_index": 20026,
+      "name": "MON_26_ARMOR",
+      "triangles": 766,
+      "vertices": 438,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20027,
+      "name": "MON_27_GUARDIAN",
+      "triangles": 868,
+      "vertices": 488,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20028,
+      "name": "MON_28_SCRIBE",
+      "triangles": 576,
+      "vertices": 320,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 20029,
+      "name": "MON_29_ARDEN",
+      "triangles": 689,
+      "vertices": 415,
+      "material_slots": 1,
+      "deform_bones": 19,
+      "bones": 25,
+      "unweighted_vertices": 0,
+      "unnormalized_vertices": 0,
+      "max_influences": 2
+    },
+    {
+      "asset_index": 30000,
+      "name": "BLD_JAEUL_00",
+      "triangles": 364,
+      "vertices": 238,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30001,
+      "name": "BLD_JAEUL_01",
+      "triangles": 448,
+      "vertices": 294,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30002,
+      "name": "BLD_JAEUL_02",
+      "triangles": 456,
+      "vertices": 300,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30010,
+      "name": "BLD_JAEUL_LANDMARK",
+      "triangles": 524,
+      "vertices": 330,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30100,
+      "name": "BLD_MILHA_00",
+      "triangles": 388,
+      "vertices": 254,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30101,
+      "name": "BLD_MILHA_01",
+      "triangles": 496,
+      "vertices": 326,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30102,
+      "name": "BLD_MILHA_02",
+      "triangles": 480,
+      "vertices": 316,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30110,
+      "name": "BLD_MILHA_LANDMARK",
+      "triangles": 628,
+      "vertices": 396,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30200,
+      "name": "BLD_GEOMEUNMOT_00",
+      "triangles": 364,
+      "vertices": 238,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30201,
+      "name": "BLD_GEOMEUNMOT_01",
+      "triangles": 448,
+      "vertices": 294,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30202,
+      "name": "BLD_GEOMEUNMOT_02",
+      "triangles": 456,
+      "vertices": 300,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30210,
+      "name": "BLD_GEOMEUNMOT_LANDMARK",
+      "triangles": 456,
+      "vertices": 300,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30300,
+      "name": "BLD_MULJAM_00",
+      "triangles": 532,
+      "vertices": 350,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30301,
+      "name": "BLD_MULJAM_01",
+      "triangles": 640,
+      "vertices": 422,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30302,
+      "name": "BLD_MULJAM_02",
+      "triangles": 624,
+      "vertices": 412,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30310,
+      "name": "BLD_MULJAM_LANDMARK",
+      "triangles": 596,
+      "vertices": 370,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30400,
+      "name": "BLD_BAEKSEOWON_00",
+      "triangles": 367,
+      "vertices": 243,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30401,
+      "name": "BLD_BAEKSEOWON_01",
+      "triangles": 451,
+      "vertices": 299,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30402,
+      "name": "BLD_BAEKSEOWON_02",
+      "triangles": 459,
+      "vertices": 305,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30410,
+      "name": "BLD_BAEKSEOWON_LANDMARK",
+      "triangles": 447,
+      "vertices": 297,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30500,
+      "name": "BLD_MUNTEOK_00",
+      "triangles": 364,
+      "vertices": 238,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30501,
+      "name": "BLD_MUNTEOK_01",
+      "triangles": 472,
+      "vertices": 310,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30502,
+      "name": "BLD_MUNTEOK_02",
+      "triangles": 456,
+      "vertices": 300,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 30510,
+      "name": "BLD_MUNTEOK_LANDMARK",
+      "triangles": 328,
+      "vertices": 220,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40000,
+      "name": "NAT_FIR",
+      "triangles": 110,
+      "vertices": 63,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40001,
+      "name": "NAT_PINE",
+      "triangles": 110,
+      "vertices": 63,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40002,
+      "name": "NAT_OAK",
+      "triangles": 428,
+      "vertices": 236,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40003,
+      "name": "NAT_WILLOW",
+      "triangles": 588,
+      "vertices": 336,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40004,
+      "name": "NAT_DEAD",
+      "triangles": 168,
+      "vertices": 96,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40005,
+      "name": "NAT_CYPRESS",
+      "triangles": 110,
+      "vertices": 63,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40006,
+      "name": "NAT_ORCHARD",
+      "triangles": 648,
+      "vertices": 356,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40007,
+      "name": "NAT_BUSH",
+      "triangles": 208,
+      "vertices": 112,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40008,
+      "name": "NAT_BERRY",
+      "triangles": 390,
+      "vertices": 217,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40009,
+      "name": "NAT_MOSS",
+      "triangles": 208,
+      "vertices": 112,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40010,
+      "name": "NAT_GRASS",
+      "triangles": 117,
+      "vertices": 99,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40011,
+      "name": "NAT_REED",
+      "triangles": 441,
+      "vertices": 279,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40012,
+      "name": "NAT_WHEAT",
+      "triangles": 441,
+      "vertices": 279,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40013,
+      "name": "NAT_HERB",
+      "triangles": 351,
+      "vertices": 234,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40014,
+      "name": "NAT_FLOWER",
+      "triangles": 405,
+      "vertices": 261,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40015,
+      "name": "NAT_ROCK_S",
+      "triangles": 52,
+      "vertices": 28,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40016,
+      "name": "NAT_ROCK_M",
+      "triangles": 52,
+      "vertices": 28,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40017,
+      "name": "NAT_ROCK_L",
+      "triangles": 52,
+      "vertices": 28,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40018,
+      "name": "NAT_CRYSTAL",
+      "triangles": 100,
+      "vertices": 58,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40019,
+      "name": "NAT_STUMP",
+      "triangles": 152,
+      "vertices": 90,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40020,
+      "name": "NAT_LOG",
+      "triangles": 56,
+      "vertices": 32,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 40021,
+      "name": "NAT_MUSHROOM",
+      "triangles": 204,
+      "vertices": 114,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50000,
+      "name": "PRP_WELL",
+      "triangles": 316,
+      "vertices": 198,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50001,
+      "name": "PRP_MARKET",
+      "triangles": 260,
+      "vertices": 160,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50002,
+      "name": "PRP_FORGE",
+      "triangles": 60,
+      "vertices": 40,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50003,
+      "name": "PRP_STABLE",
+      "triangles": 152,
+      "vertices": 102,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50004,
+      "name": "PRP_CART",
+      "triangles": 200,
+      "vertices": 120,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50005,
+      "name": "PRP_CRATES",
+      "triangles": 108,
+      "vertices": 72,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50006,
+      "name": "PRP_BARRELS",
+      "triangles": 232,
+      "vertices": 128,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50007,
+      "name": "PRP_BENCH",
+      "triangles": 48,
+      "vertices": 32,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50008,
+      "name": "PRP_GARDEN",
+      "triangles": 364,
+      "vertices": 200,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50009,
+      "name": "PRP_CAMP",
+      "triangles": 408,
+      "vertices": 226,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50010,
+      "name": "PRP_SHRINE",
+      "triangles": 144,
+      "vertices": 86,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50011,
+      "name": "PRP_TENT",
+      "triangles": 69,
+      "vertices": 49,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50012,
+      "name": "PRP_WOODPILE",
+      "triangles": 288,
+      "vertices": 168,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50013,
+      "name": "PRP_LAMP",
+      "triangles": 110,
+      "vertices": 71,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50014,
+      "name": "PRP_FISHING_RACK",
+      "triangles": 204,
+      "vertices": 120,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50015,
+      "name": "PRP_RUIN",
+      "triangles": 92,
+      "vertices": 56,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50016,
+      "name": "PRP_NOTICE",
+      "triangles": 104,
+      "vertices": 70,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50017,
+      "name": "PRP_LAUNDRY",
+      "triangles": 72,
+      "vertices": 48,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50018,
+      "name": "PRP_BEEHIVE",
+      "triangles": 136,
+      "vertices": 80,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50019,
+      "name": "PRP_GRAIN",
+      "triangles": 288,
+      "vertices": 156,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50020,
+      "name": "PRP_BRIDGE",
+      "triangles": 240,
+      "vertices": 160,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50021,
+      "name": "PRP_STAIRS",
+      "triangles": 60,
+      "vertices": 40,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50022,
+      "name": "PRP_SEAL",
+      "triangles": 148,
+      "vertices": 90,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50023,
+      "name": "PRP_GRAVE",
+      "triangles": 84,
+      "vertices": 48,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50024,
+      "name": "PRP_WATER_CHANNEL",
+      "triangles": 36,
+      "vertices": 24,
+      "material_slots": 1
+    },
+    {
+      "asset_index": 50025,
+      "name": "PRP_PATH",
+      "triangles": 108,
+      "vertices": 72,
+      "material_slots": 1
+    }
+  ],
+  "pose_checks": [
+    {
+      "asset": "CHR_M_BASE",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 287,
+      "finite": true,
+      "max_displacement_m": 0.1351
+    },
+    {
+      "asset": "CHR_F_BASE",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 287,
+      "finite": true,
+      "max_displacement_m": 0.1351
+    },
+    {
+      "asset": "MON_00_WOLF",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 152,
+      "finite": true,
+      "max_displacement_m": 0.1651
+    },
+    {
+      "asset": "MON_01_BOAR",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 188,
+      "finite": true,
+      "max_displacement_m": 0.1964
+    },
+    {
+      "asset": "MON_02_SPIDER",
+      "bones_tested": [
+        "head",
+        "leg0.L_upper"
+      ],
+      "moved_vertices": 151,
+      "finite": true,
+      "max_displacement_m": 0.1357
+    },
+    {
+      "asset": "MON_03_TREE",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 217,
+      "finite": true,
+      "max_displacement_m": 0.2438
+    },
+    {
+      "asset": "MON_04_CROW",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 114,
+      "finite": true,
+      "max_displacement_m": 0.4099
+    },
+    {
+      "asset": "MON_05_SCARECROW",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 214,
+      "finite": true,
+      "max_displacement_m": 0.1559
+    },
+    {
+      "asset": "MON_06_RAT",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 226,
+      "finite": true,
+      "max_displacement_m": 0.1556
+    },
+    {
+      "asset": "MON_07_MOTH",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 202,
+      "finite": true,
+      "max_displacement_m": 0.4314
+    },
+    {
+      "asset": "MON_08_SCORPION",
+      "bones_tested": [
+        "head",
+        "leg0.L_upper",
+        "tail_1"
+      ],
+      "moved_vertices": 362,
+      "finite": true,
+      "max_displacement_m": 0.3516
+    },
+    {
+      "asset": "MON_09_GOLEM",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 156,
+      "finite": true,
+      "max_displacement_m": 0.1366
+    },
+    {
+      "asset": "MON_10_ARMOR",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 212,
+      "finite": true,
+      "max_displacement_m": 0.1366
+    },
+    {
+      "asset": "MON_11_BAT",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 108,
+      "finite": true,
+      "max_displacement_m": 0.4099
+    },
+    {
+      "asset": "MON_12_FROG",
+      "bones_tested": [
+        "head"
+      ],
+      "moved_vertices": 178,
+      "finite": true,
+      "max_displacement_m": 0.1525
+    },
+    {
+      "asset": "MON_13_CRAB",
+      "bones_tested": [
+        "head",
+        "leg0.L_upper"
+      ],
+      "moved_vertices": 327,
+      "finite": true,
+      "max_displacement_m": 0.3516
+    },
+    {
+      "asset": "MON_14_GHOST",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 170,
+      "finite": true,
+      "max_displacement_m": 0.1366
+    },
+    {
+      "asset": "MON_15_SERPENT",
+      "bones_tested": [
+        "segment_08"
+      ],
+      "moved_vertices": 152,
+      "finite": true,
+      "max_displacement_m": 0.3263
+    },
+    {
+      "asset": "MON_16_MOTH",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 202,
+      "finite": true,
+      "max_displacement_m": 0.4314
+    },
+    {
+      "asset": "MON_17_PUPPET",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 172,
+      "finite": true,
+      "max_displacement_m": 0.2255
+    },
+    {
+      "asset": "MON_18_SKELETON",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 152,
+      "finite": true,
+      "max_displacement_m": 0.1651
+    },
+    {
+      "asset": "MON_19_SPIDER",
+      "bones_tested": [
+        "head",
+        "leg0.L_upper"
+      ],
+      "moved_vertices": 151,
+      "finite": true,
+      "max_displacement_m": 0.1357
+    },
+    {
+      "asset": "MON_20_KNIGHT",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 212,
+      "finite": true,
+      "max_displacement_m": 0.1366
+    },
+    {
+      "asset": "MON_21_CHAIN",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 152,
+      "finite": true,
+      "max_displacement_m": 0.1651
+    },
+    {
+      "asset": "MON_22_CROW",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 114,
+      "finite": true,
+      "max_displacement_m": 0.4099
+    },
+    {
+      "asset": "MON_23_ECHO",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 212,
+      "finite": true,
+      "max_displacement_m": 0.1366
+    },
+    {
+      "asset": "MON_24_BOAR",
+      "bones_tested": [
+        "head",
+        "tail_1"
+      ],
+      "moved_vertices": 220,
+      "finite": true,
+      "max_displacement_m": 0.2553
+    },
+    {
+      "asset": "MON_25_CROW",
+      "bones_tested": [
+        "head",
+        "wing.L",
+        "wing.L_tip"
+      ],
+      "moved_vertices": 132,
+      "finite": true,
+      "max_displacement_m": 0.5329
+    },
+    {
+      "asset": "MON_26_ARMOR",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 239,
+      "finite": true,
+      "max_displacement_m": 0.1776
+    },
+    {
+      "asset": "MON_27_GUARDIAN",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 276,
+      "finite": true,
+      "max_displacement_m": 0.2128
+    },
+    {
+      "asset": "MON_28_SCRIBE",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 204,
+      "finite": true,
+      "max_displacement_m": 0.1958
+    },
+    {
+      "asset": "MON_29_ARDEN",
+      "bones_tested": [
+        "head",
+        "socket_head",
+        "upper_arm.L",
+        "thigh.R"
+      ],
+      "moved_vertices": 236,
+      "finite": true,
+      "max_displacement_m": 0.227
+    }
+  ],
+  "human_skeletons_identical": true,
+  "character_topology": {
+    "CHR_M_BASE": {
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "height_m": 1.8
+    },
+    "CHR_F_BASE": {
+      "boundary_edges": 0,
+      "non_manifold_edges": 0,
+      "height_m": 1.8
+    }
+  },
+  "source_triangle_total": 42155,
+  "serialized_library_checks": [
+    {
+      "file": "characters.blend",
+      "asset_collections": 2,
+      "objects": 4,
+      "scenes": 0
+    },
+    {
+      "file": "monsters.blend",
+      "asset_collections": 30,
+      "objects": 60,
+      "scenes": 0
+    },
+    {
+      "file": "villages.blend",
+      "asset_collections": 24,
+      "objects": 24,
+      "scenes": 0
+    },
+    {
+      "file": "nature.blend",
+      "asset_collections": 22,
+      "objects": 22,
+      "scenes": 0
+    },
+    {
+      "file": "props.blend",
+      "asset_collections": 26,
+      "objects": 26,
+      "scenes": 0
+    },
+    {
+      "file": "last_lantern_lowpoly_v1.blend",
+      "asset_collections": 104,
+      "objects": 533,
+      "scenes": 10
+    }
+  ],
+  "final_weight_errors": []
+}

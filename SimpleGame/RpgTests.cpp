@@ -122,6 +122,7 @@ namespace proto
         p.dashTime = p.dashCooldown = 0;
         p.stamina = p.MaxStamina();
         p.SetWorldPosition({});
+        p.inventory.equipped[0] = 1;
         p.aim = {1, 0, 0};
         p.dashRequested = true;
         for (int z = -3; z <= 3; ++z)
@@ -155,6 +156,12 @@ namespace proto
         p.attacking = true;
         world.UpdateProjectiles(.05f);
         p.attacking = false;
+        check(world.Projectiles().empty(), "bow waits for authored release event");
+        for (int i = 0; i < 18; ++i)
+        {
+            world.UpdateProjectiles(.05f);
+            world.scene->FlushDestroyed();
+        }
         auto bolts = world.Projectiles();
         check(bolts.size() == 1 && bolts.begin()->target == 0 && bolts.begin()->direction.x > .99f,
               "manual shot follows aim and never acquires homing target");
@@ -170,7 +177,7 @@ namespace proto
         world.shotTimer = 0;
         world.UpdateProjectiles(.05f);
         p.attacking = false;
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 26; ++i)
         {
             world.UpdateProjectiles(.05f);
             world.scene->FlushDestroyed();

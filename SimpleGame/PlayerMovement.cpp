@@ -26,6 +26,7 @@ namespace proto
         {
             p.stamina -= 28;
             p.dashTime = .18f;
+            p.weaponAction.active = false;
             p.dashCooldown = .65f;
             p.dashDirection = p.moveDirection;
             p.staminaDelay = .5f;

@@ -2,6 +2,7 @@
 #include "GameplayWorld.h"
 #include "CampaignData.h"
 #include "Adventurer.h"
+#include "LowPoly.h"
 
 namespace proto
 {
@@ -71,7 +72,24 @@ namespace proto
         CpuSample sample(performance.projectilesMs);
         auto enemies = scene->Query<EnemyActor>(root);
         shotTimer = std::max(0.f, shotTimer - dt);
-        if ((Player().autoFire || Player().attacking) && shotTimer <= 0 && Player().dashTime <= 0)
+        if (Player().paperDoll && !Player().autoFire)
+        {
+            auto& p = Player();
+            if (p.dashTime > 0 || p.dead)
+            {
+                p.weaponAction.active = false;
+            }
+            AdvanceWeaponAttack(p, p.weaponAction, dt);
+            if (p.attacking && !p.weaponAction.active && p.dashTime <= 0)
+            {
+                BeginWeaponAttack(
+                    p.weaponAction, p.inventory, p.aim, Damage(), ShotInterval() / .78f);
+                p.facing = Direction(p.aim.x, p.aim.z);
+                ++p.shotsFired;
+            }
+        }
+        if ((!Player().paperDoll || Player().autoFire) &&
+            (Player().autoFire || Player().attacking) && shotTimer <= 0 && Player().dashTime <= 0)
         {
             EnemyActor* target = Player().autoFire ? Target() : nullptr;
             if (target || Player().attacking)
@@ -149,7 +167,7 @@ namespace proto
                     bolt.direction = Unit(e->WorldPosition() - bolt.WorldPosition());
                 }
             }
-            float step = std::min(14.f * dt, bolt.remaining);
+            float step = std::min(bolt.speed * dt, bolt.remaining);
             V3 old = bolt.WorldPosition(), next = old + bolt.direction * step, segment = next - old;
             bolt.remaining -= step;
             float first = 2;
@@ -252,6 +270,14 @@ namespace proto
         const V3 playerPosition = Player().WorldPosition();
         for (auto& e : enemies)
         {
+            if (e.hp <= 0)
+            {
+                continue;
+            }
+            if (e.attackAnimationTime >= 0)
+            {
+                e.attackAnimationTime += dt * e.attackAnimationRate;
+            }
             const V3 enemyPosition = e.WorldPosition();
             e.moving = false;
             e.dormant = false;
@@ -427,6 +453,16 @@ namespace proto
             if (behavior == BtAction::Attack)
             {
                 e.windup = e.boss ? 1.10f : .48f;
+                if (e.species >= 0)
+                {
+                    char name[64];
+                    std::snprintf(name, sizeof(name), "MON_%02d_attack", e.species);
+                    if (const auto* clip = LowPolyLibrary::Get().Clip(name))
+                    {
+                        e.attackAnimationTime = 0;
+                        e.attackAnimationRate = clip->Event("hit", .56f) / e.windup;
+                    }
+                }
                 e.strikePosition = e.boss && distance < 4.f ? e.WorldPosition() : foePosition;
                 continue;
             }

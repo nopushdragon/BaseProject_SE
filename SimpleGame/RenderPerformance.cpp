@@ -21,7 +21,8 @@ bool Renderer::PerformanceTest(const std::string& output)
     }
     samples << "phase,frame,update_ms,stream_ms,flow_ms,projectiles_ms,enemies_ms,npc_ms,"
                "static_prepare_ms,instances_ms,ui_ms,draw_cpu_ms,gpu_ms,monitor_ms,total_ms,"
-               "draw_calls,static_upload_bytes,instances,scene_nodes\n";
+               "draw_calls,static_upload_bytes,instances,scene_nodes,model_instances,model_calls,"
+               "model_instance_bytes\n";
     samples << std::fixed << std::setprecision(5);
     GLuint query = 0;
     glGenQueries(1, &query);
@@ -71,7 +72,8 @@ bool Renderer::PerformanceTest(const std::string& output)
                     << uiMs << ',' << drawMs << ',' << double(nanoseconds) / 1e6 << ','
                     << snapshotMs << ',' << Milliseconds(start) << ',' << drawCalls << ','
                     << staticUploadBytes << ',' << frameInstances.size() << ',' << scene->Size()
-                    << '\n';
+                    << ',' << (modelBatch ? modelBatch->InstanceCount() : 0) << ',' << modelCalls
+                    << ',' << modelUploadBytes << '\n';
         }
     }
     glDeleteQueries(1, &query);

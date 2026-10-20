@@ -1,0 +1,400 @@
+{
+  "schema_version": "2.0",
+  "unit": "meter",
+  "height_m": 1.8,
+  "head_count": 3,
+  "axes": {
+    "forward": "-Y",
+    "up": "+Z"
+  },
+  "none_index": 0,
+  "base_variants": {
+    "M": 1,
+    "F": 2
+  },
+  "base_mesh_policy": "one mesh including underwear and face per character; one shared palette material",
+  "skinning": {
+    "rig_family": "HUMAN_V1",
+    "rest_pose": "A",
+    "max_influences": 4,
+    "weight_sum": 1,
+    "share_animation_between": [
+      "player",
+      "npc",
+      "ai_player",
+      "male",
+      "female"
+    ]
+  },
+  "slots": [
+    {
+      "slot_index": 0,
+      "name": "body",
+      "part_index_range": [
+        1,
+        999
+      ],
+      "attachment": "full skeleton",
+      "available": [
+        1,
+        2
+      ]
+    },
+    {
+      "slot_index": 1,
+      "name": "hair",
+      "part_index_range": [
+        1000,
+        1999
+      ],
+      "attachment": "head",
+      "available": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1015,
+        1016,
+        1017,
+        1018,
+        1019
+      ]
+    },
+    {
+      "slot_index": 2,
+      "name": "upper",
+      "part_index_range": [
+        2000,
+        2999
+      ],
+      "attachment": "shared humanoid skin",
+      "body_regions_to_mask": [
+        1,
+        2
+      ],
+      "available": [
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2100,
+        2101,
+        2102,
+        2103,
+        2104,
+        2105,
+        2106,
+        2107,
+        2108,
+        2109,
+        2110,
+        2111,
+        2112,
+        2113,
+        2114,
+        2115,
+        2116,
+        2117,
+        2118,
+        2119,
+        2120,
+        2121,
+        2122,
+        2123,
+        2124,
+        2125,
+        2126,
+        2127,
+        2128,
+        2129
+      ]
+    },
+    {
+      "slot_index": 3,
+      "name": "lower",
+      "part_index_range": [
+        3000,
+        3999
+      ],
+      "attachment": "shared humanoid skin",
+      "body_regions_to_mask": [
+        3,
+        4
+      ],
+      "optional_boot_region": 5,
+      "available": [
+        3000,
+        3001,
+        3002,
+        3003,
+        3004,
+        3005,
+        3006,
+        3007,
+        3008,
+        3009,
+        3010,
+        3011,
+        3100,
+        3101,
+        3102,
+        3103,
+        3104,
+        3105,
+        3106,
+        3107,
+        3108,
+        3109,
+        3110,
+        3111,
+        3112,
+        3113,
+        3114,
+        3115,
+        3116,
+        3117,
+        3118,
+        3119,
+        3120,
+        3121,
+        3122,
+        3123,
+        3124,
+        3125,
+        3126,
+        3127,
+        3128,
+        3129
+      ]
+    },
+    {
+      "slot_index": 4,
+      "name": "headwear",
+      "part_index_range": [
+        4000,
+        4999
+      ],
+      "attachment": "head",
+      "available": [
+        4000,
+        4001,
+        4002,
+        4003,
+        4004,
+        4005,
+        4006,
+        4007,
+        4008,
+        4009,
+        4010,
+        4011,
+        4100,
+        4101,
+        4102,
+        4103,
+        4104,
+        4105,
+        4106,
+        4107,
+        4108,
+        4109,
+        4110,
+        4111,
+        4112,
+        4113,
+        4114,
+        4115,
+        4116,
+        4117,
+        4118,
+        4119,
+        4120,
+        4121,
+        4122,
+        4123,
+        4124,
+        4125,
+        4126,
+        4127,
+        4128,
+        4129
+      ]
+    },
+    {
+      "slot_index": 5,
+      "name": "weapon_R",
+      "part_index_range": [
+        5000,
+        5999
+      ],
+      "attachment": "socket_hand.R",
+      "available": [
+        5000,
+        5001,
+        5002,
+        5003,
+        5010,
+        5011,
+        5012,
+        5013,
+        5020,
+        5021,
+        5022,
+        5023,
+        5030,
+        5031,
+        5032,
+        5033,
+        5040,
+        5041,
+        5042,
+        5043,
+        5050,
+        5051,
+        5052,
+        5053,
+        5060,
+        5061,
+        5062,
+        5063,
+        5070,
+        5071,
+        5072,
+        5073
+      ]
+    },
+    {
+      "slot_index": 6,
+      "name": "weapon_L",
+      "part_index_range": [
+        6000,
+        6999
+      ],
+      "attachment": "socket_hand.L",
+      "available": [
+        6000,
+        6001,
+        6002,
+        6003
+      ]
+    },
+    {
+      "slot_index": 7,
+      "name": "back",
+      "part_index_range": [
+        7000,
+        7999
+      ],
+      "attachment": "socket_back",
+      "available": []
+    },
+    {
+      "slot_index": 8,
+      "name": "accessory",
+      "part_index_range": [
+        8000,
+        8999
+      ],
+      "attachment": "socket_hip",
+      "available": []
+    }
+  ],
+  "default_loadouts": [
+    {
+      "body_variant": "M",
+      "parts": {
+        "body": 1,
+        "hair": 0,
+        "upper": 0,
+        "lower": 0,
+        "headwear": 0,
+        "weapon_R": 0,
+        "weapon_L": 0,
+        "back": 0,
+        "accessory": 0
+      }
+    },
+    {
+      "body_variant": "F",
+      "parts": {
+        "body": 2,
+        "hair": 0,
+        "upper": 0,
+        "lower": 0,
+        "headwear": 0,
+        "weapon_R": 0,
+        "weapon_L": 0,
+        "back": 0,
+        "accessory": 0
+      }
+    }
+  ],
+  "body_regions": {
+    "0": "head",
+    "1": "torso",
+    "2": "arms",
+    "3": "pelvis",
+    "4": "legs",
+    "5": "feet"
+  },
+  "mask_groups": [
+    "MASK_head",
+    "MASK_torso",
+    "MASK_arms",
+    "MASK_pelvis",
+    "MASK_legs",
+    "MASK_feet"
+  ],
+  "notes": [
+    "Part indices are stable IDs, never Blender object-list positions.",
+    "Future garments should be skinned to HUMAN_V1, with sex-specific fits if required.",
+    "Sockets are non-deforming parent bones for rigid attachments.",
+    "body_region is an integer vertex attribute; MASK_* are non-deforming helper groups.",
+    "Equipment v2 supplies 182 separate parts and 42 canonical outfit collections.",
+    "hide_body_face_ids_json records exact original base polygon IDs; topology changes require a new coverage map.",
+    "Every part mesh is in character rest space and references HUMAN_V1 through its Armature modifier.",
+    "Append an OUTFIT_* collection for a ready weighted mannequin; when appending separate PART_* collections, keep one character rig and retarget modifiers to it.",
+    "Headwear uses the catalog hair_policy; all crown hair is hidden in canonical closed-hat outfits.",
+    "v3 adds reusable animation Actions; game integration and runtime controllers are outside this artifact."
+  ],
+  "equipment_catalog": "Equipment/equipment_catalog.json",
+  "outfit_presets": "Equipment/outfit_presets.json",
+  "animation_profile": {
+    "rig": "HUMAN_V1",
+    "fps": 30,
+    "registry": "Animation/clip_registry.json",
+    "rotation_mode": "QUATERNION",
+    "weapon_actions": {
+      "BOW": "HUM_attack_bow",
+      "CROSSBOW": "HUM_attack_crossbow",
+      "SWORD": "HUM_attack_melee",
+      "AXE": "HUM_attack_heavy",
+      "MACE": "HUM_attack_heavy",
+      "SPEAR": "HUM_attack_thrust",
+      "DAGGER": "HUM_attack_thrust",
+      "STAFF": "HUM_attack_cast",
+      "UNARMED": "HUM_attack_unarmed",
+      "SHIELD": "HUM_block"
+    },
+    "default_action": "HUM_idle"
+  }
+}

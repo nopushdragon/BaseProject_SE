@@ -25,6 +25,7 @@ namespace proto
         Player().moving = false;
         if (Player().dead)
         {
+            Player().weaponAction.active = false;
             Player().deathTime += dt;
             return;
         }
@@ -53,7 +54,11 @@ namespace proto
         {
             if (enemy.hp <= 0)
             {
-                scene->Destroy(enemy.Id());
+                enemy.deathTime += dt;
+                if (!Player().paperDoll || enemy.deathTime >= 2.5f)
+                {
+                    scene->Destroy(enemy.Id());
+                }
             }
         }
         if (!cleared)

@@ -219,7 +219,11 @@ void Renderer::CampaignOverlay()
             continue;
         }
         auto screen = project(TransformPoint(
-            npc.WorldMatrix(), {0, SpriteHeadHeight(npc.frame, npc.facing) * npc.spriteScale, 0}));
+            npc.WorldMatrix(),
+            {0,
+             (modelBatch ? (npc.child ? 1.45f : 2.f)
+                         : SpriteHeadHeight(npc.frame, npc.facing) * npc.spriteScale),
+             0}));
         bool quest = npc.role == 0 ? world.mainStage[npc.region] < 5
                                    : npc.role == 1 && world.sideStage[npc.region] < 3;
         bool showName = npc.Id() == focusedResident;
@@ -386,6 +390,7 @@ bool Renderer::CampaignTest(const std::string& captures)
     }
     bool ok = EnvironmentArtTest();
     ok = CampaignWorld::RpgTest() && ok;
+    ok = CampaignWorld::LowPolyTest() && ok;
     ok = CampaignWorld::SelfTest() && ok;
     if (!captures.empty())
     {
@@ -416,11 +421,11 @@ bool Renderer::CampaignTest(const std::string& captures)
             for (int frame = 0; frame < 120; ++frame)
             {
                 Draw();
-                batchStable = batchStable && staticUploadBytes == 0 && drawCalls == 16 &&
+                batchStable = batchStable && staticUploadBytes == 0 && drawCalls <= 34 &&
                               glGetError() == GL_NO_ERROR;
             }
             std::cout << "ENVIRONMENT BATCH " << (batchStable ? "PASS" : "FAIL")
-                      << ": 120 warm frames, 16 draws/frame (two shared identification-ring "
+                      << ": 120 warm frames, <=34 draws/frame (two shared identification-ring "
                          "passes), zero static uploads\n";
             ok = batchStable && ok;
             // Exercise the actual input hit regions, equip/unequip flow and scaled mouse

@@ -79,6 +79,7 @@ namespace proto
         Player().stamina = std::min(Player().stamina, Player().MaxStamina());
         if (ok)
         {
+            Player().weaponAction.active = false;
             DeliverRewards();
         }
         if (ok && persistence)
@@ -99,6 +100,7 @@ namespace proto
         Player().stamina = std::min(Player().stamina, Player().MaxStamina());
         if (ok)
         {
+            Player().weaponAction.active = false;
             DeliverRewards();
         }
         if (ok && persistence)

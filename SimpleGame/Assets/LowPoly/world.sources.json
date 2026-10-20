@@ -1,0 +1,23 @@
+{
+  "sources": {
+    "Art/LowPoly/Animation/animation_validation.json": "53a4277c633797f7a05987e3e9a931adbc3a808f3737d4d0a59181057acd1b55",
+    "Art/LowPoly/Animation/clip_registry.json": "4316e626af81d072d74ffa24bf6cf700609535d140b570cf202146e791214614",
+    "Art/LowPoly/Animation/README.md": "d66d1ad7021385133346ac9c848dc3f7fffdf99fd0df565e7431e58e811cfa74",
+    "Art/LowPoly/asset_manifest.json": "c6caf95287e47b9c1fa55ece7aa83cde756544d05c1095f5a4c740fba971316a",
+    "Art/LowPoly/asset_manifest_v2.json": "be6e55a0dc121ecd6b0fbf3ff6b12f9364a9265a54d152669c12d4c61cc53527",
+    "Art/LowPoly/asset_manifest_v3.json": "cd65e5342e8acc8a4281c0c1a0ffc2f0d076b888f713b1bdd98394de34d8ee31",
+    "Art/LowPoly/Equipment/equipment_catalog.json": "4af292e335b5c6ebf279b7b2d3465e3bb23e47f9d37f65b2b42c2666446f3998",
+    "Art/LowPoly/Equipment/equipment_validation.json": "1aba653e5d9452dba6a5d71b18ed31c3427497579c5dda2bd10e131f81c4dede",
+    "Art/LowPoly/Equipment/outfit_presets.json": "6b8bf71367989d36fefaedf885fd37ba85b89617afaa99ce251facbc694062bd",
+    "Art/LowPoly/Equipment/part_registry.json": "049892d07ba965829d272800c66054bac10626bc92932a72cab304c8b20c17b0",
+    "Art/LowPoly/Equipment/README.md": "addb3b8002a325f939ace29d6493e87a6363336bf9569a99ec1a00b05fc39ef4",
+    "Art/LowPoly/last_lantern_lowpoly_v3.blend": "f4be1d7d54f096d0e0433449e112923428b60d3b07b775bd3684d4bc763c0059",
+    "Art/LowPoly/model_validation.json": "1c916a6aea4424a350377dee86317f3a8b65aeeb624c18c53e527bd5109eda7e",
+    "Art/LowPoly/part_registry.json": "54bf52f64156beb1e15657b5ec16dbd62ae05b1385dde29b79d758db99cd5156",
+    "Art/LowPoly/README.md": "1dc5df93c037dda4ee1531705f81b97f9f71afa0656dd9627743f53dcad21b84",
+    "tools/export-lowpoly.py": "75b2afb193d7125413f6303cfc230bc2bd1db8028f9a47f2d5c1e2b99ec8e516",
+    "tools/render-lowpoly-icons.py": "d03381a947e51925381357557df8976c8e24a638692a86dfd1939af34194bea0",
+    "tools/sync-lowpoly-items.py": "3788be03345a693fc849b92ca743fba8821c0ca0eadd45f604f1803460a56c26"
+  },
+  "pack": "7047142650cdbcd06cde1363dcc458dad94b4722b9162655031ed405e36099c9"
+}

@@ -1,0 +1,151 @@
+﻿clip_id,action,category,semantic,model_id,frames,fps,loop,root_motion,events
+100000,HUM_idle,human,idle,HUMAN_V1,72,30,True,in_place,[]
+100001,HUM_walk,human,walk,HUMAN_V1,32,30,True,in_place,"[{""name"": ""foot_L"", ""frame"": 1}, {""name"": ""foot_R"", ""frame"": 17}]"
+100002,HUM_run,human,run,HUMAN_V1,24,30,True,in_place,"[{""name"": ""foot_L"", ""frame"": 1}, {""name"": ""foot_R"", ""frame"": 13}]"
+100003,HUM_roll,human,roll,HUMAN_V1,32,30,False,pivot_compensation_only,"[{""name"": ""roll_start"", ""frame"": 6}, {""name"": ""roll_end"", ""frame"": 27}]"
+100004,HUM_roll_forward,human,roll_forward,HUMAN_V1,32,30,False,forward_2.2m,"[{""name"": ""roll_start"", ""frame"": 6}, {""name"": ""roll_end"", ""frame"": 27}]"
+100005,HUM_attack_melee,human,attack_melee,HUMAN_V1,32,30,False,in_place,"[{""name"": ""hit"", ""frame"": 15}]"
+100006,HUM_attack_heavy,human,attack_heavy,HUMAN_V1,44,30,False,in_place,"[{""name"": ""hit"", ""frame"": 22}]"
+100007,HUM_attack_thrust,human,attack_thrust,HUMAN_V1,34,30,False,in_place,"[{""name"": ""hit"", ""frame"": 16}]"
+100008,HUM_attack_bow,human,attack_bow,HUMAN_V1,48,30,False,in_place,"[{""name"": ""release"", ""frame"": 34}]"
+100009,HUM_attack_crossbow,human,attack_crossbow,HUMAN_V1,42,30,False,in_place,"[{""name"": ""release"", ""frame"": 30}]"
+100010,HUM_attack_cast,human,attack_cast,HUMAN_V1,48,30,False,in_place,"[{""name"": ""release"", ""frame"": 34}]"
+100011,HUM_attack_unarmed,human,attack_unarmed,HUMAN_V1,30,30,False,in_place,"[{""name"": ""hit"", ""frame"": 14}]"
+100012,HUM_hit,human,hit,HUMAN_V1,20,30,False,in_place,"[{""name"": ""impact"", ""frame"": 5}]"
+100013,HUM_death,human,death,HUMAN_V1,60,30,False,in_place,"[{""name"": ""land"", ""frame"": 47}, {""name"": ""dead_hold"", ""frame"": 53}]"
+100014,HUM_block,human,block,HUMAN_V1,40,30,False,in_place,"[{""name"": ""guard_ready"", ""frame"": 11}]"
+200000,MON_00_idle,monster,idle,20000,72,30,True,in_place,[]
+200001,MON_00_move,monster,move,20000,32,30,True,in_place,[]
+200002,MON_00_attack,monster,attack,20000,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200003,MON_00_death,monster,death,20000,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200010,MON_01_idle,monster,idle,20001,72,30,True,in_place,[]
+200011,MON_01_move,monster,move,20001,32,30,True,in_place,[]
+200012,MON_01_attack,monster,attack,20001,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200013,MON_01_death,monster,death,20001,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200020,MON_02_idle,monster,idle,20002,72,30,True,in_place,[]
+200021,MON_02_move,monster,move,20002,36,30,True,in_place,[]
+200022,MON_02_attack,monster,attack,20002,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200023,MON_02_death,monster,death,20002,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200030,MON_03_idle,monster,idle,20003,72,30,True,in_place,[]
+200031,MON_03_move,monster,move,20003,40,30,True,in_place,[]
+200032,MON_03_attack,monster,attack,20003,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200033,MON_03_death,monster,death,20003,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200040,MON_04_idle,monster,idle,20004,72,30,True,in_place,[]
+200041,MON_04_move,monster,move,20004,24,30,True,in_place,[]
+200042,MON_04_attack,monster,attack,20004,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200043,MON_04_death,monster,death,20004,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200050,MON_05_idle,monster,idle,20005,72,30,True,in_place,[]
+200051,MON_05_move,monster,move,20005,36,30,True,in_place,[]
+200052,MON_05_attack,monster,attack,20005,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200053,MON_05_death,monster,death,20005,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200060,MON_06_idle,monster,idle,20006,72,30,True,in_place,[]
+200061,MON_06_move,monster,move,20006,32,30,True,in_place,[]
+200062,MON_06_attack,monster,attack,20006,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200063,MON_06_death,monster,death,20006,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200070,MON_07_idle,monster,idle,20007,72,30,True,in_place,[]
+200071,MON_07_move,monster,move,20007,24,30,True,in_place,[]
+200072,MON_07_attack,monster,attack,20007,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200073,MON_07_death,monster,death,20007,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200080,MON_08_idle,monster,idle,20008,72,30,True,in_place,[]
+200081,MON_08_move,monster,move,20008,36,30,True,in_place,[]
+200082,MON_08_attack,monster,attack,20008,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200083,MON_08_death,monster,death,20008,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200090,MON_09_idle,monster,idle,20009,72,30,True,in_place,[]
+200091,MON_09_move,monster,move,20009,40,30,True,in_place,[]
+200092,MON_09_attack,monster,attack,20009,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200093,MON_09_death,monster,death,20009,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200100,MON_10_idle,monster,idle,20010,72,30,True,in_place,[]
+200101,MON_10_move,monster,move,20010,40,30,True,in_place,[]
+200102,MON_10_attack,monster,attack,20010,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200103,MON_10_death,monster,death,20010,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200110,MON_11_idle,monster,idle,20011,72,30,True,in_place,[]
+200111,MON_11_move,monster,move,20011,24,30,True,in_place,[]
+200112,MON_11_attack,monster,attack,20011,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200113,MON_11_death,monster,death,20011,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200120,MON_12_idle,monster,idle,20012,72,30,True,in_place,[]
+200121,MON_12_move,monster,move,20012,36,30,True,in_place,[]
+200122,MON_12_attack,monster,attack,20012,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200123,MON_12_death,monster,death,20012,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200130,MON_13_idle,monster,idle,20013,72,30,True,in_place,[]
+200131,MON_13_move,monster,move,20013,36,30,True,in_place,[]
+200132,MON_13_attack,monster,attack,20013,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200133,MON_13_death,monster,death,20013,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200140,MON_14_idle,monster,idle,20014,72,30,True,in_place,[]
+200141,MON_14_move,monster,move,20014,36,30,True,in_place,[]
+200142,MON_14_attack,monster,attack,20014,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200143,MON_14_death,monster,death,20014,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200150,MON_15_idle,monster,idle,20015,72,30,True,in_place,[]
+200151,MON_15_move,monster,move,20015,36,30,True,in_place,[]
+200152,MON_15_attack,monster,attack,20015,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200153,MON_15_death,monster,death,20015,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200160,MON_16_idle,monster,idle,20016,72,30,True,in_place,[]
+200161,MON_16_move,monster,move,20016,24,30,True,in_place,[]
+200162,MON_16_attack,monster,attack,20016,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200163,MON_16_death,monster,death,20016,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200170,MON_17_idle,monster,idle,20017,72,30,True,in_place,[]
+200171,MON_17_move,monster,move,20017,36,30,True,in_place,[]
+200172,MON_17_attack,monster,attack,20017,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200173,MON_17_death,monster,death,20017,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200180,MON_18_idle,monster,idle,20018,72,30,True,in_place,[]
+200181,MON_18_move,monster,move,20018,32,30,True,in_place,[]
+200182,MON_18_attack,monster,attack,20018,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200183,MON_18_death,monster,death,20018,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200190,MON_19_idle,monster,idle,20019,72,30,True,in_place,[]
+200191,MON_19_move,monster,move,20019,36,30,True,in_place,[]
+200192,MON_19_attack,monster,attack,20019,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200193,MON_19_death,monster,death,20019,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200200,MON_20_idle,monster,idle,20020,72,30,True,in_place,[]
+200201,MON_20_move,monster,move,20020,36,30,True,in_place,[]
+200202,MON_20_attack,monster,attack,20020,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200203,MON_20_death,monster,death,20020,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200210,MON_21_idle,monster,idle,20021,72,30,True,in_place,[]
+200211,MON_21_move,monster,move,20021,32,30,True,in_place,[]
+200212,MON_21_attack,monster,attack,20021,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200213,MON_21_death,monster,death,20021,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200220,MON_22_idle,monster,idle,20022,72,30,True,in_place,[]
+200221,MON_22_move,monster,move,20022,24,30,True,in_place,[]
+200222,MON_22_attack,monster,attack,20022,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200223,MON_22_death,monster,death,20022,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200230,MON_23_idle,monster,idle,20023,72,30,True,in_place,[]
+200231,MON_23_move,monster,move,20023,36,30,True,in_place,[]
+200232,MON_23_attack,monster,attack,20023,36,30,False,in_place,"[{""name"": ""hit"", ""frame"": 18}]"
+200233,MON_23_death,monster,death,20023,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200240,MON_24_idle,monster,idle,20024,72,30,True,in_place,[]
+200241,MON_24_move,monster,move,20024,32,30,True,in_place,[]
+200242,MON_24_attack,monster,attack,20024,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200243,MON_24_death,monster,death,20024,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200250,MON_25_idle,monster,idle,20025,72,30,True,in_place,[]
+200251,MON_25_move,monster,move,20025,24,30,True,in_place,[]
+200252,MON_25_attack,monster,attack,20025,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200253,MON_25_death,monster,death,20025,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200260,MON_26_idle,monster,idle,20026,72,30,True,in_place,[]
+200261,MON_26_move,monster,move,20026,40,30,True,in_place,[]
+200262,MON_26_attack,monster,attack,20026,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200263,MON_26_death,monster,death,20026,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200270,MON_27_idle,monster,idle,20027,72,30,True,in_place,[]
+200271,MON_27_move,monster,move,20027,40,30,True,in_place,[]
+200272,MON_27_attack,monster,attack,20027,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200273,MON_27_death,monster,death,20027,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200280,MON_28_idle,monster,idle,20028,72,30,True,in_place,[]
+200281,MON_28_move,monster,move,20028,36,30,True,in_place,[]
+200282,MON_28_attack,monster,attack,20028,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200283,MON_28_death,monster,death,20028,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+200290,MON_29_idle,monster,idle,20029,72,30,True,in_place,[]
+200291,MON_29_move,monster,move,20029,36,30,True,in_place,[]
+200292,MON_29_attack,monster,attack,20029,48,30,False,in_place,"[{""name"": ""hit"", ""frame"": 24}]"
+200293,MON_29_death,monster,death,20029,60,30,False,in_place,"[{""name"": ""dead_hold"", ""frame"": 53}]"
+300000,ENV_40000_sway,environment,sway,40000,120,30,True,none,[]
+300001,ENV_40001_sway,environment,sway,40001,120,30,True,none,[]
+300002,ENV_40002_sway,environment,sway,40002,120,30,True,none,[]
+300003,ENV_40003_sway,environment,sway,40003,120,30,True,none,[]
+300004,ENV_40005_sway,environment,sway,40005,120,30,True,none,[]
+300005,ENV_40006_sway,environment,sway,40006,120,30,True,none,[]
+300006,ENV_40007_sway,environment,sway,40007,120,30,True,none,[]
+300007,ENV_40008_sway,environment,sway,40008,120,30,True,none,[]
+300008,ENV_40010_sway,environment,sway,40010,120,30,True,none,[]
+300009,ENV_40011_sway,environment,sway,40011,120,30,True,none,[]
+300010,ENV_40012_sway,environment,sway,40012,120,30,True,none,[]
+300011,ENV_40013_sway,environment,sway,40013,120,30,True,none,[]
+300012,ENV_40014_sway,environment,sway,40014,120,30,True,none,[]
+300013,ENV_50017_sway,environment,sway,50017,120,30,True,none,[]
+300014,ENV_50009_flicker,environment,sway,50009,48,30,True,none,[]

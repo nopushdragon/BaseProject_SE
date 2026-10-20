@@ -317,6 +317,9 @@ Renderer::Renderer(int w,
         if (campaignMode)
         {
             InitializeEnvironmentArt();
+            modelProgram = Program("LowPoly.vs", "World.fs");
+            modelShadowProgram = Program("LowPoly.vs", "LowPolyShadow.fs");
+            modelBatch = std::make_unique<LowPolyBatch>();
         }
         glGenFramebuffers(1, &shadowFbo);
         glGenTextures(1, &shadowDepth);
@@ -408,6 +411,10 @@ void Renderer::Shutdown()
     pendingChunks.clear();
     initialized = false;
     ui.reset();
+    modelBatch.reset();
+    glDeleteProgram(modelProgram);
+    glDeleteProgram(modelShadowProgram);
+    modelProgram = modelShadowProgram = 0;
 
     for (auto& kv : chunks)
     {
@@ -978,6 +985,10 @@ void Renderer::Actors()
                                         int(std::floor(p.z / ChunkSize))}) != 0;
         }
     }
+    if (modelBatch)
+    {
+        modelBatch->Begin();
+    }
     frameInstances.clear();
     spriteInstances.clear();
     ringInstances.clear();
@@ -991,14 +1002,24 @@ void Renderer::Actors()
         {
             continue;
         }
+        bool modeled = modelBatch && GatherModel(actor);
         size_t first = frameInstances.size();
         actor.Gather(frameInstances, frame);
         for (size_t i = first; i < frameInstances.size(); ++i)
         {
             auto& instance = frameInstances[i];
+            if (modeled && instance.parameters[3] == 0)
+            {
+                continue;
+            }
             instance.model = Multiply(world, instance.model);
             (instance.parameters[3] == 0 ? spriteInstances : ringInstances).push_back(instance);
         }
+    }
+    if (modelBatch)
+    {
+        modelUploadBytes = modelBatch->Upload();
+        instanceUploadBytes += modelUploadBytes;
     }
     UploadInstances(actors, instanceBuffers[0], spriteInstances);
     UploadInstances(ringPrimitive, instanceBuffers[1], ringInstances);
@@ -1044,7 +1065,7 @@ void Renderer::DrawArrays(GLenum mode, GLint first, GLsizei count)
 
 void Renderer::Draw()
 {
-    drawCalls = uiCalls = 0;
+    drawCalls = uiCalls = modelCalls = modelUploadBytes = 0;
 
     if (!initialized)
     {
@@ -1093,6 +1114,15 @@ void Renderer::Draw()
     IntUniform(shadowProgram, "u_Atlas", 0);
     IntUniform(shadowProgram, "u_HouseAtlas", 3);
     DrawMeshes(shadowProgram);
+    if (modelBatch)
+    {
+        glUseProgram(modelShadowProgram);
+        UniformMatrix(modelShadowProgram, "u_ViewProjection", light);
+        UniformMatrix(modelShadowProgram, "u_LightProjection", light);
+        const auto calls = modelBatch->Draw(modelShadowProgram);
+        drawCalls += calls;
+        modelCalls += calls;
+    }
     shadowCalls = drawCalls;
     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
     glViewport(0, 0, width, height);
@@ -1113,6 +1143,22 @@ void Renderer::Draw()
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, shadowDepth);
     DrawMeshes(worldProgram);
+    if (modelBatch)
+    {
+        glUseProgram(modelProgram);
+        UniformMatrix(modelProgram, "u_ViewProjection", vp);
+        UniformMatrix(modelProgram, "u_LightProjection", light);
+        glUniform1f(glGetUniformLocation(modelProgram, "u_Time"), clock);
+        IntUniform(modelProgram, "u_ShadowMap", 1);
+        IntUniform(modelProgram, "u_Atlas", 0);
+        IntUniform(modelProgram, "u_HouseAtlas", 3);
+        IntUniform(modelProgram, "u_GroundAtlas", 2);
+        IntUniform(modelProgram, "u_Level", 1);
+        glUniform3f(glGetUniformLocation(modelProgram, "u_Player"), player.x, player.y, player.z);
+        const auto calls = modelBatch->Draw(modelProgram);
+        drawCalls += calls;
+        modelCalls += calls;
+    }
     worldCalls = drawCalls - shadowCalls;
     glDisable(GL_DEPTH_TEST);
     glBindVertexArray(emptyVao);
@@ -1227,7 +1273,9 @@ void Renderer::Draw()
                  << (game ? game->performance.residentsMs : 0) << ',' << staticPrepareMs << ','
                  << instancesMs << ',' << uiMs << ',' << monitorMs << ',' << previousPresentMs
                  << ',' << previousSwapMs << ',' << staticCopyBytes << ','
-                 << staticCapacity * sizeof(Vertex) << ',' << staticGroups.size() << '\n';
+                 << staticCapacity * sizeof(Vertex) << ',' << staticGroups.size() << ','
+                 << (modelBatch ? modelBatch->InstanceCount() : 0) << ',' << modelCalls << ','
+                 << modelUploadBytes << '\n';
         if (profileFrame % 60 == 0)
         {
             frameLog.flush();
@@ -2095,6 +2143,14 @@ void Renderer::AttachChunkActors(Mesh& mesh, const ChunkData& data, std::pair<in
     }
     for (const auto& object : data.objects)
     {
+        if (object.model)
+        {
+            auto& actor = scene->Spawn<ModelActor>(mesh.actor, object.name, object.model);
+            actor.position = object.origin;
+            actor.scale = object.scale;
+            actor.rotationY = object.rotation;
+            continue;
+        }
         auto& actor =
             scene->Spawn<MeshActor>(mesh.actor, object.name, mesh.vao, object.first, object.count);
         actor.position = object.origin;

@@ -198,11 +198,13 @@ namespace proto
             a.stamina = std::min(100.f, a.stamina + step * 15);
             if (a.Dead())
             {
+                a.weaponAction.active = false;
                 a.deathTime += step;
                 continue;
             }
             V3 old = a.WorldPosition();
             ActorId target = 0;
+            AdvanceWeaponAttack(a, a.weaponAction, step);
             float best = 16 * 16;
             V3 targetPosition;
             auto consider = [&](ActorId id, V3 p, bool ai)
@@ -251,17 +253,13 @@ namespace proto
                                : AdventurerAction::Fight;
                 a.destination = fleeing ? old + Unit(old - targetPosition) * 3.f : targetPosition;
                 a.facing = Direction(targetPosition.x - old.x, targetPosition.z - old.z);
-                if (!fleeing && best < 9.f * 9.f && a.cooldown <= 0)
+                const auto& weapon = EquippedWeapon(a.inventory);
+                if (!fleeing && best < weapon.reach * weapon.reach && !a.weaponAction.active)
                 {
-                    auto& bolt = scene->Spawn<ProjectileActor>(overworld,
-                                                               old,
-                                                               Unit(targetPosition - old),
-                                                               10.f,
-                                                               9.f + a.region * 3 +
-                                                                   Stats(a.inventory).damage,
-                                                               0);
-                    bolt.owner = a.Id();
-                    a.cooldown = .9f;
+                    BeginWeaponAttack(a.weaponAction,
+                                      a.inventory,
+                                      Unit(targetPosition - old),
+                                      9.f + a.region * 3 + Stats(a.inventory).damage);
                     a.shotVisual = .24f;
                 }
             }
@@ -301,7 +299,8 @@ namespace proto
                 }
             }
             bool move = a.action == AdventurerAction::Wander ||
-                        a.action == AdventurerAction::Flee || (target && best > 6.5f * 6.5f);
+                        a.action == AdventurerAction::Flee ||
+                        (target && best > std::pow(EquippedWeapon(a.inventory).reach * .8f, 2.f));
             if (move)
             {
                 V3 delta = a.destination - old;

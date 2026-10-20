@@ -5,6 +5,7 @@
 #include "CampaignWorld.h"
 #include "SpriteUI.h"
 #include "MonitorServer.h"
+#include "LowPolyRender.h"
 #include <chrono>
 #include "Dependencies/glew.h"
 #include <map>
@@ -107,6 +108,10 @@ private:
     void DrainStreaming();
     bool CanMove(float x, float z) const;
     void Actors();
+    bool GatherModel(const proto::GeometryActor& actor);
+    std::unique_ptr<proto::LowPolyBatch> modelBatch;
+    GLuint modelProgram = 0, modelShadowProgram = 0;
+    uint64_t modelCalls = 0, modelUploadBytes = 0;
     void DrawMeshes(GLuint program);
     void DrawArrays(GLenum mode, GLint first, GLsizei count);
     uint64_t drawCalls = 0;

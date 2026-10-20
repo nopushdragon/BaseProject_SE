@@ -17,7 +17,9 @@ namespace proto
 
     struct ItemSpec
     {
-        int id = 0;
+        int id = 0, model = 0;
+        std::string family = "UNARMED", clip = "HUM_attack_unarmed";
+        float reach = 1.15f, projectileSpeed = 0, arcCos = .7f, duration = .6f;
         EquipmentSlot slot = EquipmentSlot::Weapon;
         int tier = 0, icon = 0;
         float damage = 0, armor = 0, health = 0, stamina = 0, speed = 0;

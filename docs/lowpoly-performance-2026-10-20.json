@@ -1,0 +1,93 @@
+{
+  "date": "2026-10-20",
+  "frames": 960,
+  "csv_sha256": "8fd9e3c5e9f0576f0d1ff8a6a61fb30966d49576581898954c7a4c08d8af6d51",
+  "configuration": "Release x64; 1600x900; seed 911; glFinish verification loop; not presentation FPS",
+  "parallel_work": "Final sample overlapped a Debug build; timing is observational, not a controlled before/after comparison.",
+  "phases": {
+    "town": {
+      "total_ms": {
+        "median": 1.2615500000000002,
+        "p95": 1.5318450000000001,
+        "max": 2.7575
+      },
+      "gpu_ms": {
+        "median": 0.62976,
+        "p95": 0.8746535000000001,
+        "max": 0.97587
+      },
+      "draw_calls": {
+        "median": 26.0,
+        "p95": 26.0,
+        "max": 26.0
+      },
+      "instances_ms": {
+        "median": 0.1067,
+        "p95": 0.11883500000000001,
+        "max": 0.2434
+      },
+      "model_instances": {
+        "median": 337.0,
+        "p95": 340.0,
+        "max": 340.0
+      },
+      "model_calls": {
+        "median": 10.0,
+        "p95": 10.0,
+        "max": 10.0
+      },
+      "model_instance_bytes": {
+        "median": 37744.0,
+        "p95": 38080.0,
+        "max": 38080.0
+      },
+      "static_upload_bytes": {
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "travel": {
+      "total_ms": {
+        "median": 1.1746,
+        "p95": 1.6578499999999998,
+        "max": 2.9545
+      },
+      "gpu_ms": {
+        "median": 0.56627,
+        "p95": 0.7550424999999987,
+        "max": 0.93082
+      },
+      "draw_calls": {
+        "median": 26.0,
+        "p95": 26.0,
+        "max": 26.0
+      },
+      "instances_ms": {
+        "median": 0.106,
+        "p95": 0.11821,
+        "max": 0.2698
+      },
+      "model_instances": {
+        "median": 294.0,
+        "p95": 337.0,
+        "max": 343.0
+      },
+      "model_calls": {
+        "median": 10.0,
+        "p95": 10.0,
+        "max": 10.0
+      },
+      "model_instance_bytes": {
+        "median": 32928.0,
+        "p95": 37744.0,
+        "max": 38416.0
+      },
+      "static_upload_bytes": {
+        "median": 0.0,
+        "p95": 47808.0,
+        "max": 114048.0
+      }
+    }
+  }
+}

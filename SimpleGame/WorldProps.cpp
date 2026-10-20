@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "WorldProps.h"
 #include "CampaignData.h"
+#include "LowPoly.h"
 #include <iostream>
 
 namespace proto
@@ -294,6 +295,23 @@ namespace proto
 
     void EmitProp(ChunkData& chunk, const WorldProp& prop)
     {
+        const int id = 50000 + int(prop.kind);
+        const auto* model = LowPolyLibrary::Get().Model(id);
+        if (model)
+        {
+            V3 size = model->maximum - model->minimum, extent = PropExtent(prop.kind);
+            float fit = std::min({extent.x * 1.8f / std::max(size.x, .1f),
+                                  extent.z * 1.8f / std::max(size.z, .1f),
+                                  extent.y / std::max(size.y, .1f)});
+            V3 offset{-(model->minimum.x + model->maximum.x) * .5f * fit,
+                      -model->minimum.y * fit,
+                      -(model->minimum.z + model->maximum.z) * .5f * fit};
+            float angle = -prop.rotation * Pi * .5f, c = std::cos(angle), s = std::sin(angle);
+            offset = {offset.x * c + offset.z * s, offset.y, -offset.x * s + offset.z * c};
+            chunk.objects.push_back(
+                {PropName(prop.kind), prop.position + offset, 0, 0, id, {fit, fit, fit}, angle});
+            return;
+        }
         MeshSection object(chunk, PropName(prop.kind), prop.position);
         const auto& source = Library()[int(prop.kind)];
         const float angle = prop.rotation * Pi * .5f, c = std::cos(angle), s = std::sin(angle);

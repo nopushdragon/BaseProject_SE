@@ -49,3 +49,9 @@ AuthorDate는 요청한 월·화의 작업 체크포인트, CommitDate는 실제
 - 완료/상태: LowPoly 연결 전 보존한 실제 작업 사본. 7개 마을/350명 주민/가구·주소/이사/방문 마을 전송석/저장 v4.
 - 검증/한계: 당시 Release/Debug 캠페인·정착지 테스트 및 Release 회귀 PASS 기록 보존. HTTP 실행은 자동 승인 검토 차단으로 미검증.
 
+## 2026-10-21T00:18:38+09:00
+
+- 완료: 모델 286개/클립 150개 캐시·로더·GPU 스키닝, 환경 모델, 직업/성향별 NPC 의상, 장비 68종과 모델 아이콘, 무기별 이벤트 판정, 렌더 모델 지표.
+- 검증: Release/Debug 빌드와 캠페인 검증, Release 레벨·후처리·캐시 회귀 PASS. 최종 성능 샘플 960프레임, 총 26 draw calls.
+- 제한: 클립 crossfade 없음, 근접은 모델 크기 기반 범위, 방패는 별도 장비 슬롯 아님. HTTP 재검증 없음.
+- 설명: lowpoly-runtime.md 및 lowpoly-performance-2026-10-20.json.

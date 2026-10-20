@@ -60,6 +60,7 @@ namespace proto
         p.SetWorldPosition(arrival);
         p.dashRequested = p.attacking = p.sprintHeld = p.sprinting = false;
         p.dashTime = 0;
+        p.weaponAction.active = false;
         p.invulnerable = std::max(p.invulnerable, 1.f);
         checkpoint = destination;
         scene->DestroyAll<ProjectileActor>(root);

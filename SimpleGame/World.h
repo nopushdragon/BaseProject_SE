@@ -19,6 +19,9 @@ namespace proto
             std::string name;
             V3 origin;
             size_t first = 0, count = 0;
+            int model = 0;
+            V3 scale{1, 1, 1};
+            float rotation = 0;
         };
 
         Geometry vertices;

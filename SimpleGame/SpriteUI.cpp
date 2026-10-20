@@ -40,11 +40,11 @@ void SpriteUI::ResetAtlas()
 {
     textCache.clear();
     penX = 0;
-    penY = 256;
+    penY = 512;
     lineHeight = 0;
     std::vector<unsigned char> data(2048 * 2048 * 4, 0);
     static const auto skin = proto::ReadAssetPng(L"rpg-ui.png");
-    static const auto items = proto::ReadAssetPng(L"equipment-icons.png");
+    static const auto items = proto::ReadAssetPng(L"lowpoly-equipment-icons.png");
     auto copyCell = [&](const proto::RasterImage& source, int cell, int dx, int dy, int size)
     {
         int left = cell % 4 * source.width / 4, right = (cell % 4 + 1) * source.width / 4;
@@ -123,9 +123,15 @@ void SpriteUI::ResetAtlas()
     {
         copyCell(skin, id, id * 64, 64, 64);
     }
-    for (int id = 0; id < 16; ++id)
+    if (items.width != 1024 || items.height > 384 ||
+        items.height < int((proto::ItemDatabase::Get().All().size() + 15) / 16) * 64)
     {
-        copyCell(items, id, id * 64, 128, 64);
+        throw std::runtime_error("Model icon atlas layout mismatch");
+    }
+    for (int y = 0; y < items.height; ++y)
+    {
+        std::memcpy(
+            &data[((128 + y) * 2048) * 4], &items.rgba[y * items.width * 4], items.width * 4);
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -177,7 +183,12 @@ void SpriteUI::ItemIcon(int id, float x, float y, float size)
 {
     if (const auto* item = proto::ItemDatabase::Get().Find(id))
     {
-        Quad({item->icon * 64, 128, 64, 64}, x, y, size, size, {1, 1, 1});
+        Quad({(item->id - 1) % 16 * 64, 128 + (item->id - 1) / 16 * 64, 64, 64},
+             x,
+             y,
+             size,
+             size,
+             {1, 1, 1});
     }
 }
 

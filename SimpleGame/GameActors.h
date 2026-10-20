@@ -26,6 +26,16 @@ namespace proto
     void EmitPaperDoll(
         RenderInstances& output, const Inventory& inventory, int facing, int pose, V3 tint);
 
+    struct WeaponAction
+    {
+        const ItemSpec* profile = nullptr;
+        V3 direction;
+        float time = 0, duration = 0, eventTime = 0, damage = 0;
+        bool active = false, emitted = false;
+    };
+
+    const ItemSpec& EquippedWeapon(const Inventory& inventory);
+
     class PlayerActor : public SpriteActor
     {
     public:
@@ -39,6 +49,7 @@ namespace proto
         float hp = 100, invulnerable = 0, shotVisual = 0, walkTime = 0, deathTime = 0;
         bool moving = false, autoFire = true, dead = false;
         Inventory inventory;
+        WeaponAction weaponAction;
         bool paperDoll = false, sprintHeld = false, attacking = false, dashRequested = false;
         bool sprinting = false, exhausted = false;
         V3 aim{0, 0, -1}, moveDirection{0, 0, -1}, dashDirection;
@@ -100,6 +111,7 @@ namespace proto
         float routeRetry = 0;
         int spawnIndex;
         float hp, maxHp, cooldown, windup, flash;
+        float deathTime = 0, attackAnimationTime = -1, attackAnimationRate = 1;
         V3 strikePosition;
         int facing;
         bool boss;
@@ -119,6 +131,8 @@ namespace proto
 
         V3 direction;
         float remaining, damage;
+        float speed = 14;
+        int visualKind = 0;
         ActorId target;
         ActorId owner = 0;
         void Gather(RenderInstances& output, const FrameContext& context) const override;
