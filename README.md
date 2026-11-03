@@ -48,6 +48,13 @@ Blender 모델 286개와 클립 150개를 캠페인에 연결했다. 장비 68�
 3. `x64/Release/SimpleGame.exe`를 실행한다. 기본 캠페인이 시작되면 FPS와 draw call을 보여주는 HTML 모니터도 기본 브라우저에서 자동으로 열린다. 작업 디렉터리는 자유롭게 지정할 수 있다.
 4. GLFW는 `ThirdParty/GLFW`의 소스를 솔루션에서 정적으로 자동 빌드한다. 별도 설치·다운로드나 GLFW DLL은 필요하지 않다. 셰이더, 환경 PNG, 모니터 페이지와 `glew32.dll`은 빌드 후 출력 폴더에 복사된다. 배포할 때 DLL과 `Shaders`, `Assets`, `Monitor` 폴더도 함께 옮긴다.
 
+Visual Studio의 F5 실행 대상은 Windows GUI 프로그램이다. 기존 `main`의 CRT 초기화와
+명령행 처리는 유지한다. 게임이 진단 콘솔을 직접 연결/생성하므로 VS 디버그 콘솔 런처가
+시작되지 않는 환경에서도 게임이 실행될 수 있다. 콘솔을 생성할 수 없으면 실행 파일 옆
+`Logs/launcher-output.log`, `Logs/launcher-errors.log`로 출력한다. FPS/draw call은 기존
+프로파일 로그와 VS 출력 창에도 기록한다. `--hidden`은 새 콘솔을 만들지 않으며 테스트의
+stdout/stderr 파일·파이프 리다이렉션을 유지한다.
+
 기본 캠페인: WASD/방향키 이동, Shift 달리기, 마우스 왼쪽 수동 공격, Space 이동 방향 대쉬(정지 중에는 마지막 이동 방향), I 가방, E/Enter/오른쪽 클릭 상호작용.
 
 레거시 레벨 1 (`--legacy-level`): WASD/방향키 이동, 자동 공격 기본 활성화. Space/J 자동 공격 전환, C 사거리·습득 범위, R 같은 맵 재시작, N 새 랜덤 맵. 일반 적 12마리를 처치하면 북쪽 보스가 깨어난다.

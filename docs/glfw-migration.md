@@ -112,3 +112,39 @@ python tools/compare-window-backends.py --before <보존한-FreeGLUT-exe> --afte
   검증도 통과했다. 다른 PC 자체에서의 검증은 아니며, 숨은 로컬 파일 의존성을 확인한 것이다.
 - 실행 파일의 PE import 목록에서 FreeGLUT/GLFW DLL 의존성이 없음을 확인했다.
   포함한 upstream 원본 353개 파일은 공식 ZIP과 바이트 단위로 대조했다.
+
+## 2026-11-03 — Visual Studio 디버그 콘솔 시작 실패 수정
+
+후속 실행에서 VS가 “Microsoft Visual Studio 디버그 콘솔을 시작할 수 없습니다”를 표시했다.
+동일 Debug 실행 파일을 직접 실행한 `--hidden --window-test`는 0으로 종료했다. 관측한
+실패 지점은 게임의 GLFW 초기화가 아니라 IDE의 콘솔 실행 경로다. VS 콘솔 구성 요소
+자체의 실패 원인까지 확인한 것은 아니며, 게임이 해당 런처를 요구하지 않게 수정했다.
+
+네 가지 구성 모두 `/SUBSYSTEM:WINDOWS`와 `/ENTRY:mainCRTStartup`을 사용한다.
+CRT의 초기화·`main(argc, argv)`·정적 객체 종료 처리를 유지하면서 실행 파일의 PE 형식을
+GUI로 바꾼다. [Microsoft의 subsystem 설명](https://learn.microsoft.com/en-us/cpp/build/reference/subsystem-specify-subsystem)
+및 [CRT 진입점 설명](https://learn.microsoft.com/en-us/cpp/build/reference/entry-entry-point-symbol).
+
+진단 콘솔은 게임 내부에서 부모 콘솔에 연결하거나 새로 생성한다. 생성 실패는 게임 시작을
+막지 않으며 Logs의 launcher-output/launcher-errors 파일로 대체한다. 이미 연결된 파일과
+파이프는 교체하지 않는다. 숨김 실행에서는 새 콘솔을 생성하지 않는다. 소유한 콘솔만 종료 때
+해제한다. FPS 로그는 디버거 연결 시 `OutputDebugStringA`로 VS 출력 창에도 전달한다.
+[AllocConsole의 GUI 지원과 표준 핸들 동작](https://learn.microsoft.com/en-us/windows/console/allocconsole).
+
+검증 결과는 `artifacts/debug-launch-fix/`에 보관했다.
+
+- x64/x86 Debug/Release 빌드 성공. 네 실행 파일의 PE subsystem이 Windows GUI(2)임을 확인.
+- `tools/test-debug-launch.cpp`가 `DEBUG_ONLY_THIS_PROCESS`로 각 실행 파일을 시작하여
+  초기 breakpoint를 처리하고, 창·입력 테스트의 정상 종료(0)를 확인했다. 테스트 자식만 디버깅한다.
+- 출력 리다이렉션, 잘못된 인자의 종료 코드 2, Release 캠페인/self 회귀 및 960프레임 성능 검증 통과.
+  성능 검증은 24~26 draw calls/frame으로 기존 최대 26회 예산을 유지했다.
+- 콘솔·표준 입출력을 상속하지 않는 detached GUI 실행도 정상 종료했고 파일 로그에 PASS가 남았다.
+- VS UI의 F5 자체를 자동 조작한 검증은 포함하지 않았다. 기존 VS 세션에서 프로젝트 변경
+  알림이 나오면 다시 로드한 뒤 실행한다.
+
+네이티브 디버거 검증 도구는 MSVC Developer Command Prompt에서 빌드할 수 있다.
+
+```bat
+cl /nologo /EHsc /std:c++17 tools\test-debug-launch.cpp /Fo:artifacts\test-debug-launch.obj /Fe:artifacts\test-debug-launch.exe
+artifacts\test-debug-launch.exe "F:\path\to\x64\Debug\SimpleGame.exe" "artifacts\debug-child.log"
+```

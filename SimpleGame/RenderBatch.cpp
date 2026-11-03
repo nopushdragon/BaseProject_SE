@@ -505,6 +505,11 @@ void Renderer::LogPerformance(const std::string& message)
             << " | stream_ms=" << streamMs << " | monitor_ms=" << monitorMs
             << " | swap_ms=" << previousSwapMs << " | static_subdraws=" << staticGroups.size();
     std::cout << details.str() << std::endl;
+    if (IsDebuggerPresent())
+    {
+        // Diagnostics remain available in VS Output even if a console cannot be created.
+        OutputDebugStringA((details.str() + '\n').c_str());
+    }
     profileLog << details.str() << std::endl;
     frameLog.flush();
 }

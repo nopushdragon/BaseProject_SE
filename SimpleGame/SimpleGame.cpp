@@ -10,6 +10,7 @@ This
 but WITHOUT ANY WARRANTY.
 */
 #include "stdafx.h"
+#include <Windows.h>
 #include "Renderer.h"
 #include "WindowHost.h"
 #include <chrono>
@@ -21,9 +22,97 @@ but WITHOUT ANY WARRANTY.
 #include <sstream>
 #include <limits>
 #include <thread>
+#include <filesystem>
+#include <io.h>
 
 namespace
 {
+    // A GUI executable must be able to start even when VS's console helper cannot.
+    // Preserve inherited pipes/files; an optional diagnostic console is owned by the game.
+    class ApplicationConsole
+    {
+    public:
+
+        ApplicationConsole(int argc, char** argv)
+        {
+            bool hidden = false;
+            for (int i = 1; i < argc; ++i)
+            {
+                std::string argument(argv[i]);
+                hidden = hidden || argument == "--hidden" || argument == "--monitor-test";
+            }
+            bool output = Usable(stdout);
+            bool error = Usable(stderr);
+            if (!output && !error && !hidden && GetConsoleCP() == 0)
+            {
+                if (!AttachConsole(ATTACH_PARENT_PROCESS))
+                {
+                    owned = AllocConsole() != FALSE;
+                }
+            }
+            if (!output)
+            {
+                Redirect(stdout, L"launcher-output.log");
+            }
+            if (!error)
+            {
+                Redirect(stderr, L"launcher-errors.log");
+            }
+            std::cout.clear();
+            std::cerr.clear();
+        }
+
+        ~ApplicationConsole()
+        {
+            std::cout.flush();
+            std::cerr.flush();
+            if (owned)
+            {
+                FreeConsole();
+            }
+        }
+
+        ApplicationConsole(const ApplicationConsole&) = delete;
+        ApplicationConsole& operator=(const ApplicationConsole&) = delete;
+
+    private:
+
+        bool owned = false;
+
+        static bool Usable(FILE* stream)
+        {
+            int descriptor = _fileno(stream);
+            if (descriptor < 0)
+            {
+                return false;
+            }
+            intptr_t handle = _get_osfhandle(descriptor);
+            return handle != -1 && handle != -2 && handle != 0;
+        }
+
+        static void Redirect(FILE* stream, const wchar_t* fallback)
+        {
+            FILE* opened = nullptr;
+            if (GetConsoleCP() != 0 && _wfreopen_s(&opened, L"CONOUT$", L"w", stream) == 0)
+            {
+                return;
+            }
+            wchar_t executable[MAX_PATH] = {};
+            DWORD length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+            if (length == 0 || length >= MAX_PATH)
+            {
+                return;
+            }
+            auto directory = std::filesystem::path(executable).parent_path() / L"Logs";
+            std::error_code error;
+            std::filesystem::create_directories(directory, error);
+            if (!error)
+            {
+                _wfreopen_s(&opened, (directory / fallback).c_str(), L"a", stream);
+            }
+        }
+    };
+
     std::unique_ptr<Renderer> renderer;
     bool runtimeFailed = false;
     using Clock = std::chrono::steady_clock;
@@ -102,6 +191,7 @@ namespace
 
 int main(int argc, char** argv)
 {
+    ApplicationConsole console(argc, argv);
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
          newGame = false, monitorTest = false, windowTest = false;
