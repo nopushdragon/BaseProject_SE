@@ -1,0 +1,383 @@
+{
+  "conditions": "Sequential ABBA; Release x64, seed 911, 1600x900. GPU/render test uses glFinish; live loop uses real update/draw/swap/wait. Live windows are mapped offscreen without activation or taskbar entries because FreeGLUT suppresses hidden redisplay. This is not a physical display latency measurement.",
+  "before": {
+    "profiles": [
+      {
+        "sha256": "a9fd0fff960c452a3595ee83ff2b8fc6b001b6032f0f47dd5350b40f250f08ea",
+        "phases": {
+          "town": {
+            "total_ms": {
+              "median": 1.2093,
+              "p95": 1.5315,
+              "max": 2.6135
+            },
+            "draw_cpu_ms": {
+              "median": 0.40985,
+              "p95": 0.4789,
+              "max": 0.8232
+            },
+            "gpu_ms": {
+              "median": 0.62259,
+              "p95": 0.86528,
+              "max": 0.95949
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          },
+          "travel": {
+            "total_ms": {
+              "median": 1.1694,
+              "p95": 1.6165,
+              "max": 314.5263
+            },
+            "draw_cpu_ms": {
+              "median": 0.43505,
+              "p95": 0.6064,
+              "max": 313.7002
+            },
+            "gpu_ms": {
+              "median": 0.56525,
+              "p95": 0.62874,
+              "max": 0.93286
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 47808.0,
+              "max": 114048.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          }
+        }
+      },
+      {
+        "sha256": "279174d10058c22ac2c8388430205dcfa86f735ca3560c5c984f12e334086939",
+        "phases": {
+          "town": {
+            "total_ms": {
+              "median": 1.19665,
+              "p95": 1.4548,
+              "max": 2.4977
+            },
+            "draw_cpu_ms": {
+              "median": 0.4095,
+              "p95": 0.4909,
+              "max": 0.6971
+            },
+            "gpu_ms": {
+              "median": 0.62362,
+              "p95": 0.86118,
+              "max": 0.92774
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          },
+          "travel": {
+            "total_ms": {
+              "median": 1.17225,
+              "p95": 1.5975,
+              "max": 2.6434
+            },
+            "draw_cpu_ms": {
+              "median": 0.4366,
+              "p95": 0.6285,
+              "max": 1.6568
+            },
+            "gpu_ms": {
+              "median": 0.56627,
+              "p95": 0.77107,
+              "max": 0.90829
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 47808.0,
+              "max": 114048.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          }
+        }
+      }
+    ],
+    "live": [
+      {
+        "seconds": 12,
+        "shutdown_exit_code": 1,
+        "one_core_cpu_percent_including_startup": 22.916666666666664,
+        "steady_one_second_samples": 9,
+        "FPS": {
+          "median": 59.9,
+          "p95": 60.2,
+          "max": 60.2
+        },
+        "frame_p95_ms": {
+          "median": 30.6,
+          "p95": 30.7,
+          "max": 30.8
+        },
+        "frame_max_ms": {
+          "median": 31.3,
+          "p95": 32.1,
+          "max": 32.3
+        }
+      },
+      {
+        "seconds": 12,
+        "shutdown_exit_code": 1,
+        "one_core_cpu_percent_including_startup": 22.526041666666664,
+        "steady_one_second_samples": 9,
+        "FPS": {
+          "median": 59.9,
+          "p95": 60.3,
+          "max": 60.3
+        },
+        "frame_p95_ms": {
+          "median": 30.7,
+          "p95": 30.8,
+          "max": 30.9
+        },
+        "frame_max_ms": {
+          "median": 31.4,
+          "p95": 31.9,
+          "max": 32.3
+        }
+      }
+    ]
+  },
+  "after": {
+    "profiles": [
+      {
+        "sha256": "8c204a634e02d90027a841974b194169bc1f3dbde7eb3d063409c71bd2490f78",
+        "phases": {
+          "town": {
+            "total_ms": {
+              "median": 1.1869,
+              "p95": 1.4164,
+              "max": 2.6374
+            },
+            "draw_cpu_ms": {
+              "median": 0.40475,
+              "p95": 0.4734,
+              "max": 0.7302
+            },
+            "gpu_ms": {
+              "median": 0.62157,
+              "p95": 0.85197,
+              "max": 0.95539
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          },
+          "travel": {
+            "total_ms": {
+              "median": 1.1639499999999998,
+              "p95": 1.5816,
+              "max": 3.701
+            },
+            "draw_cpu_ms": {
+              "median": 0.4334,
+              "p95": 0.6002,
+              "max": 2.976
+            },
+            "gpu_ms": {
+              "median": 0.56576,
+              "p95": 0.63078,
+              "max": 1.14381
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 47808.0,
+              "max": 114048.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          }
+        }
+      },
+      {
+        "sha256": "6ef4a6434eb17512e8f07de60d0bcbed5932c7936006c12d997ba47b6437827c",
+        "phases": {
+          "town": {
+            "total_ms": {
+              "median": 1.19115,
+              "p95": 1.4251,
+              "max": 2.4945
+            },
+            "draw_cpu_ms": {
+              "median": 0.40425,
+              "p95": 0.4776,
+              "max": 0.6386
+            },
+            "gpu_ms": {
+              "median": 0.62157,
+              "p95": 0.86118,
+              "max": 0.95744
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 0.0,
+              "max": 0.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          },
+          "travel": {
+            "total_ms": {
+              "median": 1.1649500000000002,
+              "p95": 1.6178,
+              "max": 11.834
+            },
+            "draw_cpu_ms": {
+              "median": 0.43574999999999997,
+              "p95": 0.6135,
+              "max": 10.9958
+            },
+            "gpu_ms": {
+              "median": 0.56525,
+              "p95": 0.63283,
+              "max": 1.16224
+            },
+            "draw_calls": {
+              "median": 26.0,
+              "p95": 26.0,
+              "max": 26.0
+            },
+            "static_upload_bytes": {
+              "median": 0.0,
+              "p95": 47808.0,
+              "max": 114048.0
+            },
+            "model_calls": {
+              "median": 10.0,
+              "p95": 10.0,
+              "max": 10.0
+            }
+          }
+        }
+      }
+    ],
+    "live": [
+      {
+        "seconds": 12,
+        "shutdown_exit_code": 0,
+        "one_core_cpu_percent_including_startup": 17.708333333333336,
+        "steady_one_second_samples": 9,
+        "FPS": {
+          "median": 60.0,
+          "p95": 60.0,
+          "max": 60.0
+        },
+        "frame_p95_ms": {
+          "median": 17.1,
+          "p95": 17.5,
+          "max": 17.8
+        },
+        "frame_max_ms": {
+          "median": 17.6,
+          "p95": 17.9,
+          "max": 18.8
+        }
+      },
+      {
+        "seconds": 12,
+        "shutdown_exit_code": 0,
+        "one_core_cpu_percent_including_startup": 16.536458333333336,
+        "steady_one_second_samples": 9,
+        "FPS": {
+          "median": 60.0,
+          "p95": 60.0,
+          "max": 60.0
+        },
+        "frame_p95_ms": {
+          "median": 17.1,
+          "p95": 17.2,
+          "max": 17.3
+        },
+        "frame_max_ms": {
+          "median": 17.7,
+          "p95": 18.3,
+          "max": 18.5
+        }
+      }
+    ]
+  },
+  "date": "2026-11-03",
+  "base_commit": "a2cc8fee31e441b290c89192923d67cda2d405c6",
+  "gpu": "NVIDIA GeForce RTX 4060",
+  "driver": "OpenGL 4.6.0 NVIDIA 610.88",
+  "executable_sha256": {
+    "before": "45fc8ca92ac262def8a9293d368c4bbd17b39940761055f21be365dc9c6d0e27",
+    "after": "e80572f2bfc582be6d8eb928c12f83b3f7c38cb35f46bc64ccca14828585c2ee"
+  }
+}

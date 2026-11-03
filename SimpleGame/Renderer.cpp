@@ -1,8 +1,8 @@
 #include "stdafx.h"
+#include <Windows.h>
 #include "Renderer.h"
 #include "World.h"
 #include "SpriteAtlas.h"
-#include "Dependencies/freeglut.h"
 #include <fstream>
 #include <sstream>
 #include <iostream>
@@ -37,16 +37,6 @@ namespace
         glUniform1i(glGetUniformLocation(p, key), v);
     }
 
-    void Text(float x, float y, const std::string& s, void* font = GLUT_BITMAP_HELVETICA_12)
-    {
-        glRasterPos2f(x, y);
-
-        for (unsigned char ch : s)
-        {
-            glutBitmapCharacter(font, ch);
-        }
-    }
-
     void Panel(float x, float y, float w, float h, float a)
     {
         glColor4f(.055f, .075f, .064f, a);
@@ -58,6 +48,56 @@ namespace
         glEnd();
     }
 } // namespace
+
+void Renderer::Text(float x, float y, const std::string& text, int pixels)
+{
+    auto& lists = legacyFonts[pixels == 18 ? 1 : 0];
+    if (!lists)
+    {
+        HDC dc = wglGetCurrentDC();
+        HFONT font = CreateFontA(-pixels,
+                                 0,
+                                 0,
+                                 0,
+                                 FW_NORMAL,
+                                 FALSE,
+                                 FALSE,
+                                 FALSE,
+                                 ANSI_CHARSET,
+                                 OUT_TT_PRECIS,
+                                 CLIP_DEFAULT_PRECIS,
+                                 DEFAULT_QUALITY,
+                                 FF_SWISS,
+                                 "Arial");
+        if (!dc || !font)
+        {
+            if (font)
+            {
+                DeleteObject(font);
+            }
+            throw std::runtime_error("Legacy bitmap font creation failed");
+        }
+        auto oldFont = SelectObject(dc, font);
+        lists = glGenLists(95);
+        bool ok = lists && wglUseFontBitmapsA(dc, 32, 95, lists);
+        SelectObject(dc, oldFont);
+        DeleteObject(font);
+        if (!ok)
+        {
+            if (lists)
+            {
+                glDeleteLists(lists, 95);
+                lists = 0;
+            }
+            throw std::runtime_error("Legacy bitmap font cache creation failed");
+        }
+    }
+    glRasterPos2f(x, y);
+    glPushAttrib(GL_LIST_BIT);
+    glListBase(lists - 32);
+    glCallLists(static_cast<GLsizei>(text.size()), GL_UNSIGNED_BYTE, text.data());
+    glPopAttrib();
+}
 
 GLuint Renderer::Program(const char* vs, const char* fs)
 {
@@ -411,6 +451,14 @@ void Renderer::Shutdown()
     pendingChunks.clear();
     initialized = false;
     ui.reset();
+    for (auto& font : legacyFonts)
+    {
+        if (font)
+        {
+            glDeleteLists(font, 95);
+            font = 0;
+        }
+    }
     modelBatch.reset();
     glDeleteProgram(modelProgram);
     glDeleteProgram(modelShadowProgram);
@@ -1313,7 +1361,7 @@ void Renderer::Overlay()
     glColor4f(.80f, .66f, .40f, 1);
     Text(44, 48, "T H E   L A S T   L A N T E R N");
     glColor4f(.94f, .91f, .80f, 1);
-    Text(44, 77, "JAEUL  /  THE FIRST LIGHT", GLUT_BITMAP_HELVETICA_18);
+    Text(44, 77, "JAEUL  /  THE FIRST LIGHT", 18);
     glColor4f(.61f, .68f, .59f, 1);
     Text(44, 99, "A village at the edge of the old kingdom");
     Panel(float(width) - 275, 25, 249, 59, .76f);
@@ -1793,7 +1841,7 @@ void Renderer::LevelOverlay()
         rect(x, y, w, h, {.12f, .15f, .14f});
         rect(x, y, w * std::clamp(value, 0.f, 1.f), h, color);
     };
-    auto label = [](float x, float y, const std::string& s, V3 c = V3{.84f, .85f, .75f})
+    auto label = [this](float x, float y, const std::string& s, V3 c = V3{.84f, .85f, .75f})
     {
         glColor4f(c.x, c.y, c.z, 1);
         Text(x, y, s);
@@ -1817,7 +1865,7 @@ void Renderer::LevelOverlay()
     Panel(26, 25, 370, 171, .89f);
     label(44, 49, "T H E   L A S T   L A N T E R N", {.84f, .68f, .40f});
     glColor4f(.96f, .90f, .72f, 1);
-    Text(44, 77, "01 / THE ASHEN GROVE", GLUT_BITMAP_HELVETICA_18);
+    Text(44, 77, "01 / THE ASHEN GROVE", 18);
     label(44,
           101,
           "LEVEL " + std::to_string(game->Player().level) + "     LANTERN +" +
@@ -1923,10 +1971,7 @@ void Renderer::LevelOverlay()
     {
         Panel(515, 345, 570, 152, .95f);
         glColor4f(.94f, .78f, .51f, 1);
-        Text(545,
-             387,
-             game->Player().dead ? "THE LANTERN FADES" : "THE FIRST LIGHT RETURNS",
-             GLUT_BITMAP_HELVETICA_18);
+        Text(545, 387, game->Player().dead ? "THE LANTERN FADES" : "THE FIRST LIGHT RETURNS", 18);
         label(545,
               420,
               game->Player().dead ? "Learn the rhythm. A new attempt awaits."

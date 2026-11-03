@@ -1,0 +1,2 @@
+# Preserve the official GLFW distribution byte-for-byte, including upstream whitespace.
+ThirdParty/GLFW/** -text -whitespace

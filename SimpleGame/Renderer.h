@@ -115,6 +115,8 @@ private:
     void DrawMeshes(GLuint program);
     void DrawArrays(GLenum mode, GLint first, GLsizei count);
     uint64_t drawCalls = 0;
+    GLuint legacyFonts[2] = {};
+    void Text(float x, float y, const std::string& text, int pixels = 12);
     void Overlay();
     void LevelOverlay();
     void CampaignOverlay();

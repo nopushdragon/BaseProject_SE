@@ -50,3 +50,6 @@ ipch/
 /x64/Release/Assets/
 /Debug/Assets/
 /Release/Assets/
+
+# GLFW is built from vendored source for each target/configuration
+/ThirdParty/GLFW/build/

@@ -11,7 +11,7 @@ but WITHOUT ANY WARRANTY.
 */
 #include "stdafx.h"
 #include "Renderer.h"
-#include "Dependencies/freeglut.h"
+#include "WindowHost.h"
 #include <chrono>
 #include <iostream>
 #include <memory>
@@ -21,19 +21,16 @@ but WITHOUT ANY WARRANTY.
 #include <sstream>
 #include <limits>
 #include <thread>
-#include <Windows.h>
 
 namespace
 {
     std::unique_ptr<Renderer> renderer;
-    bool keys[256] = {};
-    bool arrows[4] = {};
     bool runtimeFailed = false;
     using Clock = std::chrono::steady_clock;
     Clock::time_point previous;
     Clock::time_point nextTick;
 
-    void Display()
+    void Display(WindowHost& window)
     {
         if (renderer && renderer->IsInitialized())
         {
@@ -47,7 +44,7 @@ namespace
             static std::vector<double> intervals;
             renderer->Draw();
             auto swapStarted = Clock::now();
-            glutSwapBuffers();
+            window.Present();
             auto presented = Clock::now();
             double interval =
                 std::chrono::duration<double, std::milli>(presented - lastPresented).count();
@@ -86,155 +83,20 @@ namespace
         }
     }
 
-    void Tick(int)
+    void Tick(WindowHost& window)
     {
         auto now = Clock::now();
         float dt = std::chrono::duration<float>(now - previous).count();
         previous = now;
-
-        if (renderer)
-        {
-            if (GetForegroundWindow() != GetActiveWindow())
-            {
-                std::fill(std::begin(keys), std::end(keys), false);
-                std::fill(std::begin(arrows), std::end(arrows), false);
-                renderer->CancelInput();
-            }
-            renderer->SprintButton((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 &&
-                                   GetForegroundWindow() == GetActiveWindow());
-            renderer->Update(dt,
-                             float(keys['d'] || arrows[1]) - float(keys['a'] || arrows[0]),
-                             float(keys['s'] || arrows[3]) - float(keys['w'] || arrows[2]));
-        }
-
-        if (renderer && !renderer->IsInitialized())
+        renderer->SprintButton(window.Sprint());
+        renderer->Update(dt, window.MoveX(), window.MoveZ());
+        if (!renderer->IsInitialized())
         {
             runtimeFailed = true;
-            glutLeaveMainLoop();
-
+            window.RequestClose();
             return;
         }
-
-        if (renderer)
-        {
-            renderer->UpdateMonitoring();
-        }
-        glutPostRedisplay();
-        // Schedule against a fixed presentation cadence; simulation work must not add to 16ms.
-        nextTick += std::chrono::microseconds(16667);
-        const auto finished = Clock::now();
-        if (nextTick <= finished)
-        {
-            nextTick = finished + std::chrono::milliseconds(1);
-        }
-        auto delay = std::chrono::duration<double, std::milli>(nextTick - finished).count();
-        glutTimerFunc(static_cast<unsigned int>(std::max(1.0, std::ceil(delay))), Tick, 0);
-    }
-
-    void Resize(int w, int h)
-    {
-        if (renderer)
-        {
-            renderer->Resize(w, h);
-        }
-    }
-
-    void Key(unsigned char key, int, int)
-    {
-        key = static_cast<unsigned char>(std::tolower(key));
-
-        if (key == 27)
-        {
-            glutLeaveMainLoop();
-
-            return;
-        }
-
-        if (!keys[key] && renderer)
-        {
-            renderer->Command(key);
-        }
-
-        keys[key] = true;
-    }
-
-    void KeyUp(unsigned char key, int, int)
-    {
-        keys[static_cast<unsigned char>(std::tolower(key))] = false;
-    }
-
-    void Arrow(int key, int, int)
-    {
-        if (key == GLUT_KEY_LEFT)
-        {
-            arrows[0] = true;
-        }
-
-        if (key == GLUT_KEY_RIGHT)
-        {
-            arrows[1] = true;
-        }
-
-        if (key == GLUT_KEY_UP)
-        {
-            arrows[2] = true;
-        }
-
-        if (key == GLUT_KEY_DOWN)
-        {
-            arrows[3] = true;
-        }
-    }
-
-    void ArrowUp(int key, int, int)
-    {
-        if (key == GLUT_KEY_LEFT)
-        {
-            arrows[0] = false;
-        }
-
-        if (key == GLUT_KEY_RIGHT)
-        {
-            arrows[1] = false;
-        }
-
-        if (key == GLUT_KEY_UP)
-        {
-            arrows[2] = false;
-        }
-
-        if (key == GLUT_KEY_DOWN)
-        {
-            arrows[3] = false;
-        }
-    }
-
-    void Close()
-    {
-        if (renderer)
-        {
-            renderer->Shutdown();
-        }
-    }
-
-    void Entry(int state)
-    {
-        if (state == GLUT_LEFT)
-        {
-            if (renderer)
-            {
-                renderer->CancelInput();
-            }
-            for (auto& k : keys)
-            {
-                k = false;
-            }
-
-            for (auto& k : arrows)
-            {
-                k = false;
-            }
-        }
+        renderer->UpdateMonitoring();
     }
 } // namespace
 
@@ -242,7 +104,7 @@ int main(int argc, char** argv)
 {
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
-         newGame = false, monitorTest = false;
+         newGame = false, monitorTest = false, windowTest = false;
     uint32_t seed = 911;
     std::string capture, performanceCapture;
 
@@ -252,7 +114,11 @@ int main(int argc, char** argv)
     {
         std::string arg = argv[i];
 
-        if (arg == "--perf-test" && i + 1 < argc)
+        if (arg == "--window-test")
+        {
+            windowTest = true;
+        }
+        else if (arg == "--perf-test" && i + 1 < argc)
         {
             performanceCapture = argv[++i];
         }
@@ -348,11 +214,11 @@ int main(int argc, char** argv)
         }
         else
         {
-            std::cerr
-                << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
-                   "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
-                   "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
-                   "0..65535] [--no-open-monitor] [--monitor-test] [--perf-test output.csv]\n";
+            std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
+                         "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
+                         "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
+                         "0..65535] [--no-open-monitor] [--monitor-test] [--window-test] "
+                         "[--perf-test output.csv]\n";
 
             return 2;
         }
@@ -361,7 +227,7 @@ int main(int argc, char** argv)
     if (monitorTest)
     {
         if (village || selfTest || gallery || levelTest || playTest || legacy || campaignTest ||
-            !performanceCapture.empty() || !capture.empty() || monitorPort == 0)
+            !performanceCapture.empty() || !capture.empty() || windowTest || monitorPort == 0)
         {
             std::cerr << "Monitor test requires campaign mode, a port and no other test mode.\n";
             return 2;
@@ -369,21 +235,15 @@ int main(int argc, char** argv)
         hidden = true;
     }
 
-    // Only pass the executable name to GLUT; the application owns its CLI options.
-    int glutArgc = 1;
-    glutInit(&glutArgc, argv);
-    glutInitContextVersion(3, 3);
-    glutInitContextProfile(GLUT_COMPATIBILITY_PROFILE);
-    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_DEPTH);
-    glutInitWindowSize(1600, 900);
-    glutInitWindowPosition(hidden ? -32000 : 80, hidden ? -32000 : 60);
-    int window = glutCreateWindow(village || selfTest || gallery
-                                      ? "The Last Lantern | Jaeul - rendering prototype"
-                                      : "The Last Lantern | The Lantern Road");
-
-    if (hidden)
+    WindowHost window;
+    if (!window.Initialize(1600,
+                           900,
+                           village || selfTest || gallery
+                               ? "The Last Lantern | Jaeul - rendering prototype"
+                               : "The Last Lantern | The Lantern Road",
+                           hidden))
     {
-        glutHideWindow();
+        return 1;
     }
 
     glewExperimental = GL_TRUE;
@@ -392,7 +252,6 @@ int main(int argc, char** argv)
     if (err != GLEW_OK || !GLEW_VERSION_3_3)
     {
         std::cerr << "OpenGL 3.3 initialization failed\n";
-        glutDestroyWindow(window);
 
         return 1;
     }
@@ -404,41 +263,45 @@ int main(int argc, char** argv)
     std::cout << "OpenGL: " << glGetString(GL_VERSION) << "\nGPU: " << glGetString(GL_RENDERER)
               << "\n";
     bool campaignMode = !(village || selfTest || gallery || levelTest || playTest || legacy);
-    renderer = std::make_unique<Renderer>(1600,
-                                          900,
-                                          !(village || selfTest || gallery),
-                                          seed,
-                                          campaignMode,
-                                          campaignMode && !campaignTest && !monitorTest &&
-                                              capture.empty() && performanceCapture.empty(),
-                                          newGame);
+    renderer =
+        std::make_unique<Renderer>(window.Width(),
+                                   window.Height(),
+                                   !(village || selfTest || gallery),
+                                   seed,
+                                   campaignMode,
+                                   campaignMode && !campaignTest && !monitorTest && !windowTest &&
+                                       capture.empty() && performanceCapture.empty(),
+                                   newGame);
 
     if (!renderer->IsInitialized())
     {
+        window.Bind(nullptr);
         renderer.reset();
-        glutDestroyWindow(window);
 
         return 1;
     }
 
+    window.Bind(renderer.get());
     if (!hidden)
     {
-        glutShowWindow();
+        window.Show();
     }
-
-    glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
 
     if (!performanceCapture.empty())
     {
         bool ok = renderer->PerformanceTest(performanceCapture);
+        window.Bind(nullptr);
         renderer.reset();
-        glutDestroyWindow(window);
         return ok ? 0 : 1;
     }
 
-    if (selfTest || levelTest || playTest || campaignTest || !capture.empty())
+    if (selfTest || levelTest || playTest || campaignTest || windowTest || !capture.empty())
     {
         bool ok = !selfTest || (proto::LevelOne::SelfTest() && renderer->SelfTest());
+        if (windowTest)
+        {
+            ok = window.SelfTest() && ok;
+        }
         if (campaignTest)
         {
             ok = renderer->CampaignTest(
@@ -481,8 +344,8 @@ int main(int argc, char** argv)
             ok = renderer->ShutdownTest() && ok;
         }
 
+        window.Bind(nullptr);
         renderer.reset();
-        glutDestroyWindow(window);
 
         return ok ? 0 : 1;
     }
@@ -500,62 +363,59 @@ int main(int argc, char** argv)
         const auto started = std::chrono::steady_clock::now();
         for (int frame = 0; frame < 2100; ++frame)
         {
+            window.Poll();
+            if (window.ShouldClose())
+            {
+                break;
+            }
             renderer->Update(1.f / 60, 0, 0);
             renderer->UpdateMonitoring();
             std::this_thread::sleep_until(started + std::chrono::microseconds((frame + 1) * 16667));
         }
+        window.Bind(nullptr);
         renderer.reset();
-        glutDestroyWindow(window);
         std::cout << "MONITOR TEST COMPLETE: 35 seconds, hidden, no save, normal shutdown\n";
         return 0;
     }
 
-    glutMouseFunc(
-        [](int button, int state, int x, int y)
-        {
-            if (renderer)
-            {
-                renderer->Pointer(x, y);
-                if (button == GLUT_LEFT_BUTTON)
-                {
-                    renderer->AttackButton(state == GLUT_DOWN);
-                }
-                if (button == GLUT_RIGHT_BUTTON && state == GLUT_DOWN)
-                {
-                    renderer->Command('e');
-                }
-            }
-        });
-    glutMotionFunc(
-        [](int x, int y)
-        {
-            if (renderer)
-            {
-                renderer->Pointer(x, y);
-            }
-        });
-    glutPassiveMotionFunc(
-        [](int x, int y)
-        {
-            if (renderer)
-            {
-                renderer->Pointer(x, y);
-            }
-        });
-    glutDisplayFunc(Display);
-    glutReshapeFunc(Resize);
-    glutKeyboardFunc(Key);
-    glutKeyboardUpFunc(KeyUp);
-    glutSpecialFunc(Arrow);
-    glutSpecialUpFunc(ArrowUp);
-    glutCloseFunc(Close);
-    glutEntryFunc(Entry);
-    glutIgnoreKeyRepeat(1);
     previous = Clock::now();
     nextTick = previous;
-    glutTimerFunc(0, Tick, 0);
-    glutMainLoop();
+    while (!window.ShouldClose())
+    {
+        window.Poll();
+        if (window.ShouldClose())
+        {
+            break;
+        }
+        if (!window.Drawable())
+        {
+            // Minimized/zero-sized windows do no simulation or GPU work.
+            renderer->UpdateMonitoring();
+            window.Wait(.1);
+            previous = Clock::now();
+            nextTick = previous;
+            continue;
+        }
+        auto now = Clock::now();
+        if (now < nextTick)
+        {
+            window.WaitUntil(nextTick);
+            continue;
+        }
+        Tick(window);
+        if (window.ShouldClose())
+        {
+            break;
+        }
+        Display(window);
+        nextTick += std::chrono::microseconds(16667);
+        if (nextTick <= Clock::now())
+        {
+            // A slow frame never triggers a burst of catch-up draws.
+            nextTick = Clock::now();
+        }
+    }
+    window.Bind(nullptr);
     renderer.reset();
-
     return runtimeFailed ? 1 : 0;
 }
