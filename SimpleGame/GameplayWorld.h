@@ -27,6 +27,8 @@ namespace proto
             Hurt(damage);
         }
 
+        virtual bool CanHit(ActorId source, const Actor& target) const;
+        void ApplyCombatHit(Actor& target, float damage, ActorId source);
         void ToggleAutoFire();
         PlayerActor& Player();
         const PlayerActor& Player() const;

@@ -207,14 +207,17 @@ namespace proto
             << ",\"simulationSeconds\":" << world.elapsed
             << ",\"paused\":" << (world.dialogOpen || world.inventoryOpen)
             << ",\"instance\":" << world.instance << ",\"hope\":" << world.hope
-            << ",\"player\":{\"position\":";
+            << ",\"completedTowns\":" << world.CompletedTowns()
+            << ",\"invasion\":" << world.InvasionActive()
+            << ",\"finalDefeated\":" << world.FinalDefeated() << ",\"player\":{\"position\":";
         Position(out, world.Player().WorldPosition());
         out << ",\"region\":" << world.Region() << ",\"location\":" << Json(world.Location())
             << ",\"level\":" << world.Player().level << ",\"hp\":" << world.Player().hp
             << ",\"stamina\":" << world.Player().stamina
             << ",\"maxStamina\":" << world.Player().MaxStamina()
             << ",\"inventoryItems\":" << world.Player().inventory.Count()
-            << ",\"maxHp\":" << world.MaxHp() << ",\"dead\":" << world.Player().dead << "}"
+            << ",\"wanted\":" << world.playerWanted << ",\"maxHp\":" << world.MaxHp()
+            << ",\"dead\":" << world.Player().dead << "}"
             << ",\"counts\":{\"npcs\":" << npcs.size() << ",\"npcsActive\":" << npcActive
             << ",\"adventurers\":" << adventurers.size()
             << ",\"adventurersAlive\":" << livingAdventurers << ",\"monsters\":" << mobTotal
@@ -229,8 +232,18 @@ namespace proto
             << ",\"settlementEvaluations\":" << world.settlementEvaluations
             << ",\"cachedChunks\":" << metrics.cachedChunks << "}"
             << ",\"world\":{\"width\":" << WorldHalfWidth * 2 << ",\"depth\":" << WorldHalfDepth * 2
-            << ",\"regionSpacing\":" << RegionSpacing << ",\"townRadius\":" << TownSafeRadius
-            << "},\"regions\":[";
+            << ",\"townRadius\":" << TownSafeRadius << ",\"roads\":[";
+        bool firstRoad = true;
+        for (const auto& road : VillageRoads())
+        {
+            if (!firstRoad)
+            {
+                out << ',';
+            }
+            firstRoad = false;
+            out << '[' << road.first << ',' << road.second << ']';
+        }
+        out << "]},\"regions\":[";
         for (int r = 0; r < RegionCount; ++r)
         {
             if (r)
@@ -247,16 +260,7 @@ namespace proto
                 << ",\"murdersRecorded\":" << world.EventCount(r, WorldEventKind::Murder)
                 << ",\"position\":";
             Position(out, TownPosition(r));
-            out << ",\"gate\":";
-            if (r < RegionCount - 1)
-            {
-                Position(out, GatePosition(r));
-            }
-            else
-            {
-                out << "null";
-            }
-            out << ",\"unlocked\":" << (r <= world.UnlockedRegion())
+            out << ",\"gate\":null,\"unlocked\":true"
                 << ",\"visited\":" << world.visited[r]
                 << ",\"homes\":" << VillageBuildings(r).size() << ",\"occupiedHomes\":"
                 << std::count_if(world.households.begin(),
@@ -267,6 +271,7 @@ namespace proto
                                  })
                 << ",\"migrationAppeal\":" << world.settlementRumors[r]
                 << ",\"localDanger\":" << world.settlementDanger[r]
+                << ",\"invasion\":" << world.InvasionActive()
                 << ",\"mainStage\":" << world.mainStage[r] << ",\"mainQuest\":" << Json(spec.quest)
                 << ",\"sideStage\":" << world.sideStage[r]
                 << ",\"sideQuest\":" << Json(spec.sideName)
@@ -287,7 +292,9 @@ namespace proto
             first = false;
             bool active = world.scene->Active(npc.Id());
             out << "{\"id\":\"" << npc.Id() << "\",\"name\":" << Json(npc.DisplayName())
-                << ",\"region\":" << npc.region << ",\"role\":\""
+                << ",\"region\":" << npc.region << ",\"hp\":" << npc.hp
+                << ",\"alive\":" << npc.Alive() << ",\"defending\":" << npc.defense.active
+                << ",\"aggressor\":\"" << npc.aggressor << "\",\"role\":\""
                 << (npc.role == 0   ? "main"
                     : npc.role == 1 ? "side"
                                     : "resident")
@@ -299,8 +306,8 @@ namespace proto
                 << ",\"familyId\":" << npc.family << ",\"originRegion\":" << npc.originRegion
                 << ",\"houseNumber\":" << npc.building + 1
                 << ",\"familyRole\":" << Json(npc.relation)
-                << ",\"housingStory\":" << Json(npc.housingStory)
-                << ",\"health\":null,\"position\":";
+                << ",\"housingStory\":" << Json(npc.housingStory) << ",\"health\":" << npc.hp
+                << ",\"position\":";
             Position(out, npc.WorldPosition());
             out << ",\"home\":";
             Position(out, npc.home);
@@ -351,7 +358,9 @@ namespace proto
                 << (active && !world.dialogOpen && !world.inventoryOpen && !world.Player().dead &&
                     !enemy.dormant)
                 << ",\"name\":"
-                << Json(enemy.boss ? Regions()[enemy.region].boss : MonsterName(enemy.species))
+                << Json(enemy.boss
+                            ? (enemy.species == 29 ? FinalBossName : Regions()[enemy.region].boss)
+                            : MonsterName(enemy.species))
                 << ",\"hp\":" << enemy.hp << ",\"maxHp\":" << enemy.maxHp << ",\"behavior\":\""
                 << Action(enemy.behavior.Current()) << "\",\"facing\":" << enemy.facing
                 << ",\"moving\":" << enemy.moving << ",\"returningHome\":" << enemy.returningHome
@@ -415,7 +424,8 @@ namespace proto
                                "damage",
                                "adventurer_death",
                                "migration",
-                               "waystone"};
+                               "waystone",
+                               "invasion"};
         for (const auto& event : world.Events())
         {
             if (!first)
@@ -449,7 +459,7 @@ void Renderer::StartMonitoring(unsigned short port, bool openBrowser)
         monitor->Publish(proto::CampaignSnapshot(*Campaign(), ++monitorSequence));
         std::ostringstream message;
         message << "[WORLD] bounds=" << proto::WorldHalfWidth * 2 << 'x'
-                << proto::WorldHalfDepth * 2 << "m town_spacing=" << proto::RegionSpacing
+                << proto::WorldHalfDepth * 2 << "m roads=" << proto::VillageRoads().size()
                 << "m nav=" << game->map->dimension << 'x' << game->map->rows
                 << " cells=" << game->map->blocked.size()
                 << " residents=" << scene->Query<proto::TownNpc>(game->Root(), true).size()

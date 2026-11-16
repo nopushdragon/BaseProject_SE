@@ -7,17 +7,18 @@ namespace proto
 {
     constexpr int RegionCount = 7;
     constexpr int RegionArtCount = 6;
-    constexpr float RegionSpacing = 320.f;
-    constexpr float WorldHalfWidth = RegionCount * RegionSpacing * .5f;
-    constexpr float WorldHalfDepth = 144.f;
+    constexpr float WorldHalfWidth = 408.f;
+    constexpr float WorldHalfDepth = 408.f;
+    constexpr int FinalInstance = RegionCount;
+    constexpr int FinalRegion = 5;
+    constexpr auto FinalBossName = L"흑무의 왕 아르덴";
     constexpr float TownSafeRadius = 44.f;
     constexpr int ResidentsPerTown = 50;
     constexpr int HomesPerTown = 26;
     constexpr int InitialHouseholdsPerTown = 20;
     constexpr int MonstersPerRegion = 60;
-    float RoadZ(float x);
-    V3 GatePosition(int region);
-    float RidgeX(int region, float z);
+    const std::array<std::pair<int, int>, 12>& VillageRoads();
+    V3 FinalPortalPosition();
     float TrailDistance(V3 p);
     bool TownWater(V3 p);
     std::array<V3, 7> VillageLane(int region);
@@ -31,11 +32,7 @@ namespace proto
         const wchar_t* dungeon;
         const wchar_t* boss;
         const wchar_t* quest;
-        const wchar_t* clue;
         const wchar_t* giver;
-        const wchar_t* request;
-        const wchar_t* discovery;
-        const wchar_t* conclusion;
         const wchar_t* sideName;
         const wchar_t* sideNpc;
         const wchar_t* sideRequest;
@@ -64,6 +61,6 @@ namespace proto
     V3 CluePosition(int region);
     V3 EntrancePosition(int region);
     V3 SidePosition(int region);
-    int RegionAt(float x);
+    int RegionAt(V3 position);
     const wchar_t* MonsterName(int kind);
 } // namespace proto

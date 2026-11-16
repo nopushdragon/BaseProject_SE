@@ -37,7 +37,7 @@ namespace proto
 
         static const ItemDatabase& Get();
         const ItemSpec* Find(int id) const;
-        int Drop(int region, uint32_t roll, bool boss) const;
+        int Drop(int region, uint32_t roll, bool boss, int tier = -1) const;
         int Reward(int region, bool side) const;
 
         const std::vector<ItemSpec>& All() const

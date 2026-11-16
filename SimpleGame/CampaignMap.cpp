@@ -18,28 +18,19 @@ namespace proto
                 bool wall;
                 if (dungeon)
                 {
-                    wall = std::abs(p.x) > 13 || std::abs(p.z) > 17 ||
-                           (std::abs(p.x) > 10 && std::abs(p.z) > 6);
+                    const bool final = campaignRegion == FinalInstance;
+                    wall = std::abs(p.x) > (final ? 17 : 13) || std::abs(p.z) > (final ? 20 : 17) ||
+                           (std::abs(p.x) > (final ? 14 : 10) && std::abs(p.z) > 7);
                 }
                 else
                 {
-                    int r = RegionAt(p.x);
+                    int r = RegionAt(p);
                     auto d = p - TownPosition(r);
-                    float edge = 130.f + 8.f * std::sin(p.x * .021f);
+                    float edge = WorldHalfDepth - 10.f + 3.f * std::sin(p.x * .021f);
                     bool clearing = Dot(d, d) < 50.f * 50.f || TrailDistance(p) < 5.f ||
                                     BuildingClearance(p, r);
                     wall = std::abs(p.z) > edge || std::abs(p.x) > WorldHalfWidth - 4 ||
                            (!clearing && Hash(x, z, seed) % 100 < 6);
-                    // A continuous ridge reaches both world edges; exactly one pass connects
-                    // regions.
-                    for (int gate = 0; gate < RegionCount - 1; ++gate)
-                    {
-                        if (std::abs(p.x - RidgeX(gate, p.z)) < 4.f &&
-                            std::abs(p.z - GatePosition(gate).z) > 5.f)
-                        {
-                            wall = true;
-                        }
-                    }
                     wall = wall || BuildingFootprint(p, r) ||
                            (TownWater(p) && TrailDistance(p) > 3.8f);
                     V3 stone = p - WaystonePosition(r);
@@ -47,7 +38,7 @@ namespace proto
                     {
                         wall = std::abs(stone.x) < 1.1f && std::abs(stone.z) < 1.1f;
                     }
-                    if (r == 1 && std::abs(d.x) < 1.4f && std::abs(p.z + 10) < 1.4f)
+                    if (r == 1 && std::abs(d.x) < 1.4f && std::abs(d.z + 10) < 1.4f)
                     {
                         wall = true;
                     }
@@ -81,23 +72,20 @@ namespace proto
             for (int x = cx * ChunkSize; x < (cx + 1) * ChunkSize; x += 2)
             {
                 V3 p{float(x), 0, float(z)};
-                int r = dungeon ? campaignRegion : RegionAt(p.x);
+                int r = dungeon ? (campaignRegion == FinalInstance ? FinalRegion : campaignRegion)
+                                : RegionAt(p);
                 const auto& region = Regions()[r];
                 float blend = dungeon ? 0.f : VillageBlend(p, r);
                 bool town = blend > .5f;
                 float trail = dungeon ? 0.f : TrailDistance(p);
                 bool road = !dungeon && trail < 2.2f;
-                // Blend regional ground over 64m and village soil over irregular feathered edges.
-                float regionX = (p.x + WorldHalfWidth) / RegionSpacing - .5f;
-                int left = std::clamp(int(std::floor(regionX)), 0, RegionCount - 1);
-                int right = std::min(left + 1, RegionCount - 1);
-                float t = std::clamp((p.x - GatePosition(left).x + 32) / 64.f, 0.f, 1.f);
-                V3 ground = Regions()[left].ground * (1 - t) + Regions()[right].ground * t;
-                int vegetationRegion = float(Hash(x, z, seed) % 1000) / 1000.f < t ? right : left;
-                const auto& vegetation = Regions()[vegetationRegion];
+                V3 ground = region.ground;
+                const auto& vegetation = region;
+                int vegetationRegion = r;
                 float pathBlend = std::clamp((4.f - trail) / 4.f, 0.f, 1.f);
-                V3 color = dungeon ? region.ground * .65f
-                                   : ground * (1.f + blend * .16f + pathBlend * .18f);
+                V3 color = campaignRegion == FinalInstance ? V3{.23f, .13f, .26f}
+                           : dungeon ? region.ground * .65f
+                                     : ground * (1.f + blend * .16f + pathBlend * .18f);
                 {
                     MeshSection section(data, "Campaign terrain", p);
                     if (!dungeon)
@@ -170,18 +158,8 @@ namespace proto
                     {
                         Box(g, p + V3{-.9f, 0, -.9f}, {1.8f, 2.8f, 1.8f}, region.roof * .7f, 2);
                     }
-                    else if (std::abs(p.z) > 128 ||
-                             [&]()
-                             {
-                                 for (int gate = 0; gate < RegionCount - 1; ++gate)
-                                 {
-                                     if (std::abs(p.x - RidgeX(gate, p.z)) < 5)
-                                     {
-                                         return true;
-                                     }
-                                 }
-                                 return false;
-                             }())
+                    else if (std::abs(p.z) > WorldHalfDepth - 14 ||
+                             std::abs(p.x) > WorldHalfWidth - 8)
                     {
                         float h = 3.f + float(Hash(x, z, seed) % 40) * .1f;
                         V3 stone = ground * .4f + V3{.24f, .26f, .25f};
@@ -323,23 +301,6 @@ namespace proto
                         }
                     }
                 }
-                if (r < RegionCount - 1)
-                {
-                    V3 pass = GatePosition(r);
-                    if (belongs(pass))
-                    {
-                        MeshSection section(data, "Mountain pass markers", pass);
-                        for (float side : {-6.f, 6.f})
-                        {
-                            Box(g, pass + V3{-1, 0, side - 1}, {2, 5, 2}, region.roof, 2);
-                            Box(g,
-                                pass + V3{-.3f, 5, side - .3f},
-                                {.6f, .6f, .6f},
-                                {1, .6f, .2f},
-                                6);
-                        }
-                    }
-                }
                 V3 portal = EntrancePosition(r);
                 if (belongs(portal))
                 {
@@ -364,7 +325,11 @@ namespace proto
             MeshSection section(data, "Boss altar", bossRoom);
             for (float x : {-9.f, 9.f})
             {
-                Box(g, bossRoom + V3{x, 0, 0}, {1, 4, 1}, Regions()[campaignRegion].roof, 2);
+                Box(g,
+                    bossRoom + V3{x, 0, 0},
+                    {1, 4, 1},
+                    Regions()[campaignRegion == FinalInstance ? FinalRegion : campaignRegion].roof,
+                    2);
                 Box(g, bossRoom + V3{x, 4, 0}, {1, .6f, 1}, {.9f, .4f, .16f}, 6);
             }
         }

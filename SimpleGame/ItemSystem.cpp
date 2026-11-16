@@ -80,7 +80,7 @@ namespace proto
             item.health = std::stof(row[6]);
             item.stamina = std::stof(row[7]);
             item.speed = std::stof(row[8]);
-            item.name = Wide(row[9]);
+            item.name = L"[T" + std::to_wstring(item.tier + 1) + L"] " + Wide(row[9]);
             item.description = Wide(row[10]);
             if (item.id != int(items.size()) + 1 || slot < 0 || slot > 3 || item.tier < 0 ||
                 item.tier > 3 || item.icon < 0 || item.icon >= 16 || item.damage < 0 ||
@@ -183,7 +183,7 @@ namespace proto
         return id > 0 && id <= int(items.size()) ? &items[id - 1] : nullptr;
     }
 
-    int ItemDatabase::Drop(int region, uint32_t roll, bool boss) const
+    int ItemDatabase::Drop(int region, uint32_t roll, bool boss, int tier) const
     {
         // Normal kills: 35%. Bosses always choose from the regional weighted table.
         if (!boss && roll % 100 >= 35)
@@ -193,19 +193,40 @@ namespace proto
         int total = 0;
         for (auto d : drops)
         {
-            if (d.region == region)
+            if (d.region == region && (tier < 0 || Find(d.item)->tier == tier))
             {
                 total += d.weight;
             }
         }
         if (!total)
         {
+            // Some authored regional tables omit a tier. Choose from its complete catalog pool.
+            if (tier >= 0)
+            {
+                auto matches = std::count_if(items.begin(),
+                                             items.end(),
+                                             [tier](const auto& item)
+                                             {
+                                                 return item.tier == tier;
+                                             });
+                if (matches > 0)
+                {
+                    auto index = (roll / 100) % matches;
+                    for (const auto& item : items)
+                    {
+                        if (item.tier == tier && index-- == 0)
+                        {
+                            return item.id;
+                        }
+                    }
+                }
+            }
             return 0;
         }
         int choice = int((roll / 100) % total);
         for (auto d : drops)
         {
-            if (d.region == region)
+            if (d.region == region && (tier < 0 || Find(d.item)->tier == tier))
             {
                 if (choice < d.weight)
                 {

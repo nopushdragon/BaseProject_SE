@@ -336,7 +336,7 @@ void Renderer::PrepareStaticBatch()
     {
         changed[source];
     }
-    for (const auto& dependency : staticDependencies)
+    for (auto& dependency : staticDependencies)
     {
         if (!dependency.visible || dirty.count(dependency.buffer) == 0)
         {
@@ -348,7 +348,10 @@ void Renderer::PrepareStaticBatch()
         model.v[12] = translation.x;
         model.v[13] = translation.y;
         model.v[14] = translation.z;
-        changed[mesh.buffer].push_back({mesh.buffer, mesh.first, mesh.count, model});
+        auto& entries = changed[mesh.buffer];
+        dependency.batchOffset =
+            entries.empty() ? 0 : entries.back().batchOffset + entries.back().count;
+        entries.push_back({mesh.buffer, mesh.first, mesh.count, dependency.batchOffset, model});
     }
     std::map<GLuint, const Geometry*> sources;
     for (const auto& pair : chunks)

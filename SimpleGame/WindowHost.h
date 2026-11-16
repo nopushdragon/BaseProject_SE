@@ -56,6 +56,7 @@ private:
     static void Key(GLFWwindow* window, int key, int scancode, int action, int modifiers);
     static void Mouse(GLFWwindow* window, int button, int action, int modifiers);
     static void Cursor(GLFWwindow* window, double x, double y);
+    static void Scroll(GLFWwindow* window, double horizontal, double vertical);
     static void Framebuffer(GLFWwindow* window, int width, int height);
     static void Focus(GLFWwindow* window, int focused);
     static void Iconify(GLFWwindow* window, int iconified);

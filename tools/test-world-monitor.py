@@ -10,7 +10,8 @@ from pathlib import Path
 
 def validate(data):
     assert data['schemaVersion'] == 2 and data['ready'] is True and data['sessionId']
-    assert data['world']['width'] == 2240 and data['world']['depth'] == 288
+    assert data['world']['width'] == 816 and data['world']['depth'] == 816
+    assert len(data['world']['roads']) == 12
     assert data['sequence'] > 0 and data['sampledAtUnixMs'] > 0
     assert len(data['regions']) == 7
     npcs, enemies, counts = data['npcs'], data['enemies'], data['counts']
@@ -28,7 +29,7 @@ def validate(data):
         assert 0 <= r['mainStage'] <= 5 and 0 <= r['sideStage'] <= 3
         assert r['settlementType'] and r['ethos'] and r['situation']
     for n in npcs:
-        assert n['name'] and 0 <= n['facing'] < 8 and n['health'] is None
+        assert n['name'] and 0 <= n['facing'] < 8 and 0 <= n['hp'] <= 65 and n['alive'] == (n['hp'] > 0)
         assert not n['simulating'] or n['active']
         assert n['housingStory'] and n['familyRole'] and n['houseNumber'] > 0
     households = {h['id']: h for h in data['households']}
@@ -77,14 +78,14 @@ def main():
         validate(data)
         assert data['counts']['npcs'] == 350
         if phase == 'dungeon':
-            assert data['instance'] == 0
+            assert data['instance'] == 4
             assert data['counts']['npcsActive'] == 0
             assert data['counts']['monsters'] == 420
             assert data['counts']['spawnedBosses'] == 1
             assert data['counts']['enemiesActive'] == 1
         elif phase == 'completed':
-            assert all(r['mainStage'] == 5 and r['bossDefeated'] for r in data['regions'])
-            assert sum(e['kind'] == 'rumor' for e in data['events']) == 2
+            assert all(r['mainStage'] == 5 for r in data['regions']) and data['finalDefeated']
+            assert sum(e['kind'] == 'invasion' for e in data['events']) == 1
         print(f'PASS snapshot {phase}: counts, Korean UTF-8, regions, inactive actors')
     if args.snapshots_only:
         return

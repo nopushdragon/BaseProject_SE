@@ -10,6 +10,7 @@ uniform float u_Exposure;
 uniform int u_Blur;
 uniform int u_BloomOn;
 uniform int u_Vignette;
+uniform bool u_Invasion;
 out vec4 FragColor;
 
 vec3 tonemap(vec3 x)
@@ -51,6 +52,11 @@ void main()
         c += texture(u_Bloom, v_UV).rgb * .22;
     }
 
+    if (u_Invasion)
+    {
+        c *= vec3(.47, .40, .56);
+        c += vec3(.015, .004, .020) * edge;
+    }
     c = tonemap(c * u_Exposure);
     // Separate screen-edge darkening from world-space atmospheric fog.
     if (u_Vignette != 0)

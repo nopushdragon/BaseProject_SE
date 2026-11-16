@@ -61,7 +61,7 @@ namespace proto
     {
         if (role == 0)
         {
-            return std::wstring(L"지역의 문제를 조사하고 원정대를 다음 마을로 안내합니다. ") +
+            return std::wstring(L"지역의 문제를 조사하고 이웃 마을과 해결책을 찾습니다. ") +
                    Regions()[region].quest;
         }
         if (role == 1)

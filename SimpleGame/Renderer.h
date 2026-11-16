@@ -34,6 +34,7 @@ public:
     }
 
     void Resize(int width, int height);
+    void Zoom(double steps);
     void Update(float seconds, float dx, float dz);
     void Draw();
 
@@ -113,6 +114,13 @@ private:
     GLuint modelProgram = 0, modelShadowProgram = 0;
     uint64_t modelCalls = 0, modelUploadBytes = 0;
     void DrawMeshes(GLuint program);
+    bool OccludesPlayer(const proto::M4& transform, proto::V3 low, proto::V3 high) const;
+    static constexpr size_t MaxOccluders = 16;
+    std::array<GLint, MaxOccluders> fadeStarts{};
+    std::array<GLsizei, MaxOccluders> fadeCounts{};
+    GLsizei fadeCount = 0;
+    void CollectOcclusionRanges(GLuint program);
+    void DrawTranslucentWorld();
     void DrawArrays(GLenum mode, GLint first, GLsizei count);
     uint64_t drawCalls = 0;
     GLuint legacyFonts[2] = {};
@@ -148,7 +156,7 @@ private:
     struct BatchEntry
     {
         GLuint buffer;
-        size_t first, count;
+        size_t first, count, batchOffset;
         proto::M4 model;
     };
 
@@ -159,7 +167,7 @@ private:
         uint64_t version = 0;
         bool visible = false;
         uint32_t buffer = 0;
-        size_t first = 0, count = 0;
+        size_t first = 0, count = 0, batchOffset = 0;
         proto::V3 origin{};
     };
 

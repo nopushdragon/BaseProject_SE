@@ -19,6 +19,10 @@ out vec3 v_Color;
 out vec2 v_UV;
 out float v_Material;
 out vec4 v_Shadow;
+out vec2 v_LocalUV;
+flat out float v_Opacity;
+uniform int u_FadeCount;
+uniform ivec2 u_FadeRanges[16];
 
 void main()
 {
@@ -37,6 +41,19 @@ void main()
         p.x += sin(p.x * 1.5 + p.z + u_Time * 1.4) * .035 * max(p.y, 0.0);
     }
 
+    v_LocalUV = a_UV;
+    v_Opacity = 1.;
+    if (!u_Instanced)
+    {
+        for (int i = 0; i < u_FadeCount; ++i)
+        {
+            if (gl_VertexID >= u_FadeRanges[i].x && gl_VertexID < u_FadeRanges[i].y)
+            {
+                v_Opacity = .38;
+                break;
+            }
+        }
+    }
     v_Position = p;
     v_Normal = normalize(transpose(inverse(mat3(model))) * a_Normal);
     v_Color = u_Instanced ? a_InstanceColor : a_Color;

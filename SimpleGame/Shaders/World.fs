@@ -5,15 +5,15 @@ in vec3 v_Color;
 in vec2 v_UV;
 in float v_Material;
 in vec4 v_Shadow;
+in vec2 v_LocalUV;
+flat in float v_Opacity;
 uniform sampler2D u_Atlas;
 uniform sampler2D u_HouseAtlas;
 uniform sampler2DArray u_GroundAtlas;
-uniform float u_RegionSpacing;
-uniform float u_WorldHalfWidth;
+uniform vec2 u_TownCenters[7];
 uniform sampler2D u_ShadowMap;
 uniform float u_Time;
-uniform vec3 u_Player;
-uniform bool u_Level;
+uniform int u_FadePass;
 out vec4 FragColor;
 
 float hash(vec2 p)
@@ -64,17 +64,50 @@ void main()
     float mat = v_Material;
     vec3 c = v_Color, n = normalize(v_Normal);
 
-    // Dither foliage between the camera and player; keep terrain and collision unchanged.
-    if (u_Level && (((mat > 1.5 && mat < 2.5) && v_Position.y > .6) || (mat > 6.5 && mat < 7.5) ||
-                    (mat > 3.5 && mat < 4.5) || (mat > 10.5 && mat < 11.5) || mat > 12.5))
+    if (u_FadePass == 0 && v_Opacity < 1.)
     {
-        vec3 relative = v_Position - (u_Player + vec3(0, 1, 0));
-        vec2 projected = vec2(relative.x, relative.y * .779 - relative.z * .627);
-        float hole = 1.0 - smoothstep(.60, 1.0, length(projected / vec2(2.8, 3.0)));
-        if (dot(relative, vec3(0, 25, 31)) > 0 && hash(floor(gl_FragCoord.xy)) < hole * .95)
+        discard;
+    }
+    if (u_FadePass == 2)
+    {
+        if (mat > 10.5 && mat < 11.5 && texture(u_HouseAtlas, v_UV).a < .5)
         {
             discard;
         }
+        FragColor = vec4(0.);
+        return;
+    }
+    if (mat > 13.5)
+    {
+        vec2 q = v_LocalUV * 2. - 1.;
+        float radius = length(q);
+        float glow;
+        if (mat < 14.5)
+        {
+            glow = .48 + .75 * exp(-abs(radius - .74) * 14.);
+            glow *= .80 + .20 * sin(atan(q.y,q.x) * 8. + u_Time * 4. - radius * 12.);
+            if (radius > .96) { discard; }
+        }
+        else if (mat < 15.5)
+        {
+            float height = .5 * (1. - q.y);
+            float phase = u_Time * 6. + v_Position.x * .67;
+            float width = .71 * smoothstep(0., .24, height) * pow(max(1. - height, 0.), .67);
+            float sway = sin(phase + height * 5.) * .32 * height;
+            float center = (q.x - sway) / max(width, .006);
+            float shoulder = .20 * sin(phase * 1.3 + height * 17.);
+            if (height < .05 || abs(center) + shoulder > 1.) { discard; }
+            float core = exp(-abs(center) * 1.8) * (1. - height * .55);
+            FragColor = vec4(mix(vec3(3.4, .28, .018), vec3(8.2, 3.6, .37), core), 1.);
+            return;
+        }
+        else
+        {
+            if (radius > .88) { discard; }
+            glow = .40 + 1.4 * exp(-radius * radius * 4.8);
+        }
+        FragColor = vec4(v_Color * glow * 3.8, 1.);
+        return;
     }
 
     if (mat > 11.5)
@@ -92,13 +125,27 @@ void main()
     }
     else if (mat > 9.5)
     {
-        float regionX = (v_Position.x + u_WorldHalfWidth) / u_RegionSpacing - .5;
-        int last = int(round(2.0 * u_WorldHalfWidth / u_RegionSpacing)) - 1;
-        int left = clamp(int(floor(regionX)), 0, last);
-        int right = min(left + 1, last);
-        float gateX = float(left + 1) * u_RegionSpacing - u_WorldHalfWidth;
-        float t = smoothstep(gateX - 32, gateX + 32, v_Position.x);
-        c = mix(regionalGround(left), regionalGround(right), t) * .80;
+        float first = 1e12, second = 1e12;
+        int nearest = 0, adjacent = 0;
+        for (int i = 0; i < 7; ++i)
+        {
+            vec2 d = v_Position.xz - u_TownCenters[i];
+            float distance = dot(d, d);
+            if (distance < first)
+            {
+                second = first;
+                adjacent = nearest;
+                first = distance;
+                nearest = i;
+            }
+            else if (distance < second)
+            {
+                second = distance;
+                adjacent = i;
+            }
+        }
+        float blend = .5 * (1. - smoothstep(0., 34., sqrt(second) - sqrt(first)));
+        c = mix(regionalGround(nearest), regionalGround(adjacent), blend) * .80;
     }
     else if (mat > 7.5)
     {
@@ -182,5 +229,5 @@ void main()
         c += vec3(.16, .065, .009) * exp(-length(v_Position - lamps[i]) * .68);
     }
 
-    FragColor = vec4(c, 1);
+    FragColor = vec4(c, v_Opacity);
 }

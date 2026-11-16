@@ -113,6 +113,9 @@ namespace proto
         float hp, maxHp, cooldown, windup, flash;
         float deathTime = 0, attackAnimationTime = -1, attackAnimationRate = 1;
         V3 strikePosition;
+        ActorId strikeTarget = 0, chaseTarget = 0;
+        float targetRefresh = 0;
+        bool aggressive = false;
         int facing;
         bool boss;
         void Gather(RenderInstances& output, const FrameContext& context) const override;

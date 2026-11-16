@@ -12,28 +12,16 @@ namespace proto
         }
         int r = Region();
         V3 d = Player().WorldPosition() - TownPosition(r);
-        if (r <= UnlockedRegion() && Dot(d, d) < TownSafeRadius * TownSafeRadius)
+        if (Dot(d, d) < TownSafeRadius * TownSafeRadius)
         {
             checkpoint = r;
-            if (!visited[r])
-            {
-                visited[r] = true;
-                RecordEvent(WorldEventKind::Waystone,
-                            r,
-                            L"전송석에 주소를 새김",
-                            std::wstring(Regions()[r].name) + L"에 다시 돌아올 수 있습니다.");
-                if (persistence)
-                {
-                    Save();
-                }
-            }
         }
     }
 
     bool CampaignWorld::TeleportTo(int destination)
     {
         if (instance >= 0 || Player().dead || inventoryOpen || destination < 0 ||
-            destination >= RegionCount || !visited[destination] || destination > UnlockedRegion())
+            destination >= RegionCount || !visited[destination])
         {
             return false;
         }
@@ -86,12 +74,25 @@ namespace proto
 
     void CampaignWorld::OpenWaystone(int region)
     {
-        DiscoverTown();
+        if (!visited[region])
+        {
+            visited[region] = true;
+            checkpoint = region;
+            RecordEvent(WorldEventKind::Waystone,
+                        region,
+                        L"전송석 활성화",
+                        std::wstring(Regions()[region].name) + L"의 주소를 새겼다.",
+                        Player().Id());
+            if (persistence)
+            {
+                Save();
+            }
+        }
         std::vector<int> destinations;
         std::vector<std::wstring> labels;
         for (int r = 0; r < RegionCount; ++r)
         {
-            if (r != region && visited[r] && r <= UnlockedRegion())
+            if (r != region && visited[r])
             {
                 destinations.push_back(r);
                 labels.push_back(Regions()[r].name);
@@ -100,8 +101,7 @@ namespace proto
         labels.push_back(L"머무른다");
         Show(L"전송석 · " + std::wstring(Regions()[region].name),
              destinations.empty()
-                 ? L"아직 다른 마을의 주소가 새겨지지 않았다. 마을에 도착하면 "
-                   L"그곳의 전송석과 연결된다."
+                 ? L"아직 다른 주소가 없다. 다른 마을의 전송석에 직접 손을 대면 이곳과 연결된다."
                  : L"발걸음으로 기억한 마을의 불빛이 떠오른다. 돌아갈 곳을 고르자.",
              labels,
              [this, destinations](int choice)

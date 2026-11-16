@@ -30,12 +30,13 @@ namespace proto
         tint = {1, 1, 1};
     }
 
-    void TownNpc::Tick(float dt, float time, V3 player, const FarmingMap& map, bool threat)
+    void TownNpc::Tick(
+        float dt, float time, V3 player, const FarmingMap& map, V3 danger, bool threat)
     {
         V3 old = WorldPosition();
         BtContext c;
         c.threat = threat;
-        c.timid = role == 1;
+        c.timid = !Defender();
         c.playerNear = Distance(old, player) < 4;
         c.walking = role == 2 ? std::fmod(time + region * 3 + resident * 1.7f, 18.f) < 7.f
                               : std::fmod(time + region * 3 + role * 5, 12.f) > 8;
@@ -49,7 +50,7 @@ namespace proto
         {
             if (action == BtAction::Flee)
             {
-                target = workplace + V3{0, 0, 2};
+                target = old + Unit(old - danger) * 4;
             }
             if (action == BtAction::Patrol)
             {
@@ -60,7 +61,7 @@ namespace proto
             V3 delta = target - old;
             if (Dot(delta, delta) > .04f)
             {
-                V3 next = old + Unit(delta) * (dt * 1.2f);
+                V3 next = old + Unit(delta) * (dt * (action == BtAction::Flee ? 3.3f : 1.2f));
                 if (map.CanStand(next))
                 {
                     SetWorldPosition(next);
@@ -78,9 +79,16 @@ namespace proto
         : SpriteActor("Story interaction"), region(r), kind(type)
     {
         position = p;
-        visible = type == 2 || type == 3;
+        visible = type == 2;
         frame = SpriteObjectFirst + RegionArt(region) + (type >= 2 ? 12 : type == 1 ? 6 : 0);
-        spriteScale = type == 3 ? 1.6f : (type == 2 ? 1.2f : .75f);
+        spriteScale = type == 8 ? 2.7f : type == 9 ? 1.1f : type == 2 ? 1.2f : .75f;
+        if (type == 8 || type == 9)
+        {
+            frame = 31;
+            tint = type == 8 ? V3{.95f, .28f, 2.6f} : V3{2.6f, .66f, .13f};
+            material = type == 8 ? 14.f : 15.f;
+            return;
+        }
         material = type >= 2 ? 9.f : 8.f;
         tint = type == 1 ? V3{.4f, .85f, 1} : V3{1, .8f, .42f};
     }
@@ -107,14 +115,10 @@ namespace proto
         for (int r = 0; r < RegionCount; ++r)
         {
             scene->Spawn<CampaignPoint>(overworld, r, 4, WaystonePosition(r));
-            scene->Spawn<CampaignPoint>(overworld, r, 0, CluePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 1, SidePosition(r));
             scene->Spawn<CampaignPoint>(overworld, r, 2, EntrancePosition(r));
-            if (r < RegionCount - 1)
-            {
-                scene->Spawn<CampaignPoint>(overworld, r, 3, GatePosition(r) + V3{-4, 0, 0});
-            }
         }
+        SpawnStoryPoints();
         wchar_t exe[MAX_PATH] = {};
         GetModuleFileNameW(nullptr, exe, MAX_PATH);
         savePath = std::filesystem::path(exe).parent_path() / "Saves" /
@@ -125,6 +129,11 @@ namespace proto
         }
         Populate();
         PopulateAdventurers();
+        if (InvasionActive())
+        {
+            SpawnInvasionEnemies();
+        }
+        RefreshStoryPoints();
         flow = map->Distances(Player().WorldPosition());
         flowMap.reset();
         flowVisited.clear();
@@ -142,19 +151,11 @@ namespace proto
         }
     }
 
-    int CampaignWorld::UnlockedRegion() const
-    {
-        int r = 0;
-        while (r < RegionCount - 1 && mainStage[r] == 5)
-        {
-            ++r;
-        }
-        return r;
-    }
-
     int CampaignWorld::Region() const
     {
-        return instance >= 0 ? instance : RegionAt(Player().WorldPosition().x);
+        return InFinalDungeon() ? FinalRegion
+               : instance >= 0  ? instance
+                                : RegionAt(Player().WorldPosition());
     }
 
     std::wstring CampaignWorld::Location() const
@@ -162,7 +163,7 @@ namespace proto
         int r = Region();
         if (instance >= 0)
         {
-            return Regions()[r].dungeon;
+            return InFinalDungeon() ? L"흑무의 왕좌" : Regions()[r].dungeon;
         }
         return Distance(Player().WorldPosition(), TownPosition(r)) < TownSafeRadius
                    ? Regions()[r].name
@@ -178,6 +179,7 @@ namespace proto
         dialogue = text;
         choices = std::move(options);
         choiceAction = std::move(action);
+        Player().attacking = false;
         dialogOpen = true;
     }
 
@@ -203,93 +205,11 @@ namespace proto
     {
         int r = npc.region;
         const auto& d = Regions()[r];
-        if (npc.role == 0)
+        if (!npc.Alive() || TalkMain(npc))
         {
-            if (r > UnlockedRegion())
-            {
-                return;
-            }
-            if (mainStage[r] == 0)
-            {
-                mainStage[r] = 1;
-                RecordEvent(WorldEventKind::Quest, r, L"메인 의뢰 수락", d.quest, npc.Id());
-                if (r == 1 || r == 3)
-                {
-                    RecordEvent(
-                        WorldEventKind::Rumor, r, L"주민에게 소문을 들음", d.request, npc.Id());
-                }
-                Show(d.giver, d.request);
-            }
-            else if (mainStage[r] == 1)
-            {
-                Show(d.giver, d.request);
-            }
-            else if (mainStage[r] == 2)
-            {
-                auto ready = [this, r](int option)
-                {
-                    mainChoice[r] = option + 1;
-                    mainStage[r] = 3;
-                    RecordEvent(WorldEventKind::Quest,
-                                r,
-                                L"조사 결과 보고 · 던전 개방",
-                                Regions()[r].discovery);
-                    Player().hp = MaxHp();
-                    Show(Regions()[r].giver,
-                         r == 1 ? (option == 0 ? L"병자들을 공개적으로 받아들이겠습니다. 이제 "
-                                                 L"제분시설을 되찾아 모두의 몫을 마련해요."
-                                               : L"수로 옆에 별도 거처와 공급로를 준비하겠습니다. "
-                                                 L"제분시설을 되찾으면 배급을 회복할 수 있어요.")
-                         : r == 4 ? (option == 0 ? L"기록을 증거로 보존하겠습니다. 위험한 장치의 "
-                                                   L"접근은 막고 피해자의 이름을 남겨요."
-                                                 : L"작동 방법은 분리해 봉인하겠습니다. 피해자의 "
-                                                   L"이름과 범죄의 증거는 누구도 지울 수 없게요.")
-                                  : std::wstring(Regions()[r].discovery) +
-                                        L"\n이제 던전의 위협을 끝내 주세요.");
-                };
-                if (r == 1)
-                {
-                    Show(d.giver,
-                         L"곡식은 격리된 병자들에게 보냈어요. 숨긴 일의 책임을 피하지 않겠습니다. "
-                         L"앞으로의 배급은 어떻게 함께 바꾸면 좋을까요?",
-                         {L"주민으로 공개적으로 받아들인다", L"별도 거처와 공급로를 마련한다"},
-                         ready);
-                }
-                else if (r == 4)
-                {
-                    Show(d.giver,
-                         L"위험한 지식을 없앤다는 명분으로 피해자의 이름까지 태울 수는 없어요. "
-                         L"어떤 기록을 남길까요?",
-                         {L"증거와 기록을 보존한다", L"위험한 작동법만 분리한다"},
-                         ready);
-                }
-                else
-                {
-                    ready(0);
-                }
-            }
-            else if (mainStage[r] == 3)
-            {
-                Show(d.giver,
-                     std::wstring(d.dungeon) +
-                         L"의 위협을 끝내 주세요. 돌아올 등불을 지키고 있을게요.");
-            }
-            else if (mainStage[r] == 4)
-            {
-                mainStage[r] = 5;
-                GrantEquipment(ItemDatabase::Get().Reward(r, false));
-                RecordEvent(WorldEventKind::Quest, r, L"마을 문제 해결", d.conclusion, npc.Id());
-                ++hope;
-                GainXp(45 + r * 20);
-                Player().hp = MaxHp();
-                Show(d.giver, d.conclusion);
-            }
-            else
-            {
-                Show(d.giver, d.conclusion);
-            }
+            return;
         }
-        else if (npc.role == 1)
+        if (npc.role == 1)
         {
             if (sideStage[r] == 0)
             {
@@ -343,6 +263,10 @@ namespace proto
 
     void CampaignWorld::Interact(ActorId target)
     {
+        if (invasionReveal > 0)
+        {
+            return;
+        }
         if (dialogOpen)
         {
             Choose(0);
@@ -374,10 +298,15 @@ namespace proto
         if (target)
         {
             auto* selected = dynamic_cast<TownNpc*>(scene->Find(target));
-            if (selected && scene->Active(target) && Distance(p, selected->WorldPosition()) < 4.2f)
+            if (selected && selected->Alive() && scene->Active(target) &&
+                Distance(p, selected->WorldPosition()) < 4.2f)
             {
                 Talk(*selected);
             }
+            return;
+        }
+        if (InteractMain(p))
+        {
             return;
         }
         TownNpc* closest = nullptr;
@@ -385,7 +314,7 @@ namespace proto
         for (auto& npc : scene->Query<TownNpc>(overworld))
         {
             float d = Distance(p, npc.WorldPosition());
-            if (d < distance)
+            if (npc.Alive() && d < distance)
             {
                 distance = d;
                 closest = &npc;
@@ -398,14 +327,7 @@ namespace proto
         }
         int r = Region();
         const auto& d = Regions()[r];
-        if (Distance(p, CluePosition(r)) < 3.5f && mainStage[r] == 1)
-        {
-            mainStage[r] = 2;
-            RecordEvent(WorldEventKind::Quest, r, L"현장 단서 발견", d.discovery);
-            GainXp(15 + r * 5);
-            Show(d.clue, d.discovery);
-        }
-        else if (Distance(p, SidePosition(r)) < 3.5f && sideStage[r] == 1)
+        if (Distance(p, SidePosition(r)) < 3.5f && sideStage[r] == 1)
         {
             sideStage[r] = 2;
             RecordEvent(WorldEventKind::Quest, r, L"서브 의뢰 물품 발견", d.sideItem);
@@ -413,14 +335,7 @@ namespace proto
         }
         else if (Distance(p, EntrancePosition(r)) < 4)
         {
-            if (mainStage[r] < 3)
-            {
-                Show(d.dungeon, L"아직 이곳의 사정을 알지 못한다. 마을에서 이야기를 더 들어 보자.");
-            }
-            else
-            {
-                EnterDungeon(r);
-            }
+            EnterDungeon(r);
         }
     }
 
@@ -439,12 +354,16 @@ namespace proto
         {
             return L"전송석";
         }
+        if (auto action = MainInteraction(p); !action.empty())
+        {
+            return action;
+        }
         const TownNpc* closest = nullptr;
         float distance = 4.2f;
         for (const auto& npc : scene->Query<TownNpc>(overworld))
         {
             float current = Distance(p, npc.WorldPosition());
-            if (current < distance)
+            if (npc.Alive() && current < distance)
             {
                 closest = &npc;
                 distance = current;
@@ -455,68 +374,15 @@ namespace proto
             return closest->DisplayName();
         }
         int r = Region();
-        if (mainStage[r] == 1 && Distance(p, CluePosition(r)) < 3.5f)
-        {
-            return Regions()[r].clue;
-        }
         if (sideStage[r] == 1 && Distance(p, SidePosition(r)) < 3.5f)
         {
             return Regions()[r].sideItem;
         }
         if (Distance(p, EntrancePosition(r)) < 4)
         {
-            return Regions()[r].dungeon;
+            return InFinalDungeon() ? L"흑무의 왕좌" : Regions()[r].dungeon;
         }
         return L"";
-    }
-
-    V3 CampaignWorld::ObjectivePosition() const
-    {
-        int r = std::min(Region(), UnlockedRegion());
-        if (instance >= 0)
-        {
-            return bossDefeated[r] ? map->start : map->bossRoom;
-        }
-        if (mainStage[r] == 1)
-        {
-            return CluePosition(r);
-        }
-        if (mainStage[r] == 3)
-        {
-            return EntrancePosition(r);
-        }
-        if (mainStage[r] == 5 && r < RegionCount - 1)
-        {
-            return TownPosition(r + 1);
-        }
-        return TownPosition(r) + V3{-3, 0, 3};
-    }
-
-    std::wstring CampaignWorld::Objective() const
-    {
-        int r = Region();
-        const auto& d = Regions()[r];
-        if (instance >= 0)
-        {
-            return bossDefeated[r] ? L"등불로 돌아가 소식을 전하자"
-                                   : std::wstring(d.boss) + L" 토벌";
-        }
-        switch (mainStage[r])
-        {
-            case 0:
-                return std::wstring(d.giver) + L"와 대화";
-            case 1:
-                return std::wstring(d.clue) + L" 조사";
-            case 2:
-                return std::wstring(d.giver) + L"에게 발견한 사실 전달";
-            case 3:
-                return std::wstring(d.dungeon) + L"에서 위협 제거";
-            case 4:
-                return std::wstring(d.giver) + L"에게 승리 보고";
-            default:
-                return r == RegionCount - 1 ? L"열린 길, 계속되는 삶"
-                                            : std::wstring(Regions()[r + 1].name) + L"로 향하기";
-        }
     }
 
     void CampaignWorld::Configure(EnemyActor& e, int species, V3 home, int r)
@@ -524,10 +390,13 @@ namespace proto
         e.species = species;
         e.home = home;
         e.region = r;
-        e.hp = e.maxHp = e.boss ? 160.f + r * 80.f : 22.f + r * 15.f + (species % 4) * 5.f;
+        float scale = (1 + CompletedTowns() * .18f) * (InvasionActive() ? 1.65f : 1.f);
+        e.hp = e.maxHp =
+            e.boss ? 140.f + CompletedTowns() * 38.f : (24.f + (species % 4) * 5.f) * scale;
+        e.aggressive = !e.boss && (species % 4 == 0 || InvasionActive());
         e.moveSpeed = e.boss ? 1.25f + r * .08f : 1.45f + (species % 4) * .22f;
         e.attackRange = e.boss ? 8.f : species % 4 == 3 ? 5.5f : 1.3f;
-        e.attackDamage = e.boss ? 14.f + r * 4 : 6.f + r * 3;
+        e.attackDamage = e.boss ? 13.f + CompletedTowns() * 3 : 6.f * scale;
         e.attackRadius = e.boss ? 2.3f + (r % 3) * .4f : species % 4 == 3 ? 1.1f : 1.5f;
     }
 
@@ -542,8 +411,10 @@ namespace proto
                 V3 desired;
                 if (i < 12)
                 {
-                    desired = TownPosition(r) + V3{54.f + (i % 4) * 23.f, 0, (i / 4 - 1) * 10.f};
-                    desired.z += RoadZ(desired.x);
+                    const float angle = (i % 6) * Pi / 3;
+                    const float radius = 48.f + 16 * (i / 6);
+                    desired =
+                        TownPosition(r) + V3{std::cos(angle) * radius, 0, std::sin(angle) * radius};
                 }
                 else
                 {
@@ -561,7 +432,7 @@ namespace proto
                         p = desired;
                     }
                     if (!map->CanStand(p, .5f) ||
-                        Distance(p, TownPosition(r)) < TownSafeRadius + 5 ||
+                        Distance(p, TownPosition(r)) < TownSafeRadius + 2 || RegionAt(p) != r ||
                         std::any_of(occupied.begin(),
                                     occupied.end(),
                                     [&](V3 other)
@@ -582,17 +453,19 @@ namespace proto
 
     void CampaignWorld::EnterDungeon(int r)
     {
-        if (instance >= 0 || r < 0 || r >= RegionCount || mainStage[r] < 3)
+        if (instance >= 0 || r < 0 || r > FinalInstance ||
+            (r == FinalInstance && !InvasionActive()))
         {
             return;
         }
         instance = r;
         scene->Find(overworld)->active = false;
-        map = std::make_shared<FarmingMap>(overworldMap->seed, true, r);
+        map = std::make_shared<FarmingMap>(
+            overworldMap->seed, true, r == FinalInstance ? FinalRegion : r);
         if (!dungeonRoots[r])
         {
             dungeonRoots[r] = scene->Spawn<Actor>(root, "Boss instance").Id();
-            if (!bossDefeated[r])
+            if (r == FinalInstance ? !finalDefeated : !bossDefeated[r])
             {
                 auto& boss = scene->Spawn<EnemyActor>(dungeonRoots[r],
                                                       nextId++,
@@ -606,13 +479,28 @@ namespace proto
                                                       0,
                                                       true);
                 // The reconstruction area's abandoned sentinel shares the armored guard art.
-                Configure(boss, r == 6 ? 26 : 24 + RegionArt(r), map->bossRoom, r);
+                int region = r == FinalInstance ? FinalRegion : r;
+                Configure(boss,
+                          r == FinalInstance ? 29
+                          : r == 6           ? 26
+                          : r == FinalRegion ? 28
+                                             : 24 + r,
+                          map->bossRoom,
+                          region);
+                if (r == FinalInstance)
+                {
+                    boss.hp = boss.maxHp = 950;
+                    boss.attackDamage = 48;
+                    boss.attackRadius = 3.4f;
+                    boss.moveSpeed = 2.2f;
+                }
             }
         }
         scene->Find(dungeonRoots[r])->active = true;
         scene->DestroyAll<ProjectileActor>(root);
         scene->FlushDestroyed();
         Player().SetWorldPosition(map->start);
+        Player().weaponAction.active = Player().attacking = false;
         Player().invulnerable = 1;
         flow = map->Distances(map->start);
         flowMap.reset();
@@ -637,7 +525,9 @@ namespace proto
         map = overworldMap;
         scene->DestroyAll<ProjectileActor>(root);
         scene->FlushDestroyed();
-        Player().SetWorldPosition(EntrancePosition(r) + V3{0, 0, 3});
+        Player().SetWorldPosition(ResolveStand(
+            (r == FinalInstance ? FinalPortalPosition() : EntrancePosition(r)) + V3{0, 0, 3}));
+        Player().weaponAction.active = Player().attacking = false;
         flow = map->Distances(Player().WorldPosition());
         flowMap.reset();
         flowVisited.clear();
@@ -651,7 +541,10 @@ namespace proto
     void CampaignWorld::Defeat(EnemyActor& enemy)
     {
         int item = ItemDatabase::Get().Drop(
-            enemy.region, Hash(enemy.spawnIndex, kills, map->seed), enemy.boss);
+            enemy.region,
+            Hash(enemy.spawnIndex, kills, map->seed),
+            enemy.boss,
+            std::min(3, (CompletedTowns() + (InvasionActive() ? 1 : 0)) / 2));
         if (item)
         {
             scene->Spawn<LootActor>(instance >= 0 ? dungeonRoots[instance] : overworld,
@@ -678,18 +571,29 @@ namespace proto
             return;
         }
         enemy.hp = 0;
-        if (instance < 0 || bossDefeated[instance])
+        if (instance < 0 || (InFinalDungeon() ? finalDefeated : bossDefeated[instance]))
         {
             return;
         }
-        bossDefeated[instance] = true;
+        if (InFinalDungeon())
+        {
+            finalDefeated = true;
+            RefreshThreatScale();
+            Show(
+                L"새벽이 돌아왔다",
+                L"아르덴의 왕좌에서 마지막 불씨가 사그라들었다. 마을마다 흩어진 사람들은 이제 자기 "
+                L"이름을 부르며 서로를 찾는다. 네가 지켜 낸 것은 왕좌가 아니라 그 목소리들이다.");
+        }
+        else
+        {
+            bossDefeated[instance] = true;
+        }
         RecordEvent(WorldEventKind::BossDefeated,
-                    instance,
+                    Region(),
                     L"보스 토벌",
-                    Regions()[instance].boss,
+                    InFinalDungeon() ? FinalBossName : Regions()[instance].boss,
                     Player().Id(),
                     enemy.Id());
-        mainStage[instance] = 4;
         GainXp(75 + instance * 25);
         Player().weapon = std::min(20, Player().weapon + 1);
         Player().hp = MaxHp();
@@ -702,11 +606,22 @@ namespace proto
 
     void CampaignWorld::UpdateScenario(float)
     {
-        // Campaign progression is driven by conversations, discoveries and boss victories.
+        // Main stories advance through dialogue, field interactions and scripted encounters.
     }
 
     void CampaignWorld::Update(float dt, float dx, float dz, const std::function<bool(V3)>& loaded)
     {
+        if (invasionReveal > 0)
+        {
+            invasionReveal = std::max(0.f, invasionReveal - std::clamp(dt, 0.f, .05f));
+            if (invasionReveal <= 0 && invasionApparition)
+            {
+                scene->Destroy(invasionApparition);
+                scene->FlushDestroyed();
+                invasionApparition = 0;
+            }
+            return;
+        }
         if (dialogOpen || inventoryOpen)
         {
             Player().dashRequested = false;
@@ -731,15 +646,7 @@ namespace proto
         UpdateAdventurers(std::clamp(dt, 0.f, .05f));
         float oldHp = Player().hp;
         bool wasDead = Player().dead;
-        GameplayWorld::Update(dt,
-                              dx,
-                              dz,
-                              [&](V3 p)
-                              {
-                                  int gate = UnlockedRegion();
-                                  return loaded(p) && (instance >= 0 || gate == RegionCount - 1 ||
-                                                       p.x <= RidgeX(gate, p.z) - 4.f);
-                              });
+        GameplayWorld::Update(dt, dx, dz, loaded);
         if (!wasDead && Player().dead)
         {
             RecordEvent(WorldEventKind::PlayerDeath,
@@ -773,70 +680,33 @@ namespace proto
         }
         if (instance < 0)
         {
-            int unlocked = UnlockedRegion();
             auto p = Player().WorldPosition();
-            if (unlocked < RegionCount - 1 && p.x > RidgeX(unlocked, p.z) - 4.f)
-            {
-                p = GatePosition(unlocked) + V3{-6, 0, 0};
-                Player().SetWorldPosition(p);
-            }
             int r = Region();
             if (Distance(p, TownPosition(r)) < TownSafeRadius)
             {
                 DiscoverTown();
-                if (!Player().dead)
+                if (!Player().dead && !InvasionActive() && Player().invulnerable <= 0)
                 {
                     Player().hp = std::min(MaxHp(), Player().hp + dt * 10);
                 }
             }
             UpdateSettlements(std::clamp(dt, 0.f, .05f));
-            npcTimer += std::clamp(dt, 0.f, .05f);
-            if (npcTimer >= .1f)
+            UpdateResidents(std::clamp(dt, 0.f, .05f));
+        }
+        UpdateStories(std::clamp(dt, 0.f, .05f));
+    }
+
+    void CampaignWorld::RefreshThreatScale()
+    {
+        for (auto& e : scene->Query<EnemyActor>(overworld, true))
+        {
+            if (e.hp <= 0)
             {
-                CpuSample sample(performance.residentsMs);
-                const float npcStep = npcTimer;
-                npcTimer = 0;
-                std::array<std::vector<V3>, RegionCount> threats;
-                for (const auto& enemy : Enemies())
-                {
-                    if (enemy.hp > 0 && !enemy.boss)
-                    {
-                        threats[enemy.region].push_back(enemy.WorldPosition());
-                    }
-                }
-                for (const auto& a : scene->Query<Adventurer>(overworld))
-                {
-                    if (!a.Dead() && a.action == AdventurerAction::Fight)
-                    {
-                        threats[a.region].push_back(a.WorldPosition());
-                    }
-                }
-                for (auto& npc : scene->Query<TownNpc>(overworld))
-                {
-                    const V3 npcPosition = npc.WorldPosition();
-                    bool threat = false;
-                    for (V3 enemy : threats[npc.region])
-                    {
-                        if (Dot(enemy - npcPosition, enemy - npcPosition) < 49)
-                        {
-                            threat = true;
-                            break;
-                        }
-                    }
-                    npc.Tick(npcStep, elapsed, p, *map, threat);
-                }
+                continue;
             }
-            for (auto& point : scene->Query<CampaignPoint>(overworld))
-            {
-                if (point.kind == 4)
-                {
-                    point.visible = false;
-                    continue;
-                }
-                point.visible =
-                    (point.kind == 3 ? mainStage[point.region] < 5 : point.kind == 2) ||
-                    (point.kind == 0 ? mainStage[point.region] == 1 : sideStage[point.region] == 1);
-            }
+            float healthRatio = e.hp / e.maxHp;
+            Configure(e, e.species, e.home, e.region);
+            e.hp *= healthRatio;
         }
     }
 
@@ -856,6 +726,7 @@ namespace proto
         Player().dashTime = Player().dashCooldown = 0;
         Player().exhausted = Player().attacking = Player().dashRequested = false;
         Player().dead = false;
+        playerWanted = false;
         Player().deathTime = 0;
         Player().hp = MaxHp();
         Player().invulnerable = 2;

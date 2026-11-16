@@ -167,13 +167,14 @@ void Renderer::CampaignOverlay()
     draw.Text(650, 35, 350, 45, world.Location(), 28, {.94f, .86f, .67f});
     int region = world.Region();
     draw.Panel(1140, 28, 432, 126);
-    draw.Icon(3, 1157, 45, 22, {.92f, .76f, .39f});
-    draw.Text(1193, 46, 355, 32, Regions()[region].quest, 21, {.94f, .81f, .52f});
+    draw.Text(1159, 41, 26, 32, L"!", 28, {1.f, .82f, .21f}, true);
+    draw.Text(1193, 46, 355, 32, world.ObjectiveTitle(), 21, {.94f, .81f, .52f});
     draw.Text(1165, 87, 380, 52, world.Objective(), 19);
     if (world.sideStage[region] > 0 && world.sideStage[region] < 3)
     {
         draw.Panel(1180, 167, 392, 83);
-        draw.Text(1200, 181, 350, 25, Regions()[region].sideName, 18, {.51f, .75f, .82f});
+        draw.Text(1194, 176, 22, 29, L"!", 24, {.31f, .70f, 1.f}, true);
+        draw.Text(1221, 181, 336, 25, Regions()[region].sideName, 18, {.51f, .75f, .82f});
         draw.Text(1200,
                   210,
                   350,
@@ -214,7 +215,7 @@ void Renderer::CampaignOverlay()
     for (const auto& npc : scene->Query<TownNpc>())
     {
         V3 p = npc.WorldPosition();
-        if (Dot(p - player, p - player) > 22 * 22)
+        if (!npc.Alive() || Dot(p - player, p - player) > 22 * 22)
         {
             continue;
         }
@@ -224,17 +225,19 @@ void Renderer::CampaignOverlay()
              (modelBatch ? (npc.child ? 1.45f : 2.f)
                          : SpriteHeadHeight(npc.frame, npc.facing) * npc.spriteScale),
              0}));
-        bool quest = npc.role == 0 ? world.mainStage[npc.region] < 5
-                                   : npc.role == 1 && world.sideStage[npc.region] < 3;
-        bool showName = npc.Id() == focusedResident;
+        int quest = world.QuestMarker(npc);
+        bool showName = npc.Alive() && npc.Id() == focusedResident;
         float nameWidth = showName ? draw.Nameplate(screen.x, screen.y - 2, npc.DisplayName()) : 0;
         if (quest)
         {
-            draw.Icon(3,
-                      showName ? screen.x - nameWidth * .5f - 21 : screen.x - 8,
-                      screen.y - 25,
-                      16,
-                      npc.role == 1 ? V3{.4f, .75f, .85f} : V3{.95f, .77f, .39f});
+            draw.Text(showName ? screen.x - nameWidth * .5f - 33 : screen.x - 8,
+                      screen.y - 36,
+                      27,
+                      32,
+                      L"!",
+                      29,
+                      quest == 2 ? V3{.31f, .70f, 1.f} : V3{1.f, .82f, .21f},
+                      true);
         }
     }
     for (const auto& a : scene->Query<Adventurer>(world.Root()))
@@ -263,7 +266,12 @@ void Renderer::CampaignOverlay()
     if (const auto* boss = world.Boss())
     {
         draw.Panel(480, 103, 640, 66);
-        draw.Text(650, 111, 430, 29, Regions()[boss->region].boss, 20);
+        draw.Text(650,
+                  111,
+                  430,
+                  29,
+                  world.InFinalDungeon() ? FinalBossName : Regions()[boss->region].boss,
+                  20);
         draw.Fill(502, 148, 596, 6, {.23f, .15f, .18f});
         draw.Fill(502, 148, 596 * boss->hp / boss->maxHp, 6, {.72f, .29f, .30f});
     }
@@ -283,6 +291,27 @@ void Renderer::CampaignOverlay()
             goal.y = std::clamp(goal.y, 185.f, 750.f);
             draw.Icon(1, goal.x - 12, goal.y - 12, 24, {.9f, .74f, .36f});
         }
+    }
+    if (world.InvasionReveal() > 0)
+    {
+        float time = world.InvasionReveal();
+        draw.Fill(0, 0, 1600, 900, {.06f, .01f, .07f}, std::min(.48f, time * .3f));
+        draw.Panel(280, 610, 1040, 160);
+        draw.Text(325,
+                  640,
+                  950,
+                  45,
+                  time > 2.8f ? L"일곱 마을에 새벽이 오는 듯했다" : L"흑무의 왕 아르덴이 강림했다",
+                  29,
+                  {1.f, .71f, .39f});
+        draw.Text(325,
+                  699,
+                  950,
+                  46,
+                  time > 2.8f
+                      ? L"빵을 나누고 잃어버린 이름을 다시 불렀다."
+                      : L"종이 울리기도 전에 지붕에 불이 붙었다. 문턱 남쪽의 틈에서 왕이 돌아왔다.",
+                  22);
     }
     if (world.dialogOpen)
     {
@@ -401,11 +430,6 @@ bool Renderer::CampaignTest(const std::string& captures)
     }
     for (int r = 0; r < RegionCount; ++r)
     {
-        for (int prior = 0; prior < r; ++prior)
-        {
-            campaign->mainStage[prior] = 5;
-            campaign->bossDefeated[prior] = true;
-        }
         campaign->Player().SetWorldPosition(TownPosition(r) + V3{0, 0, 5});
         ++campaign->mapRevision;
         SyncCampaignScene();
@@ -430,6 +454,23 @@ bool Renderer::CampaignTest(const std::string& captures)
             ok = batchStable && ok;
             // Exercise the actual input hit regions, equip/unequip flow and scaled mouse
             // projection.
+            const float priorSpan = viewSpan;
+            Zoom(4);
+            bool zoomEnabled = viewSpan < priorSpan;
+            Zoom(-4);
+            ok &= zoomEnabled && std::abs(viewSpan - priorSpan) < .001f;
+            const V3 saved = campaign->Player().WorldPosition();
+            campaign->Player().SetWorldPosition(TownPosition(0) + V3{8, 0, -17});
+            ++campaign->mapRevision;
+            SyncCampaignScene();
+            Draw();
+            if (!captures.empty())
+            {
+                ok = Capture(captures + "-occlusion.bmp") && ok;
+            }
+            campaign->Player().SetWorldPosition(saved);
+            ++campaign->mapRevision;
+            SyncCampaignScene();
             auto before = campaign->Player().inventory;
             Command('i');
             Click(width * 705 / 1600, height * 255 / 900);
@@ -469,7 +510,7 @@ bool Renderer::CampaignTest(const std::string& captures)
         {
             for (auto sample :
                  {std::pair<const char*, V3>{"wilderness", TownPosition(0) + V3{0, 0, 100}},
-                  {"pass", GatePosition(0) + V3{-8, 0, 0}}})
+                  {"pass", (TownPosition(0) + TownPosition(3)) * .5f}})
             {
                 campaign->Player().SetWorldPosition(sample.second);
                 ++campaign->mapRevision;
@@ -482,7 +523,6 @@ bool Renderer::CampaignTest(const std::string& captures)
                 }
             }
         }
-        campaign->mainStage[r] = 3;
         campaign->EnterDungeon(r);
         SyncCampaignScene();
         Draw();
@@ -536,7 +576,62 @@ bool Renderer::CampaignTest(const std::string& captures)
     std::cout << "WAYSTONE INPUT " << (stoneUi ? "PASS" : "FAIL")
               << ": seven destination buttons, actual click, safe arrival and scene streaming\n";
     ok = stoneUi && ok;
+    campaign->mainStage.fill(5);
+    campaign->Player().SetWorldPosition(TownPosition(0) + V3{0, 0, 5});
+    ++campaign->mapRevision;
+    campaign->Update(.05f,
+                     0,
+                     0,
+                     [](V3)
+                     {
+                         return true;
+                     });
+    SyncCampaignScene();
+    Draw();
+    ok = ok && campaign->InvasionReveal() > 0 && glGetError() == GL_NO_ERROR;
+    if (!captures.empty())
+    {
+        ok = Capture(captures + "-calm.bmp") && ok;
+    }
+    for (int tick = 0; tick < 53; ++tick)
+    {
+        campaign->Update(.05f,
+                         0,
+                         0,
+                         [](V3)
+                         {
+                             return true;
+                         });
+    }
+    Draw();
+    ok = ok && campaign->InvasionLighting() && glGetError() == GL_NO_ERROR;
+    if (!captures.empty())
+    {
+        ok = Capture(captures + "-invasion.bmp") && ok;
+    }
+    for (int tick = 0; tick < 52; ++tick)
+    {
+        campaign->Update(.05f,
+                         0,
+                         0,
+                         [](V3)
+                         {
+                             return true;
+                         });
+    }
+    campaign->Player().SetWorldPosition(FinalPortalPosition());
+    campaign->Interact();
+    SyncCampaignScene();
+    Draw();
+    ok = ok && campaign->InFinalDungeon() && glGetError() == GL_NO_ERROR;
+    if (!captures.empty())
+    {
+        ok = Capture(captures + "-final-boss.bmp") && ok;
+    }
+    campaign->LeaveDungeon();
+    SyncCampaignScene();
     std::cout << "CAMPAIGN RENDER " << (ok ? "PASS" : "FAIL")
-              << ": seven villages, Korean sprite UI, dialogue, seven boss instances, GL state\n";
+              << ": seven villages, Korean sprite UI, dialogue, optional boss instances, final "
+                 "portal, invasion lighting and GL state\n";
     return ok;
 }

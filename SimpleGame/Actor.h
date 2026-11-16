@@ -96,7 +96,8 @@ namespace proto
         // Non-owning slice of an immutable cached GPU mesh. Renderer owns its lifetime.
         uint32_t buffer;
         size_t first, count;
-        V3 meshOrigin;
+        V3 meshOrigin, minimum, maximum;
+        bool canOcclude = false;
     };
 
     class GeometryActor : public Actor

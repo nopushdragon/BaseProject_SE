@@ -50,6 +50,7 @@ namespace proto
                     for (V3 landmark : {CluePosition(region),
                                         SidePosition(region),
                                         WaystonePosition(region),
+                                        FinalPortalPosition(),
                                         EntrancePosition(region),
                                         TownPosition(region) + V3{0, 0, -5},
                                         TownPosition(region) + V3{0, 0, -10}})

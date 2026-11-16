@@ -167,6 +167,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="WindowHost.h" />
+    <ClInclude Include="LocalCombatGrid.h" />
     <ClInclude Include="LowPoly.h" />
     <ClInclude Include="LowPolyRender.h" />
     <ClInclude Include="Actor.h" />
@@ -231,6 +232,8 @@
     <ClCompile Include="BehaviorTree.cpp" />
     <ClCompile Include="CampaignWorld.cpp" /><ClCompile Include="WorldEvents.cpp" />
     <ClCompile Include="CampaignSave.cpp" />
+    <ClCompile Include="CampaignStory.cpp" />
+    <ClCompile Include="ResidentCombat.cpp" />
     <ClCompile Include="CampaignTests.cpp" />
     <ClCompile Include="CampaignRenderer.cpp" />
     <ClCompile Include="SpriteUI.cpp" />

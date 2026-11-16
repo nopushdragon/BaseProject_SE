@@ -134,7 +134,7 @@ namespace proto
             }
         }
         BindResidents();
-        visited[0] = true;
+
         std::cout << "[SETTLEMENT] villages=" << RegionCount << " residents=" << residents.size()
                   << " households=" << households.size() << " homes_per_village=" << HomesPerTown
                   << " migration_interval_s=30 household_cooldown_s=300\n";
@@ -233,7 +233,7 @@ namespace proto
                 npc.SetWorldPosition(npc.workplace);
                 npc.behavior = BehaviorTree{true};
             }
-            npc.Tick(0, elapsed, Player().WorldPosition(), *overworldMap, false);
+            npc.Tick(0, elapsed, Player().WorldPosition(), *overworldMap, {}, false);
         }
     }
 
@@ -242,7 +242,7 @@ namespace proto
         const auto* candidate = FindHousehold(id);
         if (!candidate || candidate->kind == HouseholdKind::Core || destination < 0 ||
             destination >= RegionCount || destination == candidate->region ||
-            destination > UnlockedRegion() || candidate->region > UnlockedRegion() ||
+
             settlementTime - candidate->lastMove < 300)
         {
             return false;
@@ -367,7 +367,7 @@ namespace proto
             int best = h.region;
             float bestScore =
                 score(best) + 2.5f; // Moving must outweigh staying in an established home.
-            for (int r = 0; r <= UnlockedRegion(); ++r)
+            for (int r = 0; r < RegionCount; ++r)
             {
                 float value = score(r);
                 if (r != h.region && value > bestScore)

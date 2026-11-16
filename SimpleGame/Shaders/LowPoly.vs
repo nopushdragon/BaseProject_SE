@@ -14,6 +14,8 @@ out vec3 v_Color;
 out vec2 v_UV;
 out float v_Material;
 out vec4 v_Shadow;
+out vec2 v_LocalUV;
+flat out float v_Opacity;
 
 mat4 bone(int base, int joint)
 {
@@ -24,6 +26,7 @@ mat4 bone(int base, int joint)
 void main()
 {
     v_Position=vec3(0); v_Normal=vec3(0,1,0); v_Color=vec3(0);
+    v_LocalUV=vec2(0); v_Opacity=abs(a_Color.w);
     v_UV=vec2(0); v_Material=a_Mesh.z < -1.5 ? 13 : 12; v_Shadow=vec4(0);
     gl_Position=vec4(2,2,2,1);
     if(gl_VertexID>=int(a_Mesh.y)) { return; }
@@ -34,7 +37,7 @@ void main()
     vec4 weights=texelFetch(u_Vertices,p+3);
     ivec4 joints=ivec4(texelFetch(u_Vertices,p+4));
     mat4 skin=mat4(1);
-    if(a_Color.w>.5)
+    if(a_Color.w>0.)
     {
         skin=mat4(0);
         for(int i=0;i<4;i++)

@@ -20,14 +20,14 @@ namespace proto
         temporary += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
         std::ofstream out(temporary);
         out << std::setprecision(17);
-        out << "LAST_LANTERN_CAMPAIGN 4 " << overworldMap->seed << '\n';
+        out << "LAST_LANTERN_CAMPAIGN 5 " << overworldMap->seed << '\n';
         // Resume in the last safe village, never inside a missing or already-cleared instance.
         out << Player().level << ' ' << Player().xp << ' ' << Player().weapon << ' ' << checkpoint
             << ' ' << hope << '\n';
         for (int r = 0; r < RegionCount; ++r)
         {
             out << mainStage[r] << ' ' << sideStage[r] << ' ' << sideChoice[r] << ' '
-                << bossDefeated[r] << ' ' << mainChoice[r] << '\n';
+                << bossDefeated[r] << ' ' << mainChoice[r] << ' ' << storyEvidence[r] << '\n';
         }
         for (int id : Player().inventory.bag)
         {
@@ -77,7 +77,7 @@ namespace proto
             out << identity.id << ' ' << identity.origin << ' ' << identity.ordinal << ' '
                 << identity.household << ' ' << identity.family << ' ' << identity.member << '\n';
         }
-        out << "END\n";
+        out << "FINALE " << invasion << ' ' << finalDefeated << ' ' << playerWanted << "\nEND\n";
         out.close();
         bool saved = bool(out) &&
                      MoveFileExW(temporary.c_str(), savePath.c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -98,9 +98,9 @@ namespace proto
         std::string magic;
         int version, level, xp, weapon, town, savedHope;
         uint32_t seed;
-        std::array<int, RegionCount> main{}, side{}, choice{}, boss{}, mainDecision{};
+        std::array<int, RegionCount> main{}, side{}, choice{}, boss{}, mainDecision{}, evidence{};
         if (!(in >> magic >> version >> seed >> level >> xp >> weapon >> town >> savedHope) ||
-            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 4) ||
+            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 5) ||
             seed != overworldMap->seed)
         {
             return false;
@@ -117,8 +117,14 @@ namespace proto
             {
                 return false;
             }
+            if (version >= 5 && (!(in >> evidence[r]) || evidence[r] < 0 || evidence[r] > 3))
+            {
+                return false;
+            }
             if (main[r] < 0 || main[r] > 5 || side[r] < 0 || side[r] > 3 || choice[r] < 0 ||
-                choice[r] > 2 || boss[r] != (main[r] >= 4) || (side[r] == 3) != (choice[r] > 0))
+                choice[r] > 2 || boss[r] < 0 || boss[r] > 1 ||
+                (version < 5 && boss[r] != (main[r] >= 4)) || (version >= 5 && main[r] == 4) ||
+                (side[r] == 3) != (choice[r] > 0))
             {
                 return false;
             }
@@ -126,7 +132,7 @@ namespace proto
             {
                 return false;
             }
-            if (r > 0 && main[r] > 0 && main[r - 1] != 5)
+            if (version < 5 && r > 0 && main[r] > 0 && main[r - 1] != 5)
             {
                 return false;
             }
@@ -136,7 +142,7 @@ namespace proto
         {
             ++unlocked;
         }
-        if (town > unlocked)
+        if (version < 5 && town > unlocked)
         {
             return false;
         }
@@ -194,7 +200,8 @@ namespace proto
         double clock = 0;
         std::vector<Household> savedHouseholds;
         std::vector<ResidentIdentity> savedResidents;
-        if (version == 4)
+        int savedInvasion = 0, savedVictory = 0, wanted = 0;
+        if (version >= 4)
         {
             int regions, homes, people;
             std::string tag;
@@ -208,13 +215,14 @@ namespace proto
             for (int r = 0; r < RegionCount; ++r)
             {
                 int value;
-                if (!(in >> value) || value < 0 || value > 1 || (value && r > unlocked))
+                if (!(in >> value) || value < 0 || value > 1 ||
+                    (version < 5 && value && r > unlocked))
                 {
                     return false;
                 }
                 savedVisited[r] = value != 0;
             }
-            if (!savedVisited[0] || !savedVisited[town])
+            if (version < 5 && (!savedVisited[0] || !savedVisited[town]))
             {
                 return false;
             }
@@ -257,7 +265,7 @@ namespace proto
                          (h.region != n / InitialHouseholdsPerTown ||
                           h.building != n % InitialHouseholdsPerTown ||
                           count != int(original.members.size()))) ||
-                        (h.moves && h.region > unlocked))
+                        (version < 5 && h.moves && h.region > unlocked))
                     {
                         return false;
                     }
@@ -313,6 +321,14 @@ namespace proto
                 }
                 savedResidents.push_back(identity);
             }
+            if (version >= 5 &&
+                (!(in >> tag >> savedInvasion >> savedVictory >> wanted) || tag != "FINALE" ||
+                 savedInvasion < 0 || savedInvasion > 1 || savedVictory < 0 ||
+                 savedVictory > savedInvasion || wanted < 0 || wanted > 1 ||
+                 (savedInvasion && std::count(main.begin(), main.end(), 5) != RegionCount)))
+            {
+                return false;
+            }
             if (!(in >> tag) || tag != "END")
             {
                 return false;
@@ -353,6 +369,20 @@ namespace proto
         {
             return false;
         }
+        if (version < 5)
+        {
+            // Older versions registered stones on arrival, before a physical interaction.
+            savedVisited.fill(false);
+            // Retain completed stories, equipment and households. Unfinished chapters resume
+            // at its new witness rather than inheriting an obsolete dungeon requirement.
+            for (int& stage : main)
+            {
+                if (stage > 0 && stage < 5)
+                {
+                    stage = 1;
+                }
+            }
+        }
         // No live state is changed until the complete story, inventory and residence graph
         // validates.
         households = std::move(savedHouseholds);
@@ -367,6 +397,12 @@ namespace proto
         rewardMailbox = savedMailbox;
         Player().inventory = savedInventory;
         mainStage = main;
+        trackedQuest = -1;
+        storyEvidence = evidence;
+        invasion = savedInvasion != 0;
+        finalDefeated = savedVictory != 0;
+        invasionReveal = 0;
+        playerWanted = wanted != 0;
         mainChoice = mainDecision;
         sideStage = side;
         sideChoice = choice;

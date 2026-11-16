@@ -79,7 +79,7 @@ namespace proto
 
         V3 GroundWeights(V3 p)
         {
-            float village = VillageBlend(p, RegionAt(p.x));
+            float village = VillageBlend(p, RegionAt(p));
             float path = std::clamp((4.4f - TrailDistance(p)) / 3.f, 0.f, 1.f);
             float grass = std::clamp(
                 .7f - village * .55f + .2f * std::sin(p.x * .19f) * std::cos(p.z * .17f), 0.f, 1.f);

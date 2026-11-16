@@ -76,6 +76,7 @@ bool WindowHost::Initialize(int width, int height, const char* title, bool hidde
     glfwSetKeyCallback(window, Key);
     glfwSetMouseButtonCallback(window, Mouse);
     glfwSetCursorPosCallback(window, Cursor);
+    glfwSetScrollCallback(window, Scroll);
     glfwSetFramebufferSizeCallback(window, Framebuffer);
     glfwSetWindowFocusCallback(window, Focus);
     glfwSetWindowIconifyCallback(window, Iconify);
@@ -310,6 +311,14 @@ void WindowHost::Mouse(GLFWwindow* window, int button, int action, int)
 void WindowHost::Cursor(GLFWwindow* window, double x, double y)
 {
     Host(window).Pointer(x, y);
+}
+
+void WindowHost::Scroll(GLFWwindow* window, double, double vertical)
+{
+    if (auto* renderer = Host(window).renderer)
+    {
+        renderer->Zoom(vertical);
+    }
 }
 
 void WindowHost::Framebuffer(GLFWwindow* window, int width, int height)

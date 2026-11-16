@@ -74,11 +74,14 @@ namespace proto
 
     std::wstring CampaignWorld::SettlementSituation(int r) const
     {
+        if (InvasionActive())
+        {
+            return L"흑무 침공 · 화재와 주민 대피";
+        }
         if (mainStage[r] == 5)
         {
-            return L"회복 중 · 마을 문제 해결, 다음 길 개방";
+            return L"회복 중 · 마을의 의뢰 완료";
         }
-        return bossDefeated[r] ? L"위협 제거 · 주민에게 승리 보고 대기"
-                               : L"불안 · 마을의 문제와 던전 위협이 남아 있음";
+        return L"불안 · 마을의 문제가 아직 풀리지 않음";
     }
 } // namespace proto

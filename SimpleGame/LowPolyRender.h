@@ -20,10 +20,23 @@ namespace proto
                  V3 color,
                  const AnimationClip* clip,
                  float time,
-                 int mask = -1);
+                 int mask = -1,
+                 float opacity = 1.f);
         int BodyMask(int body, int upper, int lower);
         uint64_t Upload();
-        uint64_t Draw(GLuint program);
+        enum class Part
+        {
+            All,
+            Opaque,
+            Translucent
+        };
+        uint64_t Draw(GLuint program, Part part = Part::All);
+
+        bool HasTranslucent() const
+        {
+            return hasTranslucent;
+        }
+
         size_t InstanceCount() const;
 
     private:
@@ -38,15 +51,16 @@ namespace proto
 
         struct Bucket
         {
-            GLuint vao = 0, buffer = 0;
+            GLuint vao = 0, fadeVao = 0, buffer = 0;
             size_t capacity = 0;
-            std::vector<Instance> instances;
+            std::vector<Instance> instances, translucent;
         };
 
         std::array<Bucket, 11> buckets;
         GLuint buffers[3]{}, textures[3]{};
         std::map<std::array<int, 3>, int> masks;
         std::vector<float> maskData;
-        bool masksDirty = false;
+        bool masksDirty = false, hasTranslucent = false;
+        static void BindInstanceAttributes(GLuint vao, GLuint buffer, size_t offset);
     };
 } // namespace proto

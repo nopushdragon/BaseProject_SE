@@ -16,8 +16,25 @@ bool Renderer::GatherModel(const GeometryActor& actor)
     if (const auto* object = dynamic_cast<const ModelActor*>(&actor))
     {
         const auto* clip = library.EnvironmentClip(object->model);
+        auto transform = object->WorldMatrix();
+        const auto* model = library.Model(object->model);
+        float opacity =
+            model && OccludesPlayer(transform, model->minimum, model->maximum) ? .38f : 1.f;
         modelBatch->Add(
-            object->model, object->WorldMatrix(), tint, clip, clock + object->Id() * .73f, -2);
+            object->model, transform, tint, clip, clock + object->Id() * .73f, -2, opacity);
+        return true;
+    }
+    else if (const auto* point = dynamic_cast<const CampaignPoint*>(&actor);
+             point && point->kind == 10)
+    {
+        auto* campaign = Campaign();
+        if (campaign && campaign->InvasionLighting() && campaign->InvasionReveal() > 0)
+        {
+            const auto* clip = library.Clip("MON_29_idle");
+            M4 pose = point->WorldMatrix();
+            pose.v[0] = pose.v[5] = pose.v[10] = 1.45f;
+            modelBatch->Add(20029, pose, {1.6f, .55f, 1.9f}, clip, clock, -1, .64f);
+        }
         return true;
     }
     else if (const auto* p = dynamic_cast<const PlayerActor*>(&actor))
@@ -69,6 +86,22 @@ bool Renderer::GatherModel(const GeometryActor& actor)
         scale = npc->child ? .72f : 1.f;
         clipName = npc->moving ? "HUM_walk" : "HUM_idle";
         time = clock + npc->identity * .37f;
+        if (npc->defenseGear.equipped[0])
+        {
+            weapon = EquippedWeapon(npc->defenseGear).model;
+        }
+        attack = &npc->defense;
+        if (!npc->Alive())
+        {
+            clipName = "HUM_death";
+            time = 14 - npc->downTime;
+            attack = nullptr;
+        }
+        else if (npc->hurtTime > 0)
+        {
+            clipName = "HUM_hit";
+            time = .22f - npc->hurtTime;
+        }
     }
     else if (const auto* a = dynamic_cast<const Adventurer*>(&actor))
     {

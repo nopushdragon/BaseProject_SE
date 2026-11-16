@@ -537,6 +537,17 @@ void Renderer::Shutdown()
     worldProgram = shadowProgram = postProgram = atlas = shadowFbo = shadowDepth = emptyVao = 0;
 }
 
+void Renderer::Zoom(double steps)
+{
+    auto* campaign = Campaign();
+    if (!std::isfinite(steps) || (campaign && (campaign->dialogOpen || campaign->inventoryOpen)))
+    {
+        return;
+    }
+    viewSpan =
+        std::clamp(viewSpan * std::pow(.92f, float(std::clamp(steps, -12.0, 12.0))), 8.f, 25.f);
+}
+
 void Renderer::Resize(int w, int h)
 {
     if (!initialized || w <= 0 || h <= 0)
@@ -864,6 +875,11 @@ void Renderer::Command(unsigned char key)
 {
     if (auto* campaign = Campaign())
     {
+        if (key == '\t' && !campaign->dialogOpen && !campaign->inventoryOpen)
+        {
+            campaign->CycleTrackedQuest();
+            return;
+        }
         if (key == 'i')
         {
             campaign->inventoryOpen = !campaign->inventoryOpen;
@@ -1050,6 +1066,11 @@ void Renderer::Actors()
         {
             continue;
         }
+        const auto* point = dynamic_cast<const CampaignPoint*>(&actor);
+        if (point && point->kind == 9 && Campaign() && !Campaign()->InvasionLighting())
+        {
+            continue;
+        }
         bool modeled = modelBatch && GatherModel(actor);
         size_t first = frameInstances.size();
         actor.Gather(frameInstances, frame);
@@ -1076,6 +1097,119 @@ void Renderer::Actors()
 void Renderer::UniformMatrix(GLuint p, const char* name, const M4& m)
 {
     glUniformMatrix4fv(glGetUniformLocation(p, name), 1, GL_FALSE, m.v);
+}
+
+bool Renderer::OccludesPlayer(const M4& transform, V3 low, V3 high) const
+{
+    if (!game || high.y - low.y < .5f)
+    {
+        return false;
+    }
+    V3 pivot = TransformPoint(transform, (low + high) * .5f);
+    V3 delta = pivot - player;
+    if (Dot(delta, delta) > 24.f * 24.f)
+    {
+        return false;
+    }
+    M4 inverse = InverseAffine(transform);
+    V3 axis = TransformPoint(inverse, {0, 25, 31}) - TransformPoint(inverse, {});
+    for (float y : {.45f, 1.25f, 1.9f})
+    {
+        V3 eye = player + V3{0, y, 0};
+        V3 origin = TransformPoint(inverse, eye);
+        float start = .01f, end = .55f;
+        auto meets = [&](float p, float d, float a, float b)
+        {
+            if (std::abs(d) < .00001f)
+            {
+                return p >= a && p <= b;
+            }
+            float from = (a - p) / d, to = (b - p) / d;
+            start = std::max(start, std::min(from, to));
+            end = std::min(end, std::max(from, to));
+            return start <= end;
+        };
+        if (meets(origin.x, axis.x, low.x, high.x) && meets(origin.y, axis.y, low.y, high.y) &&
+            meets(origin.z, axis.z, low.z, high.z))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void Renderer::CollectOcclusionRanges(GLuint program)
+{
+    // Ranges mirror the order in PrepareStaticBatch. The same pooled vertices are retained.
+    std::array<GLint, MaxOccluders * 2> ranges{};
+    fadeCount = 0;
+    for (const auto& dependency : staticDependencies)
+    {
+        if (size_t(fadeCount) == MaxOccluders)
+        {
+            break;
+        }
+        const auto& mesh = *dependency.actor;
+        if (!dependency.visible || !mesh.canOcclude ||
+            !OccludesPlayer(mesh.WorldMatrix(), mesh.minimum, mesh.maximum))
+        {
+            continue;
+        }
+        size_t offset = staticGroups.at(mesh.buffer).first + dependency.batchOffset;
+        ranges[fadeCount * 2] = GLint(offset);
+        ranges[fadeCount * 2 + 1] = GLint(offset + mesh.count);
+        fadeStarts[fadeCount] = GLint(offset);
+        fadeCounts[fadeCount] = GLsizei(mesh.count);
+        ++fadeCount;
+    }
+    IntUniform(program, "u_FadeCount", fadeCount);
+    if (fadeCount)
+    {
+        glUniform2iv(glGetUniformLocation(program, "u_FadeRanges[0]"), fadeCount, ranges.data());
+    }
+}
+
+void Renderer::DrawTranslucentWorld()
+{
+    bool models = modelBatch && modelBatch->HasTranslucent();
+    if (!fadeCount && !models)
+    {
+        return;
+    }
+    auto submit = [&](int pass)
+    {
+        if (fadeCount)
+        {
+            glUseProgram(worldProgram);
+            IntUniform(worldProgram, "u_FadePass", pass);
+            glBindVertexArray(staticBatch.vao);
+            glMultiDrawArrays(GL_TRIANGLES, fadeStarts.data(), fadeCounts.data(), fadeCount);
+            ++drawCalls;
+            IntUniform(worldProgram, "u_FadePass", 0);
+        }
+        if (models)
+        {
+            glUseProgram(modelProgram);
+            IntUniform(modelProgram, "u_FadePass", pass);
+            auto calls = modelBatch->Draw(modelProgram, LowPolyBatch::Part::Translucent);
+            drawCalls += calls;
+            modelCalls += calls;
+            IntUniform(modelProgram, "u_FadePass", 0);
+        }
+    };
+
+    // Resolve the front surface first. Each pixel blends once even through a multi-sided roof.
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    submit(2);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_FALSE);
+    glDepthFunc(GL_EQUAL);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    submit(1);
+    glDisable(GL_BLEND);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
 }
 
 void Renderer::DrawMeshes(GLuint program)
@@ -1183,11 +1317,17 @@ void Renderer::Draw()
     IntUniform(worldProgram, "u_Atlas", 0);
     IntUniform(worldProgram, "u_GroundAtlas", 2);
     IntUniform(worldProgram, "u_HouseAtlas", 3);
-    glUniform1f(glGetUniformLocation(worldProgram, "u_RegionSpacing"), RegionSpacing);
-    glUniform1f(glGetUniformLocation(worldProgram, "u_WorldHalfWidth"), WorldHalfWidth);
+    std::array<float, RegionCount * 2> centers{};
+    for (int r = 0; r < RegionCount; ++r)
+    {
+        V3 center = TownPosition(r);
+        centers[r * 2] = center.x;
+        centers[r * 2 + 1] = center.z;
+    }
+    glUniform2fv(
+        glGetUniformLocation(worldProgram, "u_TownCenters[0]"), RegionCount, centers.data());
+    CollectOcclusionRanges(worldProgram);
     IntUniform(worldProgram, "u_ShadowMap", 1);
-    IntUniform(worldProgram, "u_Level", game != nullptr);
-    glUniform3f(glGetUniformLocation(worldProgram, "u_Player"), player.x, player.y, player.z);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, shadowDepth);
     DrawMeshes(worldProgram);
@@ -1201,12 +1341,11 @@ void Renderer::Draw()
         IntUniform(modelProgram, "u_Atlas", 0);
         IntUniform(modelProgram, "u_HouseAtlas", 3);
         IntUniform(modelProgram, "u_GroundAtlas", 2);
-        IntUniform(modelProgram, "u_Level", 1);
-        glUniform3f(glGetUniformLocation(modelProgram, "u_Player"), player.x, player.y, player.z);
-        const auto calls = modelBatch->Draw(modelProgram);
+        const auto calls = modelBatch->Draw(modelProgram, LowPolyBatch::Part::Opaque);
         drawCalls += calls;
         modelCalls += calls;
     }
+    DrawTranslucentWorld();
     worldCalls = drawCalls - shadowCalls;
     glDisable(GL_DEPTH_TEST);
     glBindVertexArray(emptyVao);
@@ -1271,7 +1410,9 @@ void Renderer::Draw()
     IntUniform(postProgram, "u_Bloom", 2);
     IntUniform(postProgram, "u_BloomOn", bloom);
     IntUniform(postProgram, "u_Vignette", vignette);
+    bool invasion = Campaign() && Campaign()->InvasionLighting();
     glUniform1f(glGetUniformLocation(postProgram, "u_Exposure"), exposure);
+    IntUniform(postProgram, "u_Invasion", invasion);
     V3 focus = player + V3{0, 1, 0};
     float focusX = vp.v[0] * focus.x + vp.v[4] * focus.y + vp.v[8] * focus.z + vp.v[12];
     float focusY = vp.v[1] * focus.x + vp.v[5] * focus.y + vp.v[9] * focus.z + vp.v[13];
@@ -2200,6 +2341,20 @@ void Renderer::AttachChunkActors(Mesh& mesh, const ChunkData& data, std::pair<in
             scene->Spawn<MeshActor>(mesh.actor, object.name, mesh.vao, object.first, object.count);
         actor.position = object.origin;
         actor.meshOrigin = object.origin;
+        if (game && object.count > 0)
+        {
+            auto low = data.vertices[object.first].p;
+            auto high = low;
+            for (size_t i = object.first; i < object.first + object.count; ++i)
+            {
+                V3 p = data.vertices[i].p;
+                low = {std::min(low.x, p.x), std::min(low.y, p.y), std::min(low.z, p.z)};
+                high = {std::max(high.x, p.x), std::max(high.y, p.y), std::max(high.z, p.z)};
+            }
+            actor.minimum = low - object.origin;
+            actor.maximum = high - object.origin;
+            actor.canOcclude = high.y - low.y > .85f;
+        }
     }
 }
 

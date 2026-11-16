@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "CampaignWorld.h"
+#include "LocalCombatGrid.h"
 #include <chrono>
 #include <iostream>
 
@@ -81,8 +82,17 @@ namespace proto
             a->moving = false;
             a->action = AdventurerAction::Dead;
             a->target = 0;
+            if (source == Player().Id() && a->persona != 3 && !a->wanted)
+            {
+                playerWanted = true;
+            }
             bool killedByPerson =
                 source == Player().Id() || dynamic_cast<Adventurer*>(scene->Find(source));
+            if (auto* killer = dynamic_cast<Adventurer*>(scene->Find(source));
+                killer && killer->persona != 5)
+            {
+                killer->wanted = true;
+            }
             RecordEvent(killedByPerson ? WorldEventKind::Murder : WorldEventKind::AdventurerDeath,
                         a->region,
                         killedByPerson ? L"모험가 살해" : L"모험가 전사",
@@ -112,7 +122,7 @@ namespace proto
         enemy.hp = 0;
         RecordEvent(WorldEventKind::MonsterDefeated,
                     enemy.region,
-                    L"모험가의 몬스터 사냥",
+                    L"세계의 몬스터 토벌",
                     MonsterName(enemy.species),
                     source,
                     enemy.Id());
@@ -139,7 +149,7 @@ namespace proto
                 RecordEvent(WorldEventKind::Murder,
                             Region(),
                             L"등불지기 살해",
-                            L"자율 모험가의 공격으로 사망",
+                            L"다른 모험가의 공격으로 사망",
                             source,
                             Player().Id());
             }
@@ -188,6 +198,15 @@ namespace proto
                 insert(a.Id(), a.WorldPosition(), true);
             }
         }
+        static thread_local LocalCombatGrid residentsGrid;
+        residentsGrid.Clear();
+        for (auto& npc : scene->Query<TownNpc>(overworld))
+        {
+            if (npc.Alive())
+            {
+                residentsGrid.Insert(npc);
+            }
+        }
         uint64_t candidates = 0;
         for (auto& a : adventurers)
         {
@@ -217,9 +236,10 @@ namespace proto
                 auto* other = scene->Find(id);
                 auto* person = dynamic_cast<Adventurer*>(other);
                 bool retaliate = id == a.aggressor;
-                bool hostile = ai ? (a.persona == 3 || retaliate ||
-                                     (a.persona == 5 && person && person->persona == 3))
-                                  : (a.persona != 1 || retaliate);
+                bool hostile =
+                    ai ? (a.persona == 3 || retaliate ||
+                          (a.persona == 5 && person && (person->persona == 3 || person->wanted)))
+                       : (a.persona != 1 || retaliate);
                 float distance = Dot(p - old, p - old);
                 if (hostile && distance < best && map->LineOfSight(old, p, .36f))
                 {
@@ -242,6 +262,22 @@ namespace proto
             if (!Player().dead && (a.persona == 3 || a.aggressor == Player().Id()))
             {
                 consider(Player().Id(), Player().WorldPosition(), true);
+            }
+            if (a.persona == 3)
+            {
+                residentsGrid.Near(old,
+                                   14.f,
+                                   [&](Actor& actor, V3 p)
+                                   {
+                                       auto delta = p - old;
+                                       float distance = Dot(delta, delta);
+                                       if (distance < best && map->LineOfSight(old, p, .36f))
+                                       {
+                                           best = distance;
+                                           target = actor.Id();
+                                           targetPosition = p;
+                                       }
+                                   });
             }
             a.target = target;
             if (target)
@@ -301,7 +337,7 @@ namespace proto
             bool move = a.action == AdventurerAction::Wander ||
                         a.action == AdventurerAction::Flee ||
                         (target && best > std::pow(EquippedWeapon(a.inventory).reach * .8f, 2.f));
-            if (move)
+            if (move && !a.weaponAction.active)
             {
                 V3 delta = a.destination - old;
                 float speed = a.action == AdventurerAction::Flee && a.stamina > 5 ? 5.5f : 2.7f;

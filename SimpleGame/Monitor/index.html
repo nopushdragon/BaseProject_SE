@@ -527,6 +527,7 @@
             <option value="birth">탄생</option>
             <option value="migration">가구 이사</option>
             <option value="waystone">전송석</option>
+            <option value="invasion">흑무 강림</option>
           </select>
         </div>
       </div>
@@ -645,10 +646,10 @@
       };
       const stages = [
         "의뢰 전",
-        "현장 조사",
-        "발견 보고",
-        "보스 토벌",
-        "승리 보고",
+        "증언 수집",
+        "현장 목표",
+        "결과 보고",
+        "이전 진행",
         "완료",
       ];
       const sides = ["의뢰 전", "물품 수색", "선택 / 전달", "완료"];
@@ -671,6 +672,7 @@
         adventurer_death: "모험가 전사",
         migration: "가구 이사",
         waystone: "전송석",
+        invasion: "흑무 강림",
         monster_defeated: "일반 몬스터 토벌",
         boss_defeated: "보스 토벌",
         player_death: "사망",
@@ -700,6 +702,14 @@
           "viewBox",
           `${-w - 20} ${-dep - 31} ${w * 2 + 40} ${dep * 2 + 62}`,
         );
+        for (const [from, to] of d.world.roads) {
+          const a = d.regions[from].position;
+          const b = d.regions[to].position;
+          nodes.push(svg("line", {
+            x1: a.x, y1: a.z, x2: b.x, y2: b.z,
+            stroke: "#b19a6f", "stroke-width": 3, opacity: ".65",
+          }));
+        }
         for (const r of d.regions) {
           nodes.push(
             svg("ellipse", {
@@ -711,19 +721,9 @@
               opacity: r.unlocked ? ".8" : ".4",
             }),
           );
-          if (r.gate)
-            nodes.push(
-              svg("path", {
-                d: `M ${r.gate.x} ${-dep} V ${r.gate.z - 7} M ${r.gate.x} ${r.gate.z + 7} V ${dep}`,
-                stroke: "#587071",
-                "stroke-width": 2,
-                "stroke-dasharray": "4 5",
-                fill: "none",
-              }),
-            );
           const t = svg("text", {
             x: r.position.x,
-            y: -dep - 10,
+            y: r.position.z - 49,
             fill: r.unlocked ? "#e7efeb" : "#9cafa9",
             "text-anchor": "middle",
             "font-size": 17,
@@ -731,25 +731,6 @@
           t.textContent = r.name;
           nodes.push(t);
         }
-        let path = "";
-        for (let x = -w; x <= w; x += 4) {
-          let z =
-            18 *
-            Math.sin(
-              ((x + d.world.regionSpacing * 2.5) * Math.PI) /
-                d.world.regionSpacing,
-            );
-          path += `${x === -w ? "M" : "L"}${x} ${z} `;
-        }
-        nodes.push(
-          svg("path", {
-            d: path,
-            fill: "none",
-            stroke: "#b19a6f",
-            "stroke-width": 2,
-            opacity: ".5",
-          }),
-        );
         for (const e of d.enemies) {
           if (e.boss) continue;
           nodes.push(
@@ -885,7 +866,7 @@
         $("drawCalls").textContent =
           `glDraw ${d.performance.drawCalls}회 / 프레임`;
         $("worldSize").textContent =
-          `${d.world.width.toLocaleString()} × ${d.world.depth}m · 마을 간 ${d.world.regionSpacing}m · 상주 청크 ${d.performance.loadedChunks}`;
+          `${d.world.width.toLocaleString()} × ${d.world.depth}m · 연결 도로 ${d.world.roads.length}개 · 상주 청크 ${d.performance.loadedChunks}`;
         const cards = d.regions.map((r) => {
           const card = el(
             "article",
@@ -927,7 +908,7 @@
             ),
             el(
               "div",
-              `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리 · 거주 ${r.occupiedHomes}/${r.homes}채 · 전송석 ${r.visited ? "등록됨" : "미방문"}`,
+              `주민 ${r.npcs}명 · 필드 몬스터 ${r.monsters}마리 · 거주 ${r.occupiedHomes}/${r.homes}채 · 전송석 ${r.visited ? "등록됨" : "미등록"}`,
               "region-footer",
             ),
           );

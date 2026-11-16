@@ -68,11 +68,17 @@ namespace proto
         world.Player().SetWorldPosition(TownPosition(1));
         world.DiscoverTown();
         world.Player().SetWorldPosition(WaystonePosition(1) + V3{0, 0, 3});
+        check(!world.visited[1] && !world.TeleportTo(0), "arriving does not activate the stone");
+        world.Interact();
+        world.Choose(int(world.choices.size()) - 1);
+        world.Player().SetWorldPosition(WaystonePosition(0) + V3{0, 0, 3});
+        world.Interact();
+        world.Choose(int(world.choices.size()) - 1);
         auto stamina = world.Player().stamina;
         auto level = world.Player().level;
         int revision = world.mapRevision;
-        bool traveled = world.TeleportTo(0) && world.TeleportTo(1);
-        check(traveled && world.visited[1] && world.mapRevision == revision + 2 &&
+        bool traveled = world.TeleportTo(1) && world.TeleportTo(0) && world.TeleportTo(1);
+        check(traveled && world.visited[1] && world.mapRevision == revision + 3 &&
                   world.checkpoint == 1 && world.Player().stamina == stamina &&
                   world.Player().level == level &&
                   world.map->CanStand(world.Player().WorldPosition()),
@@ -115,8 +121,8 @@ namespace proto
                   world.TownPopulation(1) == 46 && world.TownPopulation(2) == 54,
               "family moves together to a vacant home without losing identity or kinship");
         check(!world.RelocateHousehold(1, 1, 1) && !world.RelocateHousehold(familyId, 1, 1) &&
-                  !world.RelocateHousehold(4, 6, 1),
-              "core residents, cooldown and unopened roads prevent invalid moves");
+                  !world.RelocateHousehold(4, RegionCount, 1),
+              "core residents, cooldown and invalid region IDs prevent invalid moves");
         world.settlementTime += 400;
         world.Player().SetWorldPosition(world.ResidentHome(*world.FindHousehold(familyId), 0));
         check(!world.RelocateHousehold(familyId, 1, 1),
@@ -211,7 +217,7 @@ namespace proto
                          ("lantern-settlement-" + std::to_string(GetCurrentProcessId()) + ".save");
         world.savePath = temporary;
         world.persistence = true;
-        check(world.Save(), "version four residence state saves atomically");
+        check(world.Save(), "version five residence state saves atomically");
         world.persistence = false;
         CampaignWorld restored(911);
         restored.savePath = temporary;
@@ -244,12 +250,15 @@ namespace proto
                 legacy << "0 ";
             }
         }
-        check(restored.Load() && restored.UnlockedRegion() == 6 && !restored.visited[6] &&
-                  restored.visited[5] && restored.TownPopulation(1) == 50 &&
+        check(restored.Load() && restored.CompletedTowns() == 6 && !restored.visited[6] &&
+                  !restored.visited[5] && restored.TownPopulation(1) == 50 &&
                   restored.mainStage[6] == 0,
-              "six-town legacy save keeps its completed story and discovers no new village");
+              "legacy save keeps completed stories and requires physical stone activation");
         check(restored.AddSuccessor() && restored.residents.size() == 351,
               "a successor receives persistent identity, family membership and a real home");
+        restored.Player().SetWorldPosition(WaystonePosition(5) + V3{0, 0, 3});
+        restored.Interact();
+        restored.Choose(0);
         std::string json = CampaignSnapshot(restored, 1);
         check(json.find("\"households\":[") != std::string::npos &&
                   json.find("\"houseNumber\":") != std::string::npos &&

@@ -33,7 +33,8 @@ namespace proto
         }
         p.dashRequested = false;
         bool dashing = p.dashTime > 0;
-        V3 direction = dashing ? p.dashDirection : inputDirection;
+        bool attacking = p.paperDoll && (p.weaponAction.active || p.attacking);
+        V3 direction = dashing ? p.dashDirection : attacking ? V3{} : inputDirection;
         bool wantsMove = Dot(direction, direction) > .01f;
         p.sprinting = !dashing && wantsMove && p.sprintHeld && !p.exhausted && p.stamina > 0;
         float stepTime = dashing ? std::min(dt, p.dashTime) : dt;

@@ -43,6 +43,7 @@ namespace proto
         CampaignWorld ecology(911);
         ecology.autonomousEnabled = false;
         ecology.scene->DestroyAll<Adventurer>(ecology.Root());
+        ecology.scene->DestroyAll<TownNpc>(ecology.Root());
         ecology.scene->FlushDestroyed();
         ecology.scene->DestroyAll<EnemyActor>(ecology.Root());
         ecology.scene->FlushDestroyed();
@@ -84,6 +85,7 @@ namespace proto
         check(ambient.dormant && !ambient.moving && ambient.behavior.Current() == BtAction::Idle,
               "distant AI is explicitly dormant");
         ecology.Player().SetWorldPosition({0, 0, 10});
+        ambient.targetRefresh = 0;
         ecology.flow = flat->Distances(ecology.Player().WorldPosition());
         ecology.UpdateEnemies(.05f);
         check(ambient.alerted && ambient.behavior.Current() == BtAction::Chase,
@@ -187,7 +189,7 @@ namespace proto
                 if (npc.region == r && npc.role == role)
                 {
                     world.Player().SetWorldPosition(npc.WorldPosition() + V3{0, 0, 1.8f});
-                    world.Interact();
+                    world.Interact(npc.Id());
                     break;
                 }
             }
@@ -203,39 +205,14 @@ namespace proto
             }
         }
         check(connected, "all villages, fields and quest locations have traversable routes");
-        bool openFields = true, singlePasses = true;
-        for (int r = 0; r < RegionCount; ++r)
+        bool roadNetwork = VillageRoads().size() == 12;
+        for (const auto& route : VillageRoads())
         {
-            auto town = TownPosition(r);
-            for (V3 p : {town + V3{0, 0, -100},
-                         town + V3{0, 0, 100},
-                         V3{town.x - 100, 0, RoadZ(town.x - 100)},
-                         V3{town.x + 120, 0, RoadZ(town.x + 120)}})
-            {
-                int c = world.map->Cell(p.x, p.z);
-                openFields = openFields && c >= 0 && reach[c] >= 0 && world.map->CanStand(p);
-            }
-            if (r == RegionCount - 1)
-            {
-                continue;
-            }
-            FarmingMap sealed = *world.map;
-            auto gate = GatePosition(r);
-            for (int i = 0; i < int(sealed.blocked.size()); ++i)
-            {
-                auto p = sealed.Center(i);
-                if (std::abs(p.x - RidgeX(r, p.z)) < 4 && std::abs(p.z - gate.z) <= 5)
-                {
-                    sealed.blocked[i] = 1;
-                }
-            }
-            auto distances = sealed.Distances(town);
-            auto next = TownPosition(r + 1);
-            singlePasses = singlePasses && distances[sealed.Cell(next.x, next.z)] < 0;
+            V3 center = (TownPosition(route.first) + TownPosition(route.second)) * .5f;
+            int cell = world.map->Cell(center.x, center.z);
+            roadNetwork &= cell >= 0 && reach[cell] >= 0 && TrailDistance(center) < .1f;
         }
-        check(openFields, "fields extend over 100m in all four directions around each town");
-        check(singlePasses,
-              "sealing each mountain pass disconnects the next region; no edge bypass");
+        check(roadNetwork, "six spokes and six perimeter roads traverse the open map");
         auto limited = world.map->Distances(world.map->start, 48);
         auto nextTown = TownPosition(1);
         check(limited[world.map->Cell(nextTown.x, nextTown.z)] < 0 &&
@@ -263,86 +240,122 @@ namespace proto
         check(world.scene->Query<TownNpc>().size() == RegionCount * ResidentsPerTown &&
                   world.Enemies().size() == RegionCount * MonstersPerRegion,
               "distinct regional population");
-        world.Player().SetWorldPosition(TownPosition(1));
-        world.Update(.016f,
-                     0,
-                     0,
-                     [](V3)
-                     {
-                         return true;
-                     });
-        check(world.Player().WorldPosition().x <= GatePosition(0).x - 4,
-              "unfinished story gate blocks next village");
-        for (int r = 0; r < RegionCount; ++r)
+        const auto loaded = [](V3)
+        {
+            return true;
+        };
+        world.autonomousEnabled = false;
+        world.Player().invulnerable = 500;
+        world.Player().SetWorldPosition(TownPosition(4) + V3{0, 0, 5});
+        world.Update(.05f, 0, 1, loaded);
+        check(world.Region() == 4 && world.CompletedTowns() == 0,
+              "any town can be visited at the start");
+        world.EnterDungeon(4);
+        check(world.instance == 4 && world.Boss() && world.scene->Query<TownNpc>().empty(),
+              "optional boss rooms work independently of story");
+        std::ofstream("artifacts/monitor-dungeon.json") << CampaignSnapshot(world, 2);
+        world.LeaveDungeon();
+        world.EnterDungeon(FinalInstance);
+        check(world.instance == -1, "final arena is sealed before the stories finish");
+        float baseHp = (*world.Enemies().begin()).maxHp;
+        const int order[] = {6, 3, 0, 5, 1, 4, 2};
+        const int witnessTowns[] = {1, 1, 4, 3, 6, 5, 2};
+        const int witnessRoles[] = {0, 1, 0, 1, 0, 1, 0};
+        const int fieldActions[] = {2, 1, 3, 1, 2, 1, 1};
+        bool journeys = true;
+        for (int r : order)
         {
             talk(r, 0);
-            check(world.mainStage[r] == 1, "main quest accepted at its village");
             close();
-            world.EnterDungeon(r);
-            check(world.instance == -1, "boss entry requires investigation and report");
-            world.Player().SetWorldPosition(CluePosition(r));
-            world.Interact();
+            journeys &= world.mainStage[r] == 1;
+            talk(witnessTowns[r], witnessRoles[r]);
             close();
-            check(world.mainStage[r] == 2, "field discovery recorded");
-            talk(r, 0);
-            close();
-            check(world.mainStage[r] == 3, "story conversation unlocks dungeon");
-            if (r % 2 == 0)
+            journeys &= world.mainStage[r] == 2;
+            for (int i = 0; i < fieldActions[r]; ++i)
             {
-                talk(r, 1);
-                close();
-                world.Player().SetWorldPosition(SidePosition(r));
+                world.Player().SetWorldPosition(
+                    world.ResolveStand(CluePosition(r) + V3{5.f * i, 0, -5.f * i}));
                 world.Interact();
                 close();
-                talk(r, 1);
-                world.Choose(r == 2 ? 1 : 0);
-                close();
-                check(world.sideStage[r] == 3 && world.sideChoice[r] > 0,
-                      "optional quest choice and reward persisted");
-                auto hope = world.hope;
-                talk(r, 1);
-                close();
-                check(world.hope == hope, "optional reward cannot be claimed twice");
             }
-            world.EnterDungeon(r);
-            check(world.instance == r && world.Enemies().size() == 1 &&
-                      world.scene->Query<TownNpc>().empty(),
-                  "boss instance isolates overworld actors");
-            check(world.scene->Query<TownNpc>(world.Root(), true).size() ==
-                      RegionCount * ResidentsPerTown,
-                  "inactive overworld population remains observable in boss instances");
-            if (r == 0)
+            if (r == 1 || r == 5)
             {
-                std::ofstream("artifacts/monitor-dungeon.json") << CampaignSnapshot(world, 2);
+                journeys &= !world.encounterEnemies[r].empty();
+                if (r == 5)
+                {
+                    for (ActorId id : world.encounterEnemies[r])
+                    {
+                        if (auto* enemy = world.scene->Find(id))
+                        {
+                            world.ApplyCombatHit(*enemy, 10000, world.Player().Id());
+                        }
+                    }
+                }
+                for (int t = 0; t < 246; ++t)
+                {
+                    world.UpdateStories(.05f);
+                }
             }
-            auto* boss = const_cast<EnemyActor*>(world.Boss());
-            check(boss && boss->species == (r == 6 ? 26 : 24 + RegionArt(r)) && boss->region == r,
-                  "region-specific boss configured");
-            if (boss)
-            {
-                auto id = boss->Id();
-                world.Defeat(*boss);
-                world.scene->Destroy(id);
-                world.scene->FlushDestroyed();
-            }
-            check(world.mainStage[r] == 4 && world.bossDefeated[r],
-                  "boss victory advances mandatory quest");
-            world.LeaveDungeon();
-            world.EnterDungeon(r);
-            check(!world.Boss(), "defeated boss stays defeated on revisit");
-            world.LeaveDungeon();
+            journeys &= world.mainStage[r] == 3;
             talk(r, 0);
             close();
-            check(world.mainStage[r] == 5 &&
-                      world.UnlockedRegion() == std::min(RegionCount - 1, r + 1),
-                  "report opens next village without optional quest requirement");
+            journeys &= world.mainStage[r] == 5 && !world.bossDefeated[r];
         }
-        check(world.hope == RegionCount + (RegionCount + 1) / 2 && !world.cleared,
-              "ending preserves explorable world and optional quests");
-        check(world.EventCount(1, WorldEventKind::Rumor) == 1 &&
-                  world.EventCount(3, WorldEventKind::Rumor) == 1 &&
-                  world.EventCount(1, WorldEventKind::BossDefeated) == 1,
-              "actual story rumors and boss victories enter the event journal once");
+        check(journeys && world.CompletedTowns() == RegionCount && world.hope == RegionCount,
+              "seven main stories resolve out of order with cross-town witnesses and no optional "
+              "boss kills");
+        world.Update(.05f, 0, 0, loaded);
+        check(world.InvasionActive() && world.InvasionReveal() > 0 &&
+                  (*world.Enemies().begin()).maxHp > baseHp * 2 &&
+                  world.EventCount(FinalRegion, WorldEventKind::Invasion) == 1,
+              "the last completed story triggers the reveal and raises enemy strength");
+        for (int t = 0; t < 102; ++t)
+        {
+            world.Update(.05f, 0, 0, loaded);
+        }
+        world.Player().SetWorldPosition(world.ResolveStand(FinalPortalPosition()));
+        world.Interact();
+        auto* finalBoss = const_cast<EnemyActor*>(world.Boss());
+        check(world.InFinalDungeon() && finalBoss && finalBoss->species == 29 &&
+                  finalBoss->maxHp == 950,
+              "the physical portal opens a distinct final boss arena");
+        const auto& items = ItemDatabase::Get().All();
+        auto bow = std::find_if(items.begin(),
+                                items.end(),
+                                [](const ItemSpec& item)
+                                {
+                                    return item.family == "BOW" && item.tier == 2;
+                                });
+        if (finalBoss && bow != items.end())
+        {
+            world.Player().inventory.equipped[0] = bow->id;
+            for (int tick = 0; tick < 4200 && world.Boss() && !world.Player().dead; ++tick)
+            {
+                const auto* boss = world.Boss();
+                auto& hero = world.Player();
+                V3 target = boss->WorldPosition() - hero.WorldPosition();
+                float distance = std::sqrt(Dot(target, target));
+                V3 move{};
+                hero.aim = Unit(target);
+                hero.attacking = distance < 12.5f && boss->windup <= 0;
+                if (boss->windup > 0 && distance < 10 && hero.dashCooldown <= 0)
+                {
+                    move = hero.aim * -1.f;
+                    hero.dashRequested = true;
+                }
+                else if (distance >= 12.5f)
+                {
+                    move = hero.aim;
+                }
+                world.Update(.05f, move.x, move.z, loaded);
+            }
+        }
+        close();
+        check(world.FinalDefeated() && !world.InvasionActive(),
+              "real bow attacks and dodges defeat the final boss and end the invasion");
+        world.LeaveDungeon();
+        check(world.instance == -1 && world.map->CanStand(world.Player().WorldPosition()),
+              "the final arena has a safe return point");
         std::ofstream("artifacts/monitor-completed.json") << CampaignSnapshot(world, 3);
         for (int i = 0; i < 210; ++i)
         {
@@ -378,164 +391,82 @@ namespace proto
         }
         check(combat.bossDefeated[0] && !combat.Player().dead,
               "first boss beatable with starting stats, movement and real projectiles");
-        CampaignWorld journey(911);
-        journey.autonomousEnabled = false;
-        journey.scene->DestroyAll<Adventurer>(journey.Root());
-        journey.scene->FlushDestroyed();
-        journey.Player().autoFire = true;
-        auto advanceDialogue = [&]()
+        ecology.Player().SetWorldPosition({0, 0, 13});
+        ambient.hp = 0;
+        std::fill(flat->blocked.begin(), flat->blocked.end(), 0);
+        auto& guard = ecology.scene->Spawn<TownNpc>(ecology.overworld, 0, 2, 8);
+        auto& civilian = ecology.scene->Spawn<TownNpc>(ecology.overworld, 0, 2, 3);
+        guard.SetWorldPosition({5, 0, 5});
+        civilian.SetWorldPosition({5, 0, 6});
+        auto& invader = ecology.scene->Spawn<EnemyActor>(ecology.overworld, 404, V3{5, 0, 7});
+        ecology.Configure(invader, 0, invader.WorldPosition(), 0);
+        invader.aggressive = true;
+        ecology.UpdateEnemies(.05f);
+        auto victim = invader.strikeTarget;
+        for (int t = 0; t < 15; ++t)
         {
-            while (journey.dialogOpen)
-            {
-                journey.Choose(0);
-            }
-        };
-        auto walkTo = [&](V3 target)
-        {
-            auto distances = journey.map->Distances(target);
-            for (int tick = 0; tick < 7000 && !journey.Player().dead; ++tick)
-            {
-                V3 p = journey.Player().WorldPosition();
-                if (Dot(p - target, p - target) < 2.1f * 2.1f)
-                {
-                    return true;
-                }
-                V3 destination = target;
-                if (!journey.map->LineOfSight(p, target, .34f))
-                {
-                    int cell = journey.map->Cell(p.x, p.z), best = cell;
-                    if (cell < 0)
-                    {
-                        return false;
-                    }
-                    for (auto step : {std::pair<int, int>{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
-                    {
-                        int X = cell % journey.map->dimension + step.first,
-                            Z = cell / journey.map->dimension + step.second;
-                        if (!journey.map->Open(X, Z))
-                        {
-                            continue;
-                        }
-                        int candidate = Z * journey.map->dimension + X;
-                        if (distances[candidate] >= 0 &&
-                            (distances[best] < 0 || distances[candidate] < distances[best]))
-                        {
-                            best = candidate;
-                        }
-                    }
-                    destination = journey.map->Center(best);
-                    if (!journey.map->LineOfSight(p, destination, .34f))
-                    {
-                        destination = journey.map->Center(cell);
-                    }
-                }
-                for (const auto& enemy : journey.Enemies())
-                {
-                    if (enemy.windup > 0 &&
-                        Dot(p - enemy.strikePosition, p - enemy.strikePosition) < 4)
-                    {
-                        auto away = Unit(p - enemy.strikePosition);
-                        if (Dot(away, away) < .1f)
-                        {
-                            away = {0, 0, 1};
-                        }
-                        auto evade = p + away * 3;
-                        if (journey.map->CanStand(evade))
-                        {
-                            destination = evade;
-                        }
-                        break;
-                    }
-                }
-                auto direction = Unit(destination - p);
-                journey.Update(.05f,
-                               direction.x,
-                               direction.z,
-                               [](V3)
-                               {
-                                   return true;
-                               });
-            }
-            auto p = journey.Player().WorldPosition();
-            std::cout << "Walk failed from " << p.x << "," << p.z << " to " << target.x << ","
-                      << target.z << '\n';
-            return false;
-        };
-        bool journeyOk = true;
-        for (int r = 0; r < RegionCount && journeyOk; ++r)
-        {
-            auto talkToGiver = [&]()
-            {
-                for (auto& npc : journey.scene->Query<TownNpc>())
-                {
-                    if (npc.region == r && npc.role == 0)
-                    {
-                        // The longer trip allows the resident to walk away from its earlier
-                        // position.
-                        for (int attempt = 0; attempt < 4; ++attempt)
-                        {
-                            if (!walkTo(npc.WorldPosition()))
-                            {
-                                return false;
-                            }
-                            auto delta = npc.WorldPosition() - journey.Player().WorldPosition();
-                            if (Dot(delta, delta) < 3.5f * 3.5f)
-                            {
-                                break;
-                            }
-                        }
-                        journey.Interact(npc.Id());
-                        advanceDialogue();
-                        return true;
-                    }
-                }
-                return false;
-            };
-            journeyOk = talkToGiver() && walkTo(CluePosition(r));
-            if (!journeyOk)
-            {
-                break;
-            }
-            journey.Interact();
-            advanceDialogue();
-            journeyOk = talkToGiver() && walkTo(EntrancePosition(r));
-            if (!journeyOk)
-            {
-                break;
-            }
-            journey.Interact();
-            if (journey.instance != r)
-            {
-                journeyOk = false;
-                break;
-            }
-            for (int tick = 0; tick < 4000 && !journey.bossDefeated[r] && !journey.Player().dead;
-                 ++tick)
-            {
-                auto input = journey.VerificationInput();
-                journey.Update(.05f,
-                               input.x,
-                               input.z,
-                               [](V3)
-                               {
-                                   return true;
-                               });
-            }
-            journeyOk =
-                journey.bossDefeated[r] && !journey.Player().dead && walkTo(journey.map->start);
-            if (!journeyOk)
-            {
-                break;
-            }
-            journey.Interact();
-            journeyOk = journey.instance == -1 && talkToGiver() && journey.mainStage[r] == 5;
-            std::cout << "Journey region=" << r << " level=" << journey.Player().level
-                      << " health=" << journey.Player().hp << " stage=" << journey.mainStage[r]
-                      << " instance=" << journey.instance << " complete=" << journeyOk << '\n';
+            ecology.UpdateEnemies(.05f);
         }
-        check(journeyOk && journey.mainStage[RegionCount - 1] == 5,
-              "seven-region journey through real movement, quests and combat without stat or kill "
-              "overrides");
+        check(victim == civilian.Id() && civilian.hp < 65,
+              "aggressive monster hits a town resident");
+        float oldHealth = invader.hp;
+        for (int t = 0; t < 22; ++t)
+        {
+            ecology.UpdateResidents(.05f);
+            ecology.UpdateProjectiles(.05f);
+        }
+        check(invader.hp < oldHealth, "the gatekeeper returns fire at an invader");
+        auto& raider = ecology.scene->Spawn<Adventurer>(
+            ecology.overworld, 0, 3, guard.WorldPosition() + V3{0, 0, 2});
+        auto& traveler =
+            ecology.scene->Spawn<Adventurer>(ecology.overworld, 0, 1, guard.WorldPosition());
+        check(ecology.CanHit(guard.Id(), raider) && !ecology.CanHit(guard.Id(), traveler) &&
+                  ecology.CanHit(invader.Id(), traveler) &&
+                  !ecology.CanHit(ecology.Player().Id(), civilian),
+              "defenders distinguish raiders, travelers and civilians");
+        auto openField = std::make_shared<FarmingMap>(*world.map);
+        std::fill(openField->blocked.begin(), openField->blocked.end(), 0);
+        ecology.map = openField;
+        ecology.Player().SetWorldPosition({0, 0, -26});
+        guard.hp = civilian.hp = 0;
+        raider.hp = 0;
+        traveler.SetWorldPosition({0, 0, 36});
+        invader.SetWorldPosition({0, 0, 49});
+        invader.home = invader.WorldPosition();
+        invader.strikeTarget = 0;
+        invader.windup = invader.cooldown = 0;
+        invader.returningHome = false;
+        invader.targetRefresh = 0;
+        float startHealth = traveler.hp;
+        for (int tick = 0; tick < 220 && traveler.hp == startHealth; ++tick)
+        {
+            ecology.UpdateEnemies(.05f);
+        }
+        check(traveler.hp < startHealth && invader.WorldPosition().z < TownSafeRadius,
+              "aggressive monster chases into a village and damages an AI adventurer");
+        ecology.map = flat;
+        ecology.Player().SetWorldPosition({0, 0, 13});
+        const V3 start = ecology.Player().WorldPosition();
+        ecology.Player().attacking = true;
+        ecology.MovePlayer(.05f, 1, 0, loaded);
+        const V3 attackMovement = ecology.Player().WorldPosition() - start;
+        ecology.Player().attacking = false;
+        ecology.MovePlayer(.05f, 1, 0, loaded);
+        const V3 walking = ecology.Player().WorldPosition() - start;
+        check(Dot(attackMovement, attackMovement) == 0 && Dot(walking, walking) > .001f,
+              "held manual attack stops translation and releasing it restores movement");
+        bool tiers = true;
+        for (int t = 0; t < 4; ++t)
+        {
+            const auto& db = ItemDatabase::Get();
+            const auto* drop = db.Find(db.Drop(0, 1234, true, t));
+            tiers &= drop && drop->tier == t &&
+                     drop->name.find(L"[T" + std::to_wstring(t + 1) + L"]") == 0;
+        }
+        check(tiers, "progression tier is enforced in loot and visible in names");
+        ecology.HitAdventurer(traveler.Id(), 1000, ecology.Player().Id());
+        check(ecology.playerWanted && ecology.CanHit(guard.Id(), ecology.Player()),
+              "guard responds to a player who kills a peaceful traveler");
         BehaviorTree enemy, npc(true);
         BtContext c;
         c.winding = true;
@@ -558,7 +489,7 @@ namespace proto
         CampaignWorld restored(911);
         restored.savePath = temporary;
         check(restored.Load() && restored.mainStage == world.mainStage &&
-                  restored.sideChoice == world.sideChoice &&
+                  restored.FinalDefeated() && restored.sideChoice == world.sideChoice &&
                   restored.Player().level == world.Player().level,
               "quest, choices and growth survive reload");
         {

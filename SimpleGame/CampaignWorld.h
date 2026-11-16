@@ -23,7 +23,8 @@ namespace proto
         Damage,
         AdventurerDeath,
         Migration,
-        Waystone
+        Waystone,
+        Invasion
     };
 
     struct WorldEvent
@@ -45,13 +46,25 @@ namespace proto
         int resident = 0;
         int identity = 0, household = 0, family = 0, originRegion = 0, building = -1;
         bool child = false, moving = false;
+        float hp = 65, hurtTime = 0, defenseCooldown = 0, downTime = 0;
+        ActorId aggressor = 0;
+        WeaponAction defense;
+        Inventory defenseGear;
+
+        bool Alive() const
+        {
+            return hp > 0;
+        }
+
+        bool Defender() const;
+        bool Healer() const;
         mutable int modelOutfit = 0, modelRegion = -1;
         std::wstring housingStory, relation;
         V3 home, workplace;
         BehaviorTree behavior{true};
         std::wstring DisplayName() const;
         std::wstring Purpose() const;
-        void Tick(float dt, float time, V3 player, const FarmingMap& map, bool threat);
+        void Tick(float dt, float time, V3 player, const FarmingMap& map, V3 danger, bool threat);
     };
 
     class CampaignPoint : public SpriteActor
@@ -80,7 +93,46 @@ namespace proto
         bool Save() const;
         bool Load();
         int Region() const;
-        int UnlockedRegion() const;
+        int CompletedTowns() const;
+
+        bool InvasionActive() const
+        {
+            return invasion && !finalDefeated;
+        }
+
+        bool FinalUnlocked() const
+        {
+            return invasion;
+        }
+
+        bool FinalDefeated() const
+        {
+            return finalDefeated;
+        }
+
+        bool InFinalDungeon() const
+        {
+            return instance == FinalInstance;
+        }
+
+        bool InvasionLighting() const
+        {
+            return InvasionActive() && invasionReveal <= 2.8f;
+        }
+
+        float InvasionReveal() const
+        {
+            return invasionReveal;
+        }
+
+        int QuestMarker(const TownNpc& npc) const;
+        int TrackedQuest() const;
+        void CycleTrackedQuest();
+        const wchar_t* ObjectiveTitle() const;
+        ActorId StoryNpc(int region, int role) const;
+        void UpdateResidents(float dt);
+        bool CanHit(ActorId source, const Actor& target) const override;
+        bool HitResident(ActorId id, float damage, ActorId source);
         V3 ObjectivePosition() const;
         std::wstring Objective() const;
         std::wstring Location() const;
@@ -108,7 +160,8 @@ namespace proto
         std::wstring SettlementSituation(int region) const;
         std::array<int, RegionCount> mainStage{}, sideStage{}, sideChoice{}, mainChoice{};
         std::array<bool, RegionCount> bossDefeated{};
-        std::array<bool, RegionCount> visited{};
+        std::array<bool, RegionCount> visited{}; // Activated waystones.
+        std::array<int, RegionCount> storyEvidence{};
         std::array<float, RegionCount> settlementRumors{}, settlementDanger{};
         std::vector<Household> households;
         std::vector<ResidentIdentity> residents;
@@ -140,6 +193,7 @@ namespace proto
         void UpdateAdventurers(float dt);
         void PopulateAdventurers();
         bool autonomousEnabled = true;
+        bool playerWanted = false;
         uint64_t aiTicks = 0, aiCandidates = 0;
         double aiMilliseconds = 0;
         std::wstring speaker, dialogue;
@@ -164,13 +218,13 @@ namespace proto
 
         std::shared_ptr<const FarmingMap> overworldMap;
         ActorId overworld = 0;
-        std::array<ActorId, RegionCount> dungeonRoots{};
+        std::array<ActorId, RegionCount + 1> dungeonRoots{};
         std::function<void(int)> choiceAction;
         bool persistence = false;
         std::filesystem::path savePath;
         std::deque<WorldEvent> events;
         uint64_t nextEvent = 1;
-        std::array<std::array<uint64_t, 12>, RegionCount> eventCounts{};
+        std::array<std::array<uint64_t, 13>, RegionCount> eventCounts{};
         float aiTimer = 0, npcTimer = 0;
         float settlementTimer = 0;
         size_t householdCursor = 0;
@@ -185,6 +239,26 @@ namespace proto
                   std::vector<std::wstring> options = {L"계속"},
                   std::function<void(int)> action = {});
         void Talk(TownNpc& npc);
+        bool TalkMain(TownNpc& npc);
+        void SpawnStoryPoints();
+        bool InteractMain(V3 position);
+        std::wstring MainInteraction(V3 position) const;
+        int StorySiteNear(V3 position) const;
+        void SpawnInvasionEnemies();
+        void UpdateStories(float dt);
+        void RefreshStoryPoints();
+        void CompleteTown(int region, ActorId speaker);
+        void RefreshThreatScale();
+        void BeginInvasion();
+        bool invasion = false, finalDefeated = false;
+        float invasionReveal = 0;
+        int trackedQuest = -1;
+        ActorId invasionApparition = 0;
+        std::array<float, RegionCount> encounterTime{};
+        std::array<std::vector<ActorId>, RegionCount> encounterEnemies;
+        void StartEncounter(int region);
+        bool TargetAlive(ActorId id) const;
+        V3 ResolveStand(V3 position) const;
         void Configure(EnemyActor& enemy, int species, V3 home, int region);
     };
 } // namespace proto

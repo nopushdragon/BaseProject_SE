@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "GameplayWorld.h"
 #include "Adventurer.h"
+#include "CampaignWorld.h"
 #include "LowPoly.h"
 
 namespace proto
@@ -65,7 +66,7 @@ namespace proto
                 {
                     V3 delta = target.WorldPosition() - origin;
                     float distance = std::sqrt(Dot(delta, delta));
-                    return target.Id() != owner.Id() && distance <= profile.reach + radius &&
+                    return CanHit(owner.Id(), target) && distance <= profile.reach + radius &&
                            (distance < .1f ||
                             Dot(Unit(delta), action.direction) >= profile.arcCos) &&
                            map->LineOfSight(origin, target.WorldPosition(), .05f);
@@ -74,24 +75,26 @@ namespace proto
                 {
                     if (enemy.hp > 0 && hits(enemy, enemy.boss ? .8f : .4f))
                     {
-                        enemy.hp -= action.damage;
-                        enemy.flash = .12f;
-                        if (enemy.hp <= 0)
-                        {
-                            DefeatBy(enemy, owner.Id());
-                        }
+                        ApplyCombatHit(enemy, action.damage, owner.Id());
                     }
                 }
                 for (auto& other : scene->Query<Adventurer>(root))
                 {
                     if (!other.Dead() && hits(other, .35f))
                     {
-                        HitAdventurer(other.Id(), action.damage, owner.Id());
+                        ApplyCombatHit(other, action.damage, owner.Id());
+                    }
+                }
+                for (auto& npc : scene->Query<TownNpc>(root))
+                {
+                    if (npc.Alive() && hits(npc, .35f))
+                    {
+                        ApplyCombatHit(npc, action.damage, owner.Id());
                     }
                 }
                 if (!Player().dead && hits(Player(), .35f))
                 {
-                    HitPlayer(action.damage, owner.Id());
+                    ApplyCombatHit(Player(), action.damage, owner.Id());
                 }
             }
         }

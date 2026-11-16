@@ -163,3 +163,12 @@ GLFW 3.5.1 전체 소스를 정적 빌드하도록 포함하고 창·입력·프
 - Release/Debug 빌드, 양쪽 캠페인 검증, Release 기존 레벨/후처리/캐시 회귀 통과. 신규 테스트는 모든 무기 클립 이벤트, 루프/단발 마지막 자세, 30종 몬스터 호환성, 근접 사거리/방향/단일 타격, 대쉬 취소, 잘못된 팩 헤더를 검사한다.
 - 결과: artifacts/lowpoly/campaign-final.log, campaign-debug.log, build.log, build-debug.log, level-test.log, self-test.log, performance-final.csv, final-*.bmp. 구현 설명: [LowPoly 런타임](lowpoly-runtime.md).
 - 한계: 현재 클립 전환에는 crossfade가 없고 근접 판정은 모델 크기 기반 부채꼴이다. 전송 직후의 최악 지연과 실제 전경 입력 체감은 별도 측정 대상이다. HTTP 모니터 송수신은 이번 작업에서 재검증하지 않았다.
+
+## 2026-11-16 — 마을 연결·주민 전투·전체 오브젝트 반투명
+
+- 816×816m에 마을 7개와 도로 12개. 일반 몬스터 420마리, 주민 350명, AI 모험가 42명으로 시작한다. 몬스터는 공간 격자로 공격 후보를 찾고 120~164ms 간격으로 대상을 다시 고른다. 오브젝트 반투명 패스는 가리는 오브젝트가 있을 때 실행하며 정적 메시와 인스턴스 버퍼를 재사용한다. [캠페인 동작과 저장 호환](web-campaign.md)
+- 측정 조건은 x64 Release, RTX 4060 / NVIDIA 610.88, 1600×900, seed 911이다. 숨긴 창에서 AI, 수동 투사체와 2Hz JSON 생성 상태로 마을 정지 360프레임과 120m 이동 600프레임을 측정했다. GPU 완료까지 대기하며 화면 표시와 입력 지연은 측정에서 제외했다.
+- 프레임당 총 처리 시간 중앙값/p95/최대는 마을 1.48/2.93/4.05ms, 이동 1.37/2.59/3.63ms였다. GPU 구간 중앙값은 각각 0.65/0.59ms, 몬스터 AI 구간 중앙값은 0.080/0.074ms였다. 월드 배치와 전투 부하가 이전 빌드와 달라 전후 개선율은 산정하지 않았다.
+- API draw는 마을 24~26회, 이동 22~28회였다. 두 구간 모두 중앙값은 26회다. 정적 메시 업로드는 마을 0회, 이동 중 77프레임에서 발생했으며 프레임당 최대 53,568bytes였다.
+- 7개 마을 퀘스트와 포털, 원거리 공격으로 최종 보스 토벌, 마을 침입·반격, 카메라·반투명 렌더, 레거시 레벨과 저장을 x64 Release에서 검사했다. 로컬 HTTP 모니터에서 상태 JSON 갱신과 HTML 응답을, 별도로 저장한 3개 스냅샷에서 인구와 지역 집계를 확인했다.
+- 검증 출력은 artifacts/web-campaign/final-performance.csv, final-campaign.log, final-window-debug.log, final-live-monitor.log에 있다. 반투명 및 침공 화면은 final-occlusion.bmp와 final-invasion.bmp다.

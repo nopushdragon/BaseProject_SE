@@ -34,7 +34,7 @@ bool Renderer::PerformanceTest(const std::string& output)
         if (frame >= 360)
         {
             float x = TownPosition(0).x + float(frame - 360) * .2f;
-            V3 p{x, 0, RoadZ(x)};
+            V3 p{x, 0, x * 145.f / 228.f};
             int cell = world->map->Cell(p.x, p.z);
             if (cell >= 0 && world->map->CanStand(world->map->Center(cell)))
             {

@@ -24,6 +24,7 @@ namespace proto
         WeaponAction weaponAction;
         V3 home, destination;
         ActorId target = 0, aggressor = 0;
+        bool wanted = false;
         float hp = 100, maxHp = 100, cooldown = 0, rest = 1, walkTime = 0;
         float shotVisual = 0, hurtVisual = 0, deathTime = 0, stamina = 100;
         uint32_t decisions = 0;

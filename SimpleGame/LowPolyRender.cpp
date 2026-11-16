@@ -29,20 +29,9 @@ namespace proto
         for (auto& bucket : buckets)
         {
             glGenVertexArrays(1, &bucket.vao);
+            glGenVertexArrays(1, &bucket.fadeVao);
             glGenBuffers(1, &bucket.buffer);
-            glBindVertexArray(bucket.vao);
-            glBindBuffer(GL_ARRAY_BUFFER, bucket.buffer);
-            for (int attribute = 0; attribute < 7; ++attribute)
-            {
-                glEnableVertexAttribArray(attribute);
-                glVertexAttribPointer(attribute,
-                                      4,
-                                      GL_FLOAT,
-                                      GL_FALSE,
-                                      sizeof(Instance),
-                                      reinterpret_cast<void*>(size_t(attribute) * 16));
-                glVertexAttribDivisor(attribute, 1);
-            }
+            BindInstanceAttributes(bucket.vao, bucket.buffer, 0);
         }
         glBindVertexArray(0);
         std::cout << "[LOWPOLY_GPU] immutable_vertex_bytes=" << library.vertices.size() * 4
@@ -50,11 +39,29 @@ namespace proto
                   << " skinning=GPU batching=triangle_buckets\n";
     }
 
+    void LowPolyBatch::BindInstanceAttributes(GLuint vao, GLuint buffer, size_t offset)
+    {
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, buffer);
+        for (int attribute = 0; attribute < 7; ++attribute)
+        {
+            glEnableVertexAttribArray(attribute);
+            glVertexAttribPointer(attribute,
+                                  4,
+                                  GL_FLOAT,
+                                  GL_FALSE,
+                                  sizeof(Instance),
+                                  reinterpret_cast<const void*>(offset + size_t(attribute) * 16));
+            glVertexAttribDivisor(attribute, 1);
+        }
+    }
+
     LowPolyBatch::~LowPolyBatch()
     {
         for (auto& bucket : buckets)
         {
             glDeleteVertexArrays(1, &bucket.vao);
+            glDeleteVertexArrays(1, &bucket.fadeVao);
             glDeleteBuffers(1, &bucket.buffer);
         }
         glDeleteBuffers(3, buffers);
@@ -63,9 +70,11 @@ namespace proto
 
     void LowPolyBatch::Begin()
     {
+        hasTranslucent = false;
         for (auto& bucket : buckets)
         {
             bucket.instances.clear();
+            bucket.translucent.clear();
         }
     }
 
@@ -108,8 +117,13 @@ namespace proto
         return offset;
     }
 
-    void LowPolyBatch::Add(
-        int id, const M4& transform, V3 color, const AnimationClip* clip, float time, int mask)
+    void LowPolyBatch::Add(int id,
+                           const M4& transform,
+                           V3 color,
+                           const AnimationClip* clip,
+                           float time,
+                           int mask,
+                           float opacity)
     {
         const auto* model = LowPolyLibrary::Get().Model(id);
         if (!model)
@@ -148,7 +162,7 @@ namespace proto
             }
         }
         // Static/rest-pose meshes use the identity matrix at offset zero for every joint.
-        value.color[3] = clip && clip->bones ? 1.f : 0.f;
+        value.color[3] = clip && clip->bones ? opacity : -opacity;
         size_t bucket = 0, triangles = 16;
         while (triangles * 3 < model->count && bucket + 1 < buckets.size())
         {
@@ -159,7 +173,15 @@ namespace proto
         {
             throw std::runtime_error("Model exceeds batch triangle limit");
         }
-        buckets[bucket].instances.push_back(value);
+        if (opacity < 1.f)
+        {
+            buckets[bucket].translucent.push_back(value);
+            hasTranslucent = true;
+        }
+        else
+        {
+            buckets[bucket].instances.push_back(value);
+        }
     }
 
     uint64_t LowPolyBatch::Upload()
@@ -176,24 +198,34 @@ namespace proto
         }
         for (auto& bucket : buckets)
         {
-            if (bucket.instances.empty())
+            if (bucket.instances.empty() && bucket.translucent.empty())
             {
                 continue;
             }
-            size_t required = bucket.instances.size() * sizeof(Instance);
+            size_t opaqueBytes = bucket.instances.size() * sizeof(Instance);
+            size_t fadeBytes = bucket.translucent.size() * sizeof(Instance);
+            size_t required = opaqueBytes + fadeBytes;
             glBindBuffer(GL_ARRAY_BUFFER, bucket.buffer);
             if (required > bucket.capacity)
             {
                 bucket.capacity = std::max(required, bucket.capacity * 2);
                 glBufferData(GL_ARRAY_BUFFER, bucket.capacity, nullptr, GL_STREAM_DRAW);
             }
-            glBufferSubData(GL_ARRAY_BUFFER, 0, required, bucket.instances.data());
+            if (opaqueBytes)
+            {
+                glBufferSubData(GL_ARRAY_BUFFER, 0, opaqueBytes, bucket.instances.data());
+            }
+            if (fadeBytes)
+            {
+                glBufferSubData(GL_ARRAY_BUFFER, opaqueBytes, fadeBytes, bucket.translucent.data());
+                BindInstanceAttributes(bucket.fadeVao, bucket.buffer, opaqueBytes);
+            }
             bytes += required;
         }
         return bytes;
     }
 
-    uint64_t LowPolyBatch::Draw(GLuint program)
+    uint64_t LowPolyBatch::Draw(GLuint program, Part part)
     {
         const char* names[] = {"u_Vertices", "u_Bones", "u_Masks"};
         for (int i = 0; i < 3; ++i)
@@ -206,11 +238,16 @@ namespace proto
         int triangles = 16;
         for (auto& bucket : buckets)
         {
-            if (!bucket.instances.empty())
+            size_t count =
+                part == Part::Translucent ? bucket.translucent.size() : bucket.instances.size();
+            if (part == Part::All)
             {
-                glBindVertexArray(bucket.vao);
-                glDrawArraysInstanced(
-                    GL_TRIANGLES, 0, triangles * 3, GLsizei(bucket.instances.size()));
+                count += bucket.translucent.size();
+            }
+            if (count)
+            {
+                glBindVertexArray(part == Part::Translucent ? bucket.fadeVao : bucket.vao);
+                glDrawArraysInstanced(GL_TRIANGLES, 0, triangles * 3, GLsizei(count));
                 ++calls;
             }
             triangles *= 2;
@@ -223,7 +260,7 @@ namespace proto
         size_t count = 0;
         for (const auto& bucket : buckets)
         {
-            count += bucket.instances.size();
+            count += bucket.instances.size() + bucket.translucent.size();
         }
         return count;
     }

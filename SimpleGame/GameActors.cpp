@@ -180,10 +180,8 @@ namespace proto
                            Direction(direction.x, direction.z),
                            31,
                            color,
-                           visualKind == 3 ? .35f
-                           : visualKind    ? .16f
-                                           : .27f,
-                           9);
+                           visualKind == 3 ? .82f : .62f,
+                           16);
     }
 
     void LootActor::Gather(RenderInstances& output, const FrameContext& context) const
