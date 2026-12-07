@@ -8,6 +8,25 @@
 
 namespace proto
 {
+    std::filesystem::path CampaignWorld::SaveSlotPath()
+    {
+        wchar_t exe[MAX_PATH] = {};
+        GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        // Keep the existing default filename as the single slot, including nondefault seeds.
+        return std::filesystem::path(exe).parent_path() / "Saves" / "campaign-911-v1.save";
+    }
+
+    bool CampaignWorld::EnableSaving()
+    {
+        persistence = true;
+        if (!Save())
+        {
+            persistence = false;
+            return false;
+        }
+        return true;
+    }
+
     bool CampaignWorld::Save() const
     {
         if (!persistence)
@@ -84,6 +103,7 @@ namespace proto
         if (!saved)
         {
             std::cerr << "[CAMPAIGN] Save failed: " << savePath.string() << '\n';
+            std::filesystem::remove(temporary, error);
         }
         return saved;
     }

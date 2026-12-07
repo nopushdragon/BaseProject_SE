@@ -277,14 +277,22 @@ void WindowHost::Key(GLFWwindow* window, int key, int, int action, int modifiers
     host.keys[key] = down;
     if (pressed && key == GLFW_KEY_ESCAPE)
     {
-        host.RequestClose();
+        if (!host.renderer || !host.renderer->CancelTitleDialog())
+        {
+            host.RequestClose();
+        }
     }
     else if (pressed && host.renderer)
     {
         unsigned char command = CommandKey(key, modifiers);
         if (command)
         {
+            bool wasTitle = host.renderer->OnTitleScreen();
             host.renderer->Command(command);
+            if (wasTitle && !host.renderer->OnTitleScreen())
+            {
+                host.ResetInput();
+            }
         }
     }
 }
@@ -299,7 +307,12 @@ void WindowHost::Mouse(GLFWwindow* window, int button, int action, int)
         host.Pointer(x, y);
         if (button == GLFW_MOUSE_BUTTON_LEFT)
         {
+            bool wasTitle = host.renderer->OnTitleScreen();
             host.renderer->AttackButton(action == GLFW_PRESS);
+            if (wasTitle && !host.renderer->OnTitleScreen())
+            {
+                host.ResetInput();
+            }
         }
         if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS)
         {

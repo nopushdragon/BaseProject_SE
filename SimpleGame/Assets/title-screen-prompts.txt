@@ -1,0 +1,21 @@
+Built-in image_gen source prompts
+
+TITLE
+Use case: ui-mockup
+Asset type: production game title-screen raster artwork, landscape 16:9, 1600 by 900 if possible.
+Create a simple, polished title screen for the Korean medieval fantasy RPG "마지막 등불". The existing game has small simple low-poly medieval houses and paper-like pixel characters, subdued moss green, blue slate, warm amber lantern light. Keep that simple illustrated pixel-inspired style, clearly readable and restrained, no photorealism.
+Background scene: a quiet medieval village in mist at twilight, a single warm lantern in the left foreground, modest houses and a narrow path receding into fog, room around the central title and menu. The world feels dark but the light offers hope.
+Exact text at upper center around x800 y255: "마지막 등불". Beautiful legible Korean title lettering in warm pale gold, ample spacing.
+Exactly two rectangular image buttons vertically stacked in the lower center. Button 1 bounds approximately x610..990 y510..585, labeled exactly "새로하기". Button 2 bounds x610..990 y620..695, labeled exactly "이어하기". Buttons have a charcoal green inset, a fine aged gold frame, and clear cream Korean lettering. Consistent width and height, generous space between. Menu must be visible and readable.
+No other text, no badges, no keyboard hints, no logo, no watermark. View is the actual flat game screen, with no device framing.
+
+CONFIRMATION
+Use case: ui-mockup
+Asset type: production transparent raster confirmation dialog for a Korean medieval RPG.
+Create one isolated flat game dialog panel with a genuinely transparent background. Landscape 16:9 canvas. Center the panel with generous transparent margins. Outer dialog bounds approximately x340..1260 y260..640 in a 1600 by 900 coordinate system.
+Style: simple pixel-inspired painted medieval game UI, dark charcoal/moss-green matte inset, subtle fine aged gold double frame and simple square corner ornaments. Restrained, readable, suited to a village/lantern themed title screen.
+All Korean text must be exact, crisp, centered, comfortably inside the frame.
+Heading in pale gold, large: "새로 시작할까요?"
+Body in clear warm cream, two centered lines: "현재 세이브 데이터가 삭제됩니다." then "정말 하시겠습니까?"
+Two image buttons along the bottom of the panel, equal width and height. Left button around x460..740 y535..605 with label "취소". Right button around x860..1140 y535..605 with label "확인". Same charcoal-green fill, golden border, cream label, and sufficient spacing.
+Only one panel, no background scenery, no additional labels, no icons, no watermark. Keep the panel opaque and the area outside it fully transparent.

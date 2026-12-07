@@ -96,7 +96,8 @@ namespace proto
     CampaignWorld::CampaignWorld(uint32_t seed,
                                  std::shared_ptr<SceneGraph> graph,
                                  bool persist,
-                                 bool loadSaved)
+                                 bool loadSaved,
+                                 std::filesystem::path saveFile)
         : LevelOne(seed, std::move(graph)), persistence(persist)
     {
         scene->DestroyAll<EnemyActor>(root);
@@ -119,13 +120,10 @@ namespace proto
             scene->Spawn<CampaignPoint>(overworld, r, 2, EntrancePosition(r));
         }
         SpawnStoryPoints();
-        wchar_t exe[MAX_PATH] = {};
-        GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        savePath = std::filesystem::path(exe).parent_path() / "Saves" /
-                   ("campaign-" + std::to_string(seed) + "-v1.save");
-        if (persistence && loadSaved)
+        savePath = saveFile.empty() ? SaveSlotPath() : saveFile;
+        if (loadSaved && (persistence || !saveFile.empty()))
         {
-            Load();
+            loadedSave = Load();
         }
         Populate();
         PopulateAdventurers();

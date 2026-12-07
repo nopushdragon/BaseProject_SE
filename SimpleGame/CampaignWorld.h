@@ -82,7 +82,8 @@ namespace proto
         CampaignWorld(uint32_t seed,
                       std::shared_ptr<SceneGraph> scene = {},
                       bool persistence = false,
-                      bool loadSaved = true);
+                      bool loadSaved = true,
+                      std::filesystem::path saveFile = {});
         ~CampaignWorld();
         void Update(float dt, float dx, float dz, const std::function<bool(V3)>& loaded) override;
         void Interact(ActorId target = 0);
@@ -92,6 +93,14 @@ namespace proto
         void LeaveDungeon();
         bool Save() const;
         bool Load();
+        static std::filesystem::path SaveSlotPath();
+        bool EnableSaving();
+
+        bool LoadedSave() const
+        {
+            return loadedSave;
+        }
+
         int Region() const;
         int CompletedTowns() const;
 
@@ -221,6 +230,7 @@ namespace proto
         std::array<ActorId, RegionCount + 1> dungeonRoots{};
         std::function<void(int)> choiceAction;
         bool persistence = false;
+        bool loadedSave = false;
         std::filesystem::path savePath;
         std::deque<WorldEvent> events;
         uint64_t nextEvent = 1;

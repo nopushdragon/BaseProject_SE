@@ -237,6 +237,10 @@
     <ClCompile Include="CampaignTests.cpp" />
     <ClCompile Include="CampaignRenderer.cpp" />
     <ClCompile Include="SpriteUI.cpp" />
+    <ClCompile Include="TitleScreen.cpp" />
+    <ClCompile Include="TitleFlow.cpp" />
+    <ClCompile Include="TitleScreenTests.cpp" />
+    <ClInclude Include="TitleScreen.h" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />
     <ClCompile Include="SpriteArt.cpp" />
@@ -254,6 +258,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Monitor\index.html" />
+    <None Include="Assets\title-screen.png" />
+    <None Include="Assets\title-confirm.png" />
+    <None Include="Assets\title-screen-prompts.txt" />
     <None Include="Assets\village-houses-simple.png" />
     <None Include="Assets\regional-ground-simple.png" />
     <None Include="Shaders\UI.vs" /><None Include="Shaders\UI.fs" />

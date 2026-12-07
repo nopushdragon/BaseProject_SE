@@ -382,7 +382,24 @@ float SpriteUI::Text(float x,
     return float(cell.image.w);
 }
 
-void SpriteUI::Flush()
+void SpriteUI::Image(GLuint image, ImageRect destination, ImageRect source, proto::V3 color)
+{
+    Flush();
+    auto vertex = [&](float x, float y, float u, float v)
+    {
+        return Vertex{x / 800 - 1, 1 - y / 450, u, v, color.x, color.y, color.z, 1};
+    };
+    const auto& d = destination;
+    const auto& s = source;
+    Vertex a = vertex(d.x, d.y, s.x, s.y);
+    Vertex b = vertex(d.x + d.w, d.y, s.x + s.w, s.y);
+    Vertex c = vertex(d.x + d.w, d.y + d.h, s.x + s.w, s.y + s.h);
+    Vertex e = vertex(d.x, d.y + d.h, s.x, s.y + s.h);
+    vertices.insert(vertices.end(), {a, b, c, a, c, e});
+    Flush(image);
+}
+
+void SpriteUI::Flush(GLuint image)
 {
     if (vertices.empty())
     {
@@ -390,7 +407,7 @@ void SpriteUI::Flush()
     }
     glUseProgram(program);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindTexture(GL_TEXTURE_2D, image ? image : texture);
     glUniform1i(glGetUniformLocation(program, "u_Atlas"), 0);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);

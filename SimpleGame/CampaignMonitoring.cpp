@@ -446,6 +446,12 @@ namespace proto
 
 void Renderer::StartMonitoring(unsigned short port, bool openBrowser)
 {
+    if (title)
+    {
+        deferredMonitorPort = port;
+        deferredOpenMonitor = openBrowser;
+        return;
+    }
     if (!Campaign() || !port)
     {
         std::cout << "[MONITOR] OFF: "

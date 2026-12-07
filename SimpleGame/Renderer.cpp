@@ -327,8 +327,9 @@ Renderer::Renderer(int w,
                    uint32_t seed,
                    bool campaignMode,
                    bool persistence,
-                   bool freshCampaign)
-    : width(w), height(h)
+                   bool freshCampaign,
+                   bool titleScreen)
+    : campaignSeed(seed), width(w), height(h)
 {
     try
     {
@@ -396,18 +397,29 @@ Renderer::Renderer(int w,
         {
             if (campaignMode)
             {
-                game = std::make_unique<CampaignWorld>(seed, scene, persistence, !freshCampaign);
                 showRange = false;
                 ui = std::make_unique<SpriteUI>(Program("UI.vs", "UI.fs"));
+                if (titleScreen)
+                {
+                    title = std::make_unique<TitleScreen>(CampaignWorld::SaveSlotPath());
+                }
+                else
+                {
+                    game =
+                        std::make_unique<CampaignWorld>(seed, scene, persistence, !freshCampaign);
+                }
             }
             else
             {
                 game = std::make_unique<LevelOne>(seed, scene);
             }
-            player = game->Player().WorldPosition();
-            cameraTarget = player + V3{0, 0, -1};
+            if (game)
+            {
+                player = game->Player().WorldPosition();
+                cameraTarget = player + V3{0, 0, -1};
+            }
         }
-        if (!game)
+        if (!game && !title)
         {
             previewPlayer = scene->Spawn<SpriteActor>(0, "Preview player").Id();
             const V3 homes[] = {{-3, 0, -.8f}, {4, 0, -3}, {-9, 0, -1.9f}, {9, 0, -3}, {0, 0, 15}};
@@ -416,7 +428,10 @@ Renderer::Renderer(int w,
                 scene->Spawn<NpcActor>(0, i, homes[i]);
             }
         }
-        DrainStreaming();
+        if (!title)
+        {
+            DrainStreaming();
+        }
         InitializeBatches();
         initialized = true;
     }
@@ -450,6 +465,7 @@ void Renderer::Shutdown()
 
     pendingChunks.clear();
     initialized = false;
+    title.reset();
     ui.reset();
     for (auto& font : legacyFonts)
     {
@@ -539,6 +555,10 @@ void Renderer::Shutdown()
 
 void Renderer::Zoom(double steps)
 {
+    if (title)
+    {
+        return;
+    }
     auto* campaign = Campaign();
     if (!std::isfinite(steps) || (campaign && (campaign->dialogOpen || campaign->inventoryOpen)))
     {
@@ -768,7 +788,7 @@ void Renderer::Update(float dt, float dx, float dz)
     {
         game->performance = {};
     }
-    if (!initialized)
+    if (!initialized || title)
     {
         return;
     }
@@ -873,6 +893,11 @@ void Renderer::Update(float dt, float dx, float dz)
 
 void Renderer::Command(unsigned char key)
 {
+    if (title)
+    {
+        StartTitleAction(title->Command(key));
+        return;
+    }
     if (auto* campaign = Campaign())
     {
         if (key == '\t' && !campaign->dialogOpen && !campaign->inventoryOpen)
@@ -1251,6 +1276,12 @@ void Renderer::Draw()
 
     if (!initialized)
     {
+        return;
+    }
+
+    if (title)
+    {
+        uiCalls = drawCalls = title->Draw(*ui, width, height);
         return;
     }
 

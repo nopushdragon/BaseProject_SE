@@ -116,4 +116,13 @@
     <ClInclude Include="Adventurer.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="WorldProps.h"><Filter>Header Files</Filter></ClInclude>
   </ItemGroup>
-<ItemGroup><ClCompile Include="RenderPerformance.cpp"><Filter>소스 파일</Filter></ClCompile><ClInclude Include="PerformanceMetrics.h"><Filter>헤더 파일</Filter></ClInclude></ItemGroup><ItemGroup><ClCompile Include="SpriteArt.cpp"><Filter>소스 파일</Filter></ClCompile></ItemGroup><ItemGroup><ClCompile Include="Settlement.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="Waystone.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="SettlementTests.cpp"><Filter>소스 파일</Filter></ClCompile><ClInclude Include="Settlement.h"><Filter>헤더 파일</Filter></ClInclude></ItemGroup></Project>
+<ItemGroup><ClCompile Include="RenderPerformance.cpp"><Filter>소스 파일</Filter></ClCompile><ClInclude Include="PerformanceMetrics.h"><Filter>헤더 파일</Filter></ClInclude></ItemGroup><ItemGroup><ClCompile Include="SpriteArt.cpp"><Filter>소스 파일</Filter></ClCompile></ItemGroup><ItemGroup><ClCompile Include="Settlement.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="Waystone.cpp"><Filter>소스 파일</Filter></ClCompile><ClCompile Include="SettlementTests.cpp"><Filter>소스 파일</Filter></ClCompile><ClInclude Include="Settlement.h"><Filter>헤더 파일</Filter></ClInclude></ItemGroup>  <ItemGroup>
+    <ClCompile Include="TitleScreen.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="TitleFlow.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="TitleScreenTests.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClInclude Include="TitleScreen.h"><Filter>헤더 파일</Filter></ClInclude>
+    <None Include="Assets\title-screen.png"><Filter>리소스 파일</Filter></None>
+    <None Include="Assets\title-confirm.png"><Filter>리소스 파일</Filter></None>
+    <None Include="Assets\title-screen-prompts.txt"><Filter>리소스 파일</Filter></None>
+  </ItemGroup>
+</Project>

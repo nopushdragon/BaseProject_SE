@@ -6,6 +6,7 @@
 #include "SpriteUI.h"
 #include "MonitorServer.h"
 #include "LowPolyRender.h"
+#include "TitleScreen.h"
 #include <chrono>
 #include "Dependencies/glew.h"
 #include <map>
@@ -23,7 +24,8 @@ public:
              uint32_t seed = 1,
              bool campaignMode = false,
              bool persistence = false,
-             bool freshCampaign = false);
+             bool freshCampaign = false,
+             bool titleScreen = false);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -50,6 +52,14 @@ public:
     bool SelfTest();
     bool LevelTest();
     bool CampaignTest(const std::string& captures);
+    bool TitleTest(const std::string& captures);
+    bool CancelTitleDialog();
+
+    bool OnTitleScreen() const
+    {
+        return bool(title);
+    }
+
     void Click(int x, int y);
     void Pointer(int x, int y);
     void AttackButton(bool down);
@@ -131,6 +141,12 @@ private:
     void SyncCampaignScene();
     proto::CampaignWorld* Campaign() const;
     std::unique_ptr<SpriteUI> ui;
+    std::unique_ptr<TitleScreen> title;
+    uint32_t campaignSeed = 911;
+    unsigned short deferredMonitorPort = 0;
+    bool deferredOpenMonitor = false;
+    void StartTitleAction(TitleScreen::Action action);
+    void ClearCampaignScene();
     int sceneRevision = 0;
     uint64_t uiCalls = 0;
     void ResetLevel(uint32_t seed);

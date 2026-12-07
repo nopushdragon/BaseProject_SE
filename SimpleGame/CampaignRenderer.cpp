@@ -41,6 +41,11 @@ void Renderer::SyncCampaignScene()
 
 void Renderer::Click(int x, int y)
 {
+    if (title)
+    {
+        StartTitleAction(title->Click(x, y, width, height));
+        return;
+    }
     auto* campaign = Campaign();
     if (!campaign)
     {

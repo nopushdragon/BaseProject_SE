@@ -7,6 +7,8 @@ Blender 모델 286개와 클립 150개를 캠페인에 연결했다. 장비 68�
 
 ## 현재 기본 실행 — 마지막 등불 캠페인
 
+실행하면 이미지 타이틀에서 새로하기와 이어하기를 선택한다. 세이브가 있으면 새로하기 전에 삭제 경고와 확인창이 뜨며, 취소하면 타이틀로 돌아간다. 저장이 없으면 이어하기는 비활성화된다.
+
 재울에서 시작하는 성장형 RPG 프로토타입이다. 중앙과 외곽을 잇는 12개 길로 일곱 마을을 자유롭게 오가며 마을별 이야기를 해결한다. 일곱 마을의 메인 의뢰를 모두 완료하면 흑무 침공과 최종 퀘스트가 시작된다. NPC·전송석에 접근해 E·오른쪽 클릭 또는 대화 버튼으로 상호작용한다. 기존 파밍 테스트는 `--legacy-level`로 실행한다.
 
 - [수동 전투·달리기·장비·AI 모험가·생활 월드](docs/rpg-systems.md)
@@ -46,7 +48,7 @@ Blender 모델 286개와 클립 150개를 캠페인에 연결했다. 장비 68�
 
 1. Visual Studio에서 `SimpleGame.sln`을 연다. C++ 데스크톱 개발 도구, MSVC v143(또는 v145), Windows SDK 10 및 PATH의 Python 3.10 이상이 필요하다. 모델 원본을 변경하지 않으면 Blender는 필요하지 않다.
 2. `Release / x64` 구성을 선택해 빌드한다. C++17 및 OpenGL 3.3 호환 프로필이 필요하다.
-3. `x64/Release/SimpleGame.exe`를 실행한다. 기본 캠페인이 시작되면 FPS와 draw call을 보여주는 HTML 모니터도 기본 브라우저에서 자동으로 열린다. 작업 디렉터리는 자유롭게 지정할 수 있다.
+3. `x64/Release/SimpleGame.exe`를 실행해 타이틀에서 새로하기나 이어하기를 선택한다. 캠페인이 시작되면 FPS와 draw call을 보여주는 HTML 모니터도 기본 브라우저에서 자동으로 열린다. 작업 디렉터리는 자유롭게 지정할 수 있다.
 4. GLFW는 `ThirdParty/GLFW`의 소스를 솔루션에서 정적으로 자동 빌드한다. 별도 설치·다운로드나 GLFW DLL은 필요하지 않다. 셰이더, 환경 PNG, 모니터 페이지와 `glew32.dll`은 빌드 후 출력 폴더에 복사된다. 배포할 때 DLL과 `Shaders`, `Assets`, `Monitor` 폴더도 함께 옮긴다.
 
 Visual Studio의 F5 실행 대상은 Windows GUI 프로그램이다. 기존 `main`의 CRT 초기화와
@@ -55,6 +57,12 @@ Visual Studio의 F5 실행 대상은 Windows GUI 프로그램이다. 기존 `mai
 `Logs/launcher-output.log`, `Logs/launcher-errors.log`로 출력한다. FPS/draw call은 기존
 프로파일 로그와 VS 출력 창에도 기록한다. `--hidden`은 새 콘솔을 만들지 않으며 테스트의
 stdout/stderr 파일·파이프 리다이렉션을 유지한다.
+
+세이브 슬롯은 실행 파일 옆 `Saves/campaign-911-v1.save` 하나를 사용한다. 기존 기본 저장 파일명을 유지하며, 월드 시드도 해당 파일 안에서 읽는다. 이어하기는 저장된 퀘스트·성장·장비·주거를 복원하고 마지막 안전 마을에서 재개한다. 새로하기를 확인하면 새 게임의 초기 상태를 같은 파일에 저장한다. 저장은 임시 파일을 만든 뒤 교체하며 읽기·쓰기 실패는 타이틀에 표시한다. `--new-game`으로 실행해도 타이틀에서 확인한다. 타이틀의 Esc는 종료하고 확인창의 Esc는 취소한다.
+
+타이틀과 확인창은 `Assets/title-screen.png`, `Assets/title-confirm.png`를 한 번 읽어 텍스처로 표시한다. 버튼 글자와 테두리도 원본 PNG에 포함되어 있다. 화면 비율이 다르면 여백을 두고 그림 비율을 유지하며 클릭 좌표를 보정한다. [이미지 생성 프롬프트](SimpleGame/Assets/title-screen-prompts.txt)
+
+숨김 검증은 `--title-test --hidden --no-open-monitor --monitor-port 0 --capture title.bmp`로 실행한다. 별도의 임시 슬롯에서 새 게임·이어하기·덮어쓰기·취소·파일 오류·화면 비율을 검사한다.
 
 기본 캠페인: WASD/방향키 이동, Shift 달리기, 마우스 왼쪽 수동 공격(공격 중 제자리), 휠 확대·축소, Tab 메인 의뢰 추적 변경, Space 이동 방향 대쉬(정지 중에는 마지막 이동 방향), I 가방, E/Enter/오른쪽 클릭 상호작용.
 

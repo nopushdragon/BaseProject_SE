@@ -7,6 +7,11 @@ void Renderer::Pointer(int x, int y)
 {
     pointerX = x;
     pointerY = y;
+    if (title)
+    {
+        title->Pointer(x, y, width, height);
+        return;
+    }
     if (!game)
     {
         return;
@@ -33,6 +38,14 @@ void Renderer::Pointer(int x, int y)
 
 void Renderer::AttackButton(bool down)
 {
+    if (title)
+    {
+        if (down)
+        {
+            Click(pointerX, pointerY);
+        }
+        return;
+    }
     auto* c = Campaign();
     if (!c)
     {

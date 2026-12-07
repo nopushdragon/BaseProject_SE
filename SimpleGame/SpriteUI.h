@@ -12,6 +12,17 @@ public:
     ~SpriteUI();
     void Begin();
     unsigned End();
+
+    struct ImageRect
+    {
+        float x, y, w, h;
+    };
+
+    // Source coordinates are normalized. Images use the same 1600x900 UI canvas.
+    void Image(GLuint image,
+               ImageRect destination,
+               ImageRect source = {0, 0, 1, 1},
+               proto::V3 color = {1, 1, 1});
     void Widget(int id, float x, float y, float w, float h);
     void ItemIcon(int id, float x, float y, float size);
     void Panel(float x, float y, float w, float h);
@@ -56,5 +67,5 @@ private:
     std::vector<Vertex> vertices;
     void ResetAtlas();
     void Quad(Rect uv, float x, float y, float w, float h, proto::V3 color, float alpha = 1);
-    void Flush();
+    void Flush(GLuint image = 0);
 };

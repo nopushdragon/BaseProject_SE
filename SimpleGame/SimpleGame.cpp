@@ -39,7 +39,8 @@ namespace
             for (int i = 1; i < argc; ++i)
             {
                 std::string argument(argv[i]);
-                hidden = hidden || argument == "--hidden" || argument == "--monitor-test";
+                hidden = hidden || argument == "--hidden" || argument == "--monitor-test" ||
+                         argument == "--title-test";
             }
             bool output = Usable(stdout);
             bool error = Usable(stderr);
@@ -194,7 +195,7 @@ int main(int argc, char** argv)
     ApplicationConsole console(argc, argv);
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
-         newGame = false, monitorTest = false, windowTest = false;
+         newGame = false, monitorTest = false, windowTest = false, titleTest = false;
     uint32_t seed = 911;
     std::string capture, performanceCapture;
 
@@ -204,7 +205,12 @@ int main(int argc, char** argv)
     {
         std::string arg = argv[i];
 
-        if (arg == "--window-test")
+        if (arg == "--title-test")
+        {
+            titleTest = true;
+            hidden = true;
+        }
+        else if (arg == "--window-test")
         {
             windowTest = true;
         }
@@ -304,11 +310,12 @@ int main(int argc, char** argv)
         }
         else
         {
-            std::cerr << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
-                         "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
-                         "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
-                         "0..65535] [--no-open-monitor] [--monitor-test] [--window-test] "
-                         "[--perf-test output.csv]\n";
+            std::cerr
+                << "Usage: SimpleGame [--self-test] [--capture file.bmp] [--gallery] "
+                   "[--hidden] [--post-off] [--village] [--level-test] [--playtest] [--seed "
+                   "number] [--campaign-test] [--legacy-level] [--new-game] [--monitor-port "
+                   "0..65535] [--no-open-monitor] [--monitor-test] [--window-test] [--title-test] "
+                   "[--perf-test output.csv]\n";
 
             return 2;
         }
@@ -317,7 +324,8 @@ int main(int argc, char** argv)
     if (monitorTest)
     {
         if (village || selfTest || gallery || levelTest || playTest || legacy || campaignTest ||
-            !performanceCapture.empty() || !capture.empty() || windowTest || monitorPort == 0)
+            !performanceCapture.empty() || !capture.empty() || windowTest || titleTest ||
+            monitorPort == 0)
         {
             std::cerr << "Monitor test requires campaign mode, a port and no other test mode.\n";
             return 2;
@@ -353,6 +361,14 @@ int main(int argc, char** argv)
     std::cout << "OpenGL: " << glGetString(GL_VERSION) << "\nGPU: " << glGetString(GL_RENDERER)
               << "\n";
     bool campaignMode = !(village || selfTest || gallery || levelTest || playTest || legacy);
+    if (titleTest &&
+        (!campaignMode || campaignTest || monitorTest || windowTest || !performanceCapture.empty()))
+    {
+        std::cerr << "Title test requires campaign mode and no other test mode.\n";
+        return 2;
+    }
+    bool titleScreen = titleTest || (campaignMode && !campaignTest && !monitorTest && !windowTest &&
+                                     capture.empty() && performanceCapture.empty());
     renderer =
         std::make_unique<Renderer>(window.Width(),
                                    window.Height(),
@@ -361,7 +377,8 @@ int main(int argc, char** argv)
                                    campaignMode,
                                    campaignMode && !campaignTest && !monitorTest && !windowTest &&
                                        capture.empty() && performanceCapture.empty(),
-                                   newGame);
+                                   newGame,
+                                   titleScreen);
 
     if (!renderer->IsInitialized())
     {
@@ -372,6 +389,14 @@ int main(int argc, char** argv)
     }
 
     window.Bind(renderer.get());
+    if (titleTest)
+    {
+        bool ok = renderer->TitleTest(
+            capture.empty() ? "" : capture.substr(0, capture.find_last_of('.')));
+        window.Bind(nullptr);
+        renderer.reset();
+        return ok ? 0 : 1;
+    }
     if (!hidden)
     {
         window.Show();
