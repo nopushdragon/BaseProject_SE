@@ -18,7 +18,7 @@ namespace proto
             L"목수",     L"재봉사", L"문지기",   L"약제사",     L"여관지기", L"수레꾼",
             L"전령",     L"청소부", L"등불지기", L"정원사",     L"장부지기", L"견습생",
             L"연주자",   L"돌보미", L"길잡이",   L"마을장로"};
-        static const wchar_t* names[RegionCount][22] = {
+        static const wchar_t* names[7][22] = {
             {L"누리", L"하람", L"도윤", L"리오", L"예나", L"수호", L"이든", L"나린",
              L"건",   L"아린", L"라온", L"루카", L"세진", L"미루", L"단",   L"유하",
              L"보라", L"해솔", L"연우", L"다희", L"시온", L"가람"},
@@ -41,7 +41,7 @@ namespace proto
              L"원우", L"유담", L"이든솔", L"지율", L"찬솔", L"초아", L"하솔", L"해인",
              L"가온", L"결",   L"다온빛", L"별하", L"솔비", L"연솔"}};
         int job = resident % 22;
-        std::wstring name = names[originRegion][job];
+        std::wstring name = names[originRegion % 7][job];
         if (resident >= 48)
         {
             name = L"이어온 " + std::to_wstring(identity);
@@ -54,7 +54,8 @@ namespace proto
         {
             name += L"빈";
         }
-        return std::wstring(child ? L"아이" : jobs[job]) + L" " + name;
+        return (originRegion >= 7 ? std::wstring(Regions()[originRegion].name) + L" " : L"") +
+               std::wstring(child ? L"아이" : jobs[job]) + L" " + name;
     }
 
     std::wstring TownNpc::Purpose() const

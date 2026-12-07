@@ -7,7 +7,21 @@ using namespace proto;
 
 bool Renderer::CancelTitleDialog()
 {
-    return title && title->Cancel();
+    if (title)
+    {
+        return title->Cancel();
+    }
+    if (auto* campaign = Campaign())
+    {
+        bool open = campaign->questOpen || campaign->helpOpen || campaign->inventoryOpen;
+        campaign->questOpen = campaign->helpOpen = campaign->inventoryOpen = false;
+        if (open)
+        {
+            CancelInput();
+        }
+        return open;
+    }
+    return false;
 }
 
 void Renderer::ClearCampaignScene()
@@ -60,7 +74,7 @@ void Renderer::StartTitleAction(TitleScreen::Action action)
         std::string magic;
         int version = 0;
         if (!(saved >> magic >> version >> seed) || magic != "LAST_LANTERN_CAMPAIGN" ||
-            version < 1 || version > 5)
+            version < 1 || version > 6)
         {
             title->Error(L"세이브 파일을 읽을 수 없습니다. 파일을 확인해 주세요.");
             return;

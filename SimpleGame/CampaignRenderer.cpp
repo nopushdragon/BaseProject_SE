@@ -52,6 +52,10 @@ void Renderer::Click(int x, int y)
         return;
     }
     float X = float(x) * 1600 / std::max(width, 1), Y = float(y) * 900 / std::max(height, 1);
+    if (JournalClick(X, Y))
+    {
+        return;
+    }
     if (!campaign->dialogOpen && !campaign->Player().dead && X < 108 && Y > 784)
     {
         campaign->inventoryOpen = !campaign->inventoryOpen;
@@ -171,23 +175,23 @@ void Renderer::CampaignOverlay()
     draw.Text(239, 96, 85, 27, L"희망 " + std::to_wstring(world.hope), 18);
     draw.Text(650, 35, 350, 45, world.Location(), 28, {.94f, .86f, .67f});
     int region = world.Region();
-    draw.Panel(1140, 28, 432, 126);
-    draw.Text(1159, 41, 26, 32, L"!", 28, {1.f, .82f, .21f}, true);
-    draw.Text(1193, 46, 355, 32, world.ObjectiveTitle(), 21, {.94f, .81f, .52f});
-    draw.Text(1165, 87, 380, 52, world.Objective(), 19);
-    if (world.sideStage[region] > 0 && world.sideStage[region] < 3)
+    auto journal = world.QuestJournal();
+    int shown = 0;
+    for (const auto& quest : journal)
     {
-        draw.Panel(1180, 167, 392, 83);
-        draw.Text(1194, 176, 22, 29, L"!", 24, {.31f, .70f, 1.f}, true);
-        draw.Text(1221, 181, 336, 25, Regions()[region].sideName, 18, {.51f, .75f, .82f});
-        draw.Text(1200,
-                  210,
-                  350,
-                  30,
-                  world.sideStage[region] == 1 ? Regions()[region].sideItem
-                                               : Regions()[region].sideNpc,
-                  17);
+        if (!quest.tracked || shown >= 3)
+        {
+            continue;
+        }
+        float y = 98.f + shown++ * 82.f;
+        draw.Panel(1138, y, 434, 76);
+        draw.Text(
+            1151, y + 7, 24, 32, L"!", 25, quest.side ? V3{.31f, .7f, 1} : V3{1, .82f, .21f}, true);
+        draw.Text(1185, y + 9, 370, 29, quest.title, 20);
+        draw.Text(1154, y + 38, 398, 36, quest.objective, 17);
     }
+    draw.MenuArt(2, {1518, 20, 60, 60});
+    draw.MenuArt(1, {112, 792, 68, 68});
     auto project = [&](V3 p)
     {
         float X =
@@ -289,12 +293,47 @@ void Renderer::CampaignOverlay()
             draw.Icon(2, 1280, 802, 27, {.92f, .77f, .49f});
             draw.Text(1320, 801, 222, 45, action, 20);
         }
-        V3 goal = project(world.ObjectivePosition());
-        if (goal.x < 45 || goal.x > 1550 || goal.y < 180 || goal.y > 760)
+        int marker = 0;
+        for (const auto& quest : journal)
         {
+            if (!quest.tracked)
+            {
+                continue;
+            }
+            if (world.instance >= 0 &&
+                (quest.side || (quest.region != world.Region() && quest.id != RegionCount * 2)))
+            {
+                continue;
+            }
+            V3 target = quest.position;
+            if (world.instance >= 0 && !quest.side && quest.region == world.Region())
+            {
+                target = world.Boss() ? world.map->bossRoom : world.map->start;
+            }
+            V3 goal = project(target + V3{0, 1.5f, 0});
+            bool outside = goal.x < 45 || goal.x > 1550 || goal.y < 180 || goal.y > 760;
             goal.x = std::clamp(goal.x, 50.f, 1530.f);
             goal.y = std::clamp(goal.y, 185.f, 750.f);
-            draw.Icon(1, goal.x - 12, goal.y - 12, 24, {.9f, .74f, .36f});
+            if (outside)
+            {
+                goal.y = std::clamp(goal.y + (marker++ % 3) * 34.f, 185.f, 750.f);
+            }
+            draw.Text(goal.x - 12,
+                      goal.y - 22,
+                      34,
+                      42,
+                      L"!",
+                      32,
+                      quest.side ? V3{.25f, .65f, 1} : V3{1, .82f, .15f},
+                      true);
+            draw.Text(goal.x - 65,
+                      goal.y + 20,
+                      150,
+                      26,
+                      Regions()[quest.region].name,
+                      15,
+                      quest.side ? V3{.5f, .8f, 1} : V3{1, .88f, .4f},
+                      true);
         }
     }
     if (world.InvasionReveal() > 0)
@@ -306,7 +345,7 @@ void Renderer::CampaignOverlay()
                   640,
                   950,
                   45,
-                  time > 2.8f ? L"일곱 마을에 새벽이 오는 듯했다" : L"흑무의 왕 아르덴이 강림했다",
+                  time > 2.8f ? L"모든 마을에 새벽이 오는 듯했다" : L"흑무의 왕 아르덴이 강림했다",
                   29,
                   {1.f, .71f, .39f});
         draw.Text(325,
@@ -339,6 +378,10 @@ void Renderer::CampaignOverlay()
         draw.Text(560, 416, 480, 60, L"남겨진 기록과 함께, 다음 여정을 잇는다.", 21);
         draw.Panel(580, 490, 440, 65);
         draw.Text(675, 505, 310, 40, L"등불을 잇는다", 23);
+    }
+    if (world.questOpen || world.helpOpen)
+    {
+        JournalOverlay();
     }
     if (world.inventoryOpen)
     {
@@ -545,13 +588,24 @@ bool Renderer::CampaignTest(const std::string& captures)
     SyncCampaignScene();
     campaign->Interact();
     Draw();
-    bool stoneUi = campaign->dialogOpen && campaign->choices.size() == RegionCount;
+    bool stoneUi = campaign->dialogOpen && campaign->choices.size() <= 9;
     if (!captures.empty())
     {
         ok = Capture(captures + "-waystone-menu.bmp") && ok;
     }
-    // Select the seventh town through the same scaled mouse hit region used by the player.
-    Click(int((250 + (RegionCount - 1.5f) * 1100.f / RegionCount) * width / 1600),
+    for (int page = 0; page < 2; ++page)
+    {
+        auto next = std::find(campaign->choices.begin(), campaign->choices.end(), L"다음");
+        if (next == campaign->choices.end())
+        {
+            stoneUi = false;
+            break;
+        }
+        int n = int(campaign->choices.size()), index = int(next - campaign->choices.begin());
+        Click(int((250 + (index + .5f) * 1100 / n) * width / 1600), height * 807 / 900);
+    }
+    int index = 5;
+    Click(int((250 + (index + .5f) * 1100 / campaign->choices.size()) * width / 1600),
           height * 807 / 900);
     Draw();
     stoneUi = stoneUi && !campaign->dialogOpen && campaign->Region() == RegionCount - 1 &&
@@ -579,7 +633,7 @@ bool Renderer::CampaignTest(const std::string& captures)
         }
     }
     std::cout << "WAYSTONE INPUT " << (stoneUi ? "PASS" : "FAIL")
-              << ": seven destination buttons, actual click, safe arrival and scene streaming\n";
+              << ": paginated destinations, actual clicks, safe arrival and scene streaming\n";
     ok = stoneUi && ok;
     campaign->mainStage.fill(5);
     campaign->Player().SetWorldPosition(TownPosition(0) + V3{0, 0, 5});
@@ -636,7 +690,7 @@ bool Renderer::CampaignTest(const std::string& captures)
     campaign->LeaveDungeon();
     SyncCampaignScene();
     std::cout << "CAMPAIGN RENDER " << (ok ? "PASS" : "FAIL")
-              << ": seven villages, Korean sprite UI, dialogue, optional boss instances, final "
+              << ": nineteen villages, Korean sprite UI, dialogue, optional boss instances, final "
                  "portal, invasion lighting and GL state\n";
     return ok;
 }

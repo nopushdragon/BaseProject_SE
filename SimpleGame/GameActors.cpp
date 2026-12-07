@@ -44,17 +44,19 @@ namespace proto
 
     float PlayerActor::Damage() const
     {
-        return 12.f + (level - 1) * 3.f + weapon * 5.f + Stats(inventory).damage;
+        return (paperDoll ? 14.f : 12.f) + (level - 1) * (paperDoll ? 4.f : 3.f) + weapon * 5.f +
+               Stats(inventory).damage;
     }
 
     float PlayerActor::ShotInterval() const
     {
-        return std::max(.22f, .78f * std::pow(.91f, float(level - 1)));
+        return std::max(.22f, (paperDoll ? .52f : .78f) * std::pow(.91f, float(level - 1)));
     }
 
     float PlayerActor::MaxHp() const
     {
-        return 100.f + (level - 1) * 16.f + Stats(inventory).health;
+        return (paperDoll ? 38.f : 100.f) + (level - 1) * (paperDoll ? 10.f : 16.f) +
+               Stats(inventory).health;
     }
 
     float PlayerActor::MagnetRange() const
@@ -64,12 +66,13 @@ namespace proto
 
     float PlayerActor::MoveSpeed() const
     {
-        return std::min(6.2f, 4.6f + (level - 1) * .05f + Stats(inventory).speed);
+        return paperDoll ? std::min(11.f, 8.f + (level - 1) * .1f + Stats(inventory).speed)
+                         : std::min(6.2f, 4.6f + (level - 1) * .05f + Stats(inventory).speed);
     }
 
     int PlayerActor::NextXp() const
     {
-        return 20 + (level - 1) * 12;
+        return paperDoll ? 14 + (level - 1) * 9 : 20 + (level - 1) * 12;
     }
 
     void EmitPaperDoll(

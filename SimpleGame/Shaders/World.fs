@@ -10,7 +10,7 @@ flat in float v_Opacity;
 uniform sampler2D u_Atlas;
 uniform sampler2D u_HouseAtlas;
 uniform sampler2DArray u_GroundAtlas;
-uniform vec2 u_TownCenters[7];
+uniform vec2 u_TownCenters[19];
 uniform sampler2D u_ShadowMap;
 uniform float u_Time;
 uniform int u_FadePass;
@@ -127,7 +127,7 @@ void main()
     {
         float first = 1e12, second = 1e12;
         int nearest = 0, adjacent = 0;
-        for (int i = 0; i < 7; ++i)
+        for (int i = 0; i < 19; ++i)
         {
             vec2 d = v_Position.xz - u_TownCenters[i];
             float distance = dot(d, d);

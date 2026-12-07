@@ -239,6 +239,9 @@
     <ClCompile Include="SpriteUI.cpp" />
     <ClCompile Include="TitleScreen.cpp" />
     <ClCompile Include="TitleFlow.cpp" />
+    <ClCompile Include="QuestJournal.cpp" />
+    <ClCompile Include="JournalUI.cpp" />
+    <ClCompile Include="WorldExpansionTests.cpp" />
     <ClCompile Include="TitleScreenTests.cpp" />
     <ClInclude Include="TitleScreen.h" />
     <ClCompile Include="World.cpp" />
@@ -259,6 +262,7 @@
   <ItemGroup>
     <None Include="Monitor\index.html" />
     <None Include="Assets\title-screen.png" />
+    <None Include="Assets\journal-ui.png" />
     <None Include="Assets\title-confirm.png" />
     <None Include="Assets\title-screen-prompts.txt" />
     <None Include="Assets\village-houses-simple.png" />

@@ -50,7 +50,7 @@ namespace proto
                                   L"기록원 마을",
                                   L"원정·피난 거점",
                                   L"재건·정착 마을"};
-        return types[r];
+        return types[r % 7];
     }
 
     std::wstring CampaignWorld::SettlementEthos(int r) const
@@ -69,7 +69,7 @@ namespace proto
                                   L"증언 보존",
                                   L"자유로운 왕래",
                                   L"독립과 돌봄의 공존"};
-        return mainStage[r] == 5 ? after[r] : before[r];
+        return mainStage[r] == 5 ? after[r % 7] : before[r % 7];
     }
 
     std::wstring CampaignWorld::SettlementSituation(int r) const

@@ -40,7 +40,7 @@ namespace
             {
                 std::string argument(argv[i]);
                 hidden = hidden || argument == "--hidden" || argument == "--monitor-test" ||
-                         argument == "--title-test";
+                         argument == "--title-test" || argument == "--expansion-test";
             }
             bool output = Usable(stdout);
             bool error = Usable(stderr);
@@ -195,7 +195,8 @@ int main(int argc, char** argv)
     ApplicationConsole console(argc, argv);
     bool selfTest = false, gallery = false, hidden = false, postOff = false;
     bool village = false, levelTest = false, playTest = false, campaignTest = false, legacy = false,
-         newGame = false, monitorTest = false, windowTest = false, titleTest = false;
+         newGame = false, monitorTest = false, windowTest = false, titleTest = false,
+         expansionTest = false;
     uint32_t seed = 911;
     std::string capture, performanceCapture;
 
@@ -205,7 +206,12 @@ int main(int argc, char** argv)
     {
         std::string arg = argv[i];
 
-        if (arg == "--title-test")
+        if (arg == "--expansion-test")
+        {
+            expansionTest = true;
+            hidden = true;
+        }
+        else if (arg == "--title-test")
         {
             titleTest = true;
             hidden = true;
@@ -325,7 +331,7 @@ int main(int argc, char** argv)
     {
         if (village || selfTest || gallery || levelTest || playTest || legacy || campaignTest ||
             !performanceCapture.empty() || !capture.empty() || windowTest || titleTest ||
-            monitorPort == 0)
+            expansionTest || monitorPort == 0)
         {
             std::cerr << "Monitor test requires campaign mode, a port and no other test mode.\n";
             return 2;
@@ -367,18 +373,19 @@ int main(int argc, char** argv)
         std::cerr << "Title test requires campaign mode and no other test mode.\n";
         return 2;
     }
-    bool titleScreen = titleTest || (campaignMode && !campaignTest && !monitorTest && !windowTest &&
-                                     capture.empty() && performanceCapture.empty());
-    renderer =
-        std::make_unique<Renderer>(window.Width(),
-                                   window.Height(),
-                                   !(village || selfTest || gallery),
-                                   seed,
-                                   campaignMode,
-                                   campaignMode && !campaignTest && !monitorTest && !windowTest &&
-                                       capture.empty() && performanceCapture.empty(),
-                                   newGame,
-                                   titleScreen);
+    bool titleScreen =
+        titleTest || (!expansionTest && campaignMode && !campaignTest && !monitorTest &&
+                      !windowTest && capture.empty() && performanceCapture.empty());
+    renderer = std::make_unique<Renderer>(window.Width(),
+                                          window.Height(),
+                                          !(village || selfTest || gallery),
+                                          seed,
+                                          campaignMode,
+                                          campaignMode && !campaignTest && !monitorTest &&
+                                              !windowTest && !expansionTest && capture.empty() &&
+                                              performanceCapture.empty(),
+                                          newGame,
+                                          titleScreen);
 
     if (!renderer->IsInitialized())
     {
@@ -389,6 +396,14 @@ int main(int argc, char** argv)
     }
 
     window.Bind(renderer.get());
+    if (expansionTest)
+    {
+        bool ok = renderer->ExpansionTest(
+            capture.empty() ? "" : capture.substr(0, capture.find_last_of('.')));
+        window.Bind(nullptr);
+        renderer.reset();
+        return ok ? 0 : 1;
+    }
     if (titleTest)
     {
         bool ok = renderer->TitleTest(

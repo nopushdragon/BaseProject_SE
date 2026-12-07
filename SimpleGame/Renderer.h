@@ -53,6 +53,7 @@ public:
     bool LevelTest();
     bool CampaignTest(const std::string& captures);
     bool TitleTest(const std::string& captures);
+    bool ExpansionTest(const std::string& captures);
     bool CancelTitleDialog();
 
     bool OnTitleScreen() const
@@ -66,6 +67,8 @@ public:
     void SprintButton(bool down);
     void CancelInput();
     void InventoryOverlay();
+    void JournalOverlay();
+    bool JournalClick(float x, float y);
     bool PlayTest(const std::string& outputPrefix);
     bool ShutdownTest();
     void SetPostComparison(bool enabled);

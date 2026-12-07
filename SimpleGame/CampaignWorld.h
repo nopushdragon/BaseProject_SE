@@ -144,6 +144,20 @@ namespace proto
         bool HitResident(ActorId id, float damage, ActorId source);
         V3 ObjectivePosition() const;
         std::wstring Objective() const;
+
+        struct QuestEntry
+        {
+            int id, region;
+            bool side, completed, tracked;
+            std::wstring title, objective;
+            V3 position;
+        };
+
+        std::vector<QuestEntry> QuestJournal() const;
+        void TrackQuest(int id, bool enabled);
+        V3 MainQuestPosition(int region) const;
+        std::wstring MainQuestObjective(int region) const;
+        std::array<bool, RegionCount * 2 + 1> questTracking{};
         std::wstring Location() const;
         std::wstring Interaction() const;
         void RecordEvent(WorldEventKind kind,
@@ -186,7 +200,11 @@ namespace proto
         static bool SettlementTest();
         int instance = -1, mapRevision = 0, hope = 0;
         int checkpoint = 0;
+        int finaleRequirements = RegionCount;
         bool dialogOpen = false, inventoryOpen = false;
+        bool questOpen = false, helpOpen = false;
+        int questPage = 0, waystonePage = 0;
+        bool sideQuestTab = false;
         int selectedItem = -1;
         std::wstring inventoryNotice;
         std::array<int, 16> rewardMailbox{};
@@ -216,6 +234,7 @@ namespace proto
 
         std::vector<DamageText> damageTexts;
         static bool SelfTest();
+        static bool ExpansionTest();
 
     protected:
 

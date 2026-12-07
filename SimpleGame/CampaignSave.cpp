@@ -39,7 +39,7 @@ namespace proto
         temporary += "." + std::to_string(GetCurrentProcessId()) + ".tmp";
         std::ofstream out(temporary);
         out << std::setprecision(17);
-        out << "LAST_LANTERN_CAMPAIGN 5 " << overworldMap->seed << '\n';
+        out << "LAST_LANTERN_CAMPAIGN 6 " << overworldMap->seed << ' ' << RegionCount << '\n';
         // Resume in the last safe village, never inside a missing or already-cleared instance.
         out << Player().level << ' ' << Player().xp << ' ' << Player().weapon << ' ' << checkpoint
             << ' ' << hope << '\n';
@@ -96,7 +96,14 @@ namespace proto
             out << identity.id << ' ' << identity.origin << ' ' << identity.ordinal << ' '
                 << identity.household << ' ' << identity.family << ' ' << identity.member << '\n';
         }
-        out << "FINALE " << invasion << ' ' << finalDefeated << ' ' << playerWanted << "\nEND\n";
+        out << "TRACKING " << questTracking.size() << '\n';
+        for (bool value : questTracking)
+        {
+            out << value << ' ';
+        }
+        out << '\n';
+        out << "FINALE " << invasion << ' ' << finalDefeated << ' ' << playerWanted << ' '
+            << finaleRequirements << "\nEND\n";
         out.close();
         bool saved = bool(out) &&
                      MoveFileExW(temporary.c_str(), savePath.c_str(), MOVEFILE_REPLACE_EXISTING);
@@ -119,19 +126,27 @@ namespace proto
         int version, level, xp, weapon, town, savedHope;
         uint32_t seed;
         std::array<int, RegionCount> main{}, side{}, choice{}, boss{}, mainDecision{}, evidence{};
-        if (!(in >> magic >> version >> seed >> level >> xp >> weapon >> town >> savedHope) ||
-            magic != "LAST_LANTERN_CAMPAIGN" || (version < 1 || version > 5) ||
-            seed != overworldMap->seed)
+        if (!(in >> magic >> version >> seed) || magic != "LAST_LANTERN_CAMPAIGN" || version < 1 ||
+            version > 6 || seed != overworldMap->seed)
+        {
+            return false;
+        }
+        int storedRegions = version < 4 ? 6 : 7;
+        if (version >= 6 &&
+            (!(in >> storedRegions) || storedRegions < 7 || storedRegions > RegionCount))
+        {
+            return false;
+        }
+        if (!(in >> level >> xp >> weapon >> town >> savedHope))
         {
             return false;
         }
         if (level < 1 || level > 20 || xp < 0 || xp > 300 || weapon < 0 || weapon > 20 ||
-            town < 0 || town >= (version < 4 ? 6 : RegionCount) || savedHope < 0 ||
-            savedHope > RegionCount * 2)
+            town < 0 || town >= storedRegions || savedHope < 0 || savedHope > RegionCount * 2)
         {
             return false;
         }
-        for (int r = 0; r < (version < 4 ? 6 : RegionCount); ++r)
+        for (int r = 0; r < storedRegions; ++r)
         {
             if (!(in >> main[r] >> side[r] >> choice[r] >> boss[r] >> mainDecision[r]))
             {
@@ -220,19 +235,20 @@ namespace proto
         double clock = 0;
         std::vector<Household> savedHouseholds;
         std::vector<ResidentIdentity> savedResidents;
-        int savedInvasion = 0, savedVictory = 0, wanted = 0;
+        int savedInvasion = 0, savedVictory = 0, wanted = 0, requirements = RegionCount;
+        std::array<bool, RegionCount * 2 + 1> tracking{};
         if (version >= 4)
         {
             int regions, homes, people;
             std::string tag;
             if (!(in >> tag >> regions >> homes >> people >> clock) || tag != "SETTLEMENTS" ||
-                regions != RegionCount || homes < RegionCount * InitialHouseholdsPerTown ||
-                homes > RegionCount * HomesPerTown || people < RegionCount * ResidentsPerTown ||
+                regions != storedRegions || homes < storedRegions * InitialHouseholdsPerTown ||
+                homes > storedRegions * HomesPerTown || people < storedRegions * ResidentsPerTown ||
                 people > 4096 || !std::isfinite(clock) || clock < 0 || clock > 1e12)
             {
                 return false;
             }
-            for (int r = 0; r < RegionCount; ++r)
+            for (int r = 0; r < storedRegions; ++r)
             {
                 int value;
                 if (!(in >> value) || value < 0 || value > 1 ||
@@ -248,9 +264,10 @@ namespace proto
             }
             for (auto* signals : {&rumors, &danger})
             {
-                for (auto& value : *signals)
+                for (int i = 0; i < storedRegions; ++i)
                 {
-                    if (!(in >> value) || !std::isfinite(value) || value < 0 || value > 8)
+                    if (!(in >> (*signals)[i]) || !std::isfinite((*signals)[i]) ||
+                        (*signals)[i] < 0 || (*signals)[i] > 8)
                     {
                         return false;
                     }
@@ -264,7 +281,7 @@ namespace proto
                 int kind, temperament, count;
                 if (!(in >> h.id >> h.region >> h.building >> h.family >> kind >> temperament >>
                       h.lastMove >> h.moves >> h.reason >> count) ||
-                    h.id != n + 1 || h.region < 0 || h.region >= RegionCount || h.building < 0 ||
+                    h.id != n + 1 || h.region < 0 || h.region >= storedRegions || h.building < 0 ||
                     h.building >= HomesPerTown || h.family < 1 || h.family > homes || kind < 0 ||
                     kind > int(HouseholdKind::Successor) || temperament < 0 ||
                     temperament > int(ResidentTemperament::FamilyOriented) ||
@@ -276,7 +293,7 @@ namespace proto
                 }
                 h.kind = HouseholdKind(kind);
                 h.temperament = ResidentTemperament(temperament);
-                if (n < RegionCount * InitialHouseholdsPerTown)
+                if (n < storedRegions * InitialHouseholdsPerTown)
                 {
                     const auto& original = households[n];
                     if (h.kind != original.kind || h.family != original.family ||
@@ -311,8 +328,9 @@ namespace proto
                 ResidentIdentity identity;
                 if (!(in >> identity.id >> identity.origin >> identity.ordinal >>
                       identity.household >> identity.family >> identity.member) ||
-                    identity.id != n + 1 || identity.origin < 0 || identity.origin >= RegionCount ||
-                    identity.ordinal < 0 || identity.ordinal > 10000 || identity.household < 1 ||
+                    identity.id != n + 1 || identity.origin < 0 ||
+                    identity.origin >= storedRegions || identity.ordinal < 0 ||
+                    identity.ordinal > 10000 || identity.household < 1 ||
                     identity.household > homes || membership[identity.id] != identity.household)
                 {
                     return false;
@@ -324,7 +342,7 @@ namespace proto
                 {
                     return false;
                 }
-                if (n < RegionCount * ResidentsPerTown)
+                if (n < storedRegions * ResidentsPerTown)
                 {
                     const auto& original = residents[n];
                     if (identity.origin != original.origin ||
@@ -341,13 +359,46 @@ namespace proto
                 }
                 savedResidents.push_back(identity);
             }
+            if (version >= 6)
+            {
+                int count;
+                if (!(in >> tag >> count) || tag != "TRACKING" || count != storedRegions * 2 + 1)
+                {
+                    return false;
+                }
+                for (int i = 0; i < count; ++i)
+                {
+                    int flag;
+                    if (!(in >> flag) || flag < 0 || flag > 1)
+                    {
+                        return false;
+                    }
+                    int id = i < storedRegions        ? i
+                             : i == storedRegions * 2 ? RegionCount * 2
+                                                      : RegionCount + i - storedRegions;
+                    tracking[id] = flag != 0;
+                }
+            }
             if (version >= 5 &&
                 (!(in >> tag >> savedInvasion >> savedVictory >> wanted) || tag != "FINALE" ||
                  savedInvasion < 0 || savedInvasion > 1 || savedVictory < 0 ||
                  savedVictory > savedInvasion || wanted < 0 || wanted > 1 ||
-                 (savedInvasion && std::count(main.begin(), main.end(), 5) != RegionCount)))
+                 (version < 6 && savedInvasion &&
+                  std::count(main.begin(), main.end(), 5) < storedRegions)))
             {
                 return false;
+            }
+            if (version >= 6)
+            {
+                if (!(in >> requirements) || requirements < 7 || requirements > storedRegions ||
+                    (savedInvasion && std::count(main.begin(), main.end(), 5) < requirements))
+                {
+                    return false;
+                }
+            }
+            else if (savedInvasion)
+            {
+                requirements = storedRegions;
             }
             if (!(in >> tag) || tag != "END")
             {
@@ -358,9 +409,9 @@ namespace proto
         {
             // Old saves used six towns and had no residence/visit records. Keep their story IDs.
             savedHouseholds.assign(households.begin(),
-                                   households.begin() + RegionCount * InitialHouseholdsPerTown);
+                                   households.begin() + storedRegions * InitialHouseholdsPerTown);
             savedResidents.assign(residents.begin(),
-                                  residents.begin() + RegionCount * ResidentsPerTown);
+                                  residents.begin() + storedRegions * ResidentsPerTown);
             for (auto& h : savedHouseholds)
             {
                 h.region = (h.id - 1) / InitialHouseholdsPerTown;
@@ -377,6 +428,61 @@ namespace proto
             {
                 savedVisited[r] = r <= town || main[r] > 0 || side[r] > 0;
             }
+        }
+        if (storedRegions < RegionCount)
+        {
+            int oldHomes = storedRegions * InitialHouseholdsPerTown;
+            int oldPeople = storedRegions * ResidentsPerTown;
+            int extraHomes = (RegionCount - storedRegions) * InitialHouseholdsPerTown;
+            int extraPeople = (RegionCount - storedRegions) * ResidentsPerTown;
+            for (auto& h : savedHouseholds)
+            {
+                if (h.id > oldHomes)
+                {
+                    h.id += extraHomes;
+                }
+                if (h.family > oldHomes)
+                {
+                    h.family += extraHomes;
+                }
+                for (int& id : h.members)
+                {
+                    if (id > oldPeople)
+                    {
+                        id += extraPeople;
+                    }
+                }
+            }
+            for (auto& identity : savedResidents)
+            {
+                if (identity.id > oldPeople)
+                {
+                    identity.id += extraPeople;
+                }
+                if (identity.household > oldHomes)
+                {
+                    identity.household += extraHomes;
+                }
+                if (identity.family > oldHomes)
+                {
+                    identity.family += extraHomes;
+                }
+            }
+            savedHouseholds.insert(savedHouseholds.begin() + oldHomes,
+                                   households.begin() + oldHomes,
+                                   households.begin() + RegionCount * InitialHouseholdsPerTown);
+            savedResidents.insert(savedResidents.begin() + oldPeople,
+                                  residents.begin() + oldPeople,
+                                  residents.begin() + RegionCount * ResidentsPerTown);
+        }
+        if (version < 6)
+        {
+            for (int r = 0; r < RegionCount; ++r)
+            {
+                tracking[r] = main[r] > 0 && main[r] < 5;
+                tracking[RegionCount + r] = side[r] > 0 && side[r] < 3;
+            }
+            tracking[RegionCount * 2] = savedInvasion && !savedVictory;
         }
         try
         {
@@ -418,6 +524,8 @@ namespace proto
         Player().inventory = savedInventory;
         mainStage = main;
         trackedQuest = -1;
+        questTracking = tracking;
+        finaleRequirements = requirements;
         storyEvidence = evidence;
         invasion = savedInvasion != 0;
         finalDefeated = savedVictory != 0;

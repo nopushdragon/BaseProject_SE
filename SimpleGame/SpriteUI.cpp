@@ -26,10 +26,29 @@ SpriteUI::SpriteUI(GLuint shader) : program(shader)
                                                                       : 16)));
     }
     ResetAtlas();
+    auto menu = proto::ReadAssetPng(L"journal-ui.png");
+    menuWidth = menu.width;
+    menuHeight = menu.height;
+    glGenTextures(1, &menuTexture);
+    glBindTexture(GL_TEXTURE_2D, menuTexture);
+    glTexImage2D(GL_TEXTURE_2D,
+                 0,
+                 GL_RGBA8,
+                 menuWidth,
+                 menuHeight,
+                 0,
+                 GL_RGBA,
+                 GL_UNSIGNED_BYTE,
+                 menu.rgba.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
 SpriteUI::~SpriteUI()
 {
+    glDeleteTextures(1, &menuTexture);
     glDeleteTextures(1, &texture);
     glDeleteBuffers(1, &vbo);
     glDeleteVertexArrays(1, &vao);
@@ -382,12 +401,32 @@ float SpriteUI::Text(float x,
     return float(cell.image.w);
 }
 
-void SpriteUI::Image(GLuint image, ImageRect destination, ImageRect source, proto::V3 color)
+void SpriteUI::MenuArt(int id, ImageRect destination, float alpha)
+{
+    static const ImageRect cells[] = {{60, 62, 936, 894},
+                                      {1090, 92, 158, 160},
+                                      {1320, 92, 158, 160},
+                                      {1090, 317, 158, 161},
+                                      {1320, 317, 158, 161},
+                                      {1090, 542, 158, 160},
+                                      {1320, 542, 158, 160},
+                                      {1090, 768, 158, 160},
+                                      {1320, 768, 158, 160}};
+    const auto& c = cells[std::clamp(id, 0, 8)];
+    Image(menuTexture,
+          destination,
+          {c.x / menuWidth, c.y / menuHeight, c.w / menuWidth, c.h / menuHeight},
+          {1, 1, 1},
+          alpha);
+}
+
+void SpriteUI::Image(
+    GLuint image, ImageRect destination, ImageRect source, proto::V3 color, float alpha)
 {
     Flush();
     auto vertex = [&](float x, float y, float u, float v)
     {
-        return Vertex{x / 800 - 1, 1 - y / 450, u, v, color.x, color.y, color.z, 1};
+        return Vertex{x / 800 - 1, 1 - y / 450, u, v, color.x, color.y, color.z, alpha};
     };
     const auto& d = destination;
     const auto& s = source;

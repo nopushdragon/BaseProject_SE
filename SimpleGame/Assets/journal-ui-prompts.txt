@@ -1,0 +1,12 @@
+Built-in image_gen source prompt
+
+Use case: ui-mockup
+Asset type: production RPG UI sprite atlas, exactly 1536x1024 landscape, transparent background.
+Create a clean simple pixel-inspired medieval UI sheet matching a dark moss-green and muted gold lantern-themed Korean RPG. Flat orthographic sprites, no perspective. The transparent gaps are essential.
+LEFT: a large EMPTY rectangular window frame in bounds x48..944 y48..976. Dark charcoal-green translucent-looking inset, thin aged-gold double border and small square corner details. No text or icons inside. Lots of clean interior space for dynamic quest rows and help text. Straight rectangular edges.
+RIGHT: isolated square button sprites, each with bounds 128x128 and generous transparent gaps, placed on a 2-column grid.
+Row 1, top y80: at x1056 a quest journal button showing a parchment scroll with a GOLD EXCLAMATION MARK, at x1280 an information button showing a clear cream lowercase letter "i".
+Row 2, top y304: at x1056 an EMPTY CHECKBOX, at x1280 the same checkbox with a bright gold CHECKMARK.
+Row 3, top y528: at x1056 a CLOSE button with a cream X, at x1280 a LEFT ARROW button.
+Row 4, top y752: at x1056 a RIGHT ARROW button, at x1280 a small BLUE EXCLAMATION MARK quest icon.
+Consistent simple gold borders, charcoal green button fill, cream symbols, restrained legible pixel-inspired shapes. No labels, no words, no numbers except the lowercase i. No lantern pictogram on any quest icon. No background, no watermark.

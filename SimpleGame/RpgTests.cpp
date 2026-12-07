@@ -89,7 +89,7 @@ namespace proto
         {
             world.MovePlayer(.05f, 1, 0, loaded);
         }
-        check(p.WorldPosition().x > walk * 1.6f && p.stamina < 90,
+        check(p.WorldPosition().x > walk * 1.6f && p.stamina < p.MaxStamina(),
               "sprint gains speed and consumes shared stamina");
         p.sprintHeld = false;
         for (int i = 0; i < 50; ++i)

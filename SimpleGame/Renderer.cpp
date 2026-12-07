@@ -560,7 +560,8 @@ void Renderer::Zoom(double steps)
         return;
     }
     auto* campaign = Campaign();
-    if (!std::isfinite(steps) || (campaign && (campaign->dialogOpen || campaign->inventoryOpen)))
+    if (!std::isfinite(steps) || (campaign && (campaign->dialogOpen || campaign->inventoryOpen ||
+                                               campaign->questOpen || campaign->helpOpen)))
     {
         return;
     }
@@ -900,6 +901,23 @@ void Renderer::Command(unsigned char key)
     }
     if (auto* campaign = Campaign())
     {
+        if (key == 'q')
+        {
+            campaign->questOpen = !campaign->questOpen;
+            campaign->helpOpen = campaign->inventoryOpen = false;
+            CancelInput();
+            return;
+        }
+        if (campaign->questOpen || campaign->helpOpen)
+        {
+            if (key == 'i')
+            {
+                campaign->questOpen = campaign->helpOpen = false;
+                campaign->inventoryOpen = true;
+            }
+            CancelInput();
+            return;
+        }
         if (key == '\t' && !campaign->dialogOpen && !campaign->inventoryOpen)
         {
             campaign->CycleTrackedQuest();

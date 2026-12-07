@@ -125,4 +125,10 @@
     <None Include="Assets\title-confirm.png"><Filter>리소스 파일</Filter></None>
     <None Include="Assets\title-screen-prompts.txt"><Filter>리소스 파일</Filter></None>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="QuestJournal.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="JournalUI.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <None Include="Assets\journal-ui.png"><Filter>리소스 파일</Filter></None>
+  </ItemGroup>
+  <ItemGroup><ClCompile Include="WorldExpansionTests.cpp"><Filter>소스 파일</Filter></ClCompile></ItemGroup>
 </Project>

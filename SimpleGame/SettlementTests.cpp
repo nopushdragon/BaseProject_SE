@@ -45,8 +45,9 @@ namespace proto
             }
         }
         check(
-            housing && ids.size() == 350 && names.size() == 350,
-            "seven villages have fifty unique residents, reachable family homes and vacant homes");
+            housing && ids.size() == RegionCount * ResidentsPerTown &&
+                names.size() == RegionCount * ResidentsPerTown,
+            "nineteen villages have fifty unique residents, reachable family homes and vacant homes");
         check(world.households[2].members.size() == 4 && world.households[16].members.size() == 1 &&
                   world.households[2].family == world.households[16].family &&
                   world.households[2].building != world.households[16].building,
@@ -56,7 +57,7 @@ namespace proto
                   world.households[InitialHouseholdsPerTown + 1].members.size() == 3,
               "the authored child quest NPC lives with two guardians in a protected household");
         world.Player().SetWorldPosition(WaystonePosition(0) + V3{0, 0, 3});
-        check(!world.TeleportTo(1) && !world.TeleportTo(-1) && !world.TeleportTo(7),
+        check(!world.TeleportTo(1) && !world.TeleportTo(-1) && !world.TeleportTo(RegionCount),
               "unvisited and invalid destinations cannot be teleported to");
         world.mainStage[0] = 5;
         world.bossDefeated[0] = true;
@@ -217,7 +218,7 @@ namespace proto
                          ("lantern-settlement-" + std::to_string(GetCurrentProcessId()) + ".save");
         world.savePath = temporary;
         world.persistence = true;
-        check(world.Save(), "version five residence state saves atomically");
+        check(world.Save(), "version six residence state saves atomically");
         world.persistence = false;
         CampaignWorld restored(911);
         restored.savePath = temporary;
@@ -254,7 +255,8 @@ namespace proto
                   !restored.visited[5] && restored.TownPopulation(1) == 50 &&
                   restored.mainStage[6] == 0,
               "legacy save keeps completed stories and requires physical stone activation");
-        check(restored.AddSuccessor() && restored.residents.size() == 351,
+        check(restored.AddSuccessor() &&
+                  restored.residents.size() == RegionCount * ResidentsPerTown + 1,
               "a successor receives persistent identity, family membership and a real home");
         restored.Player().SetWorldPosition(WaystonePosition(5) + V3{0, 0, 3});
         restored.Interact();

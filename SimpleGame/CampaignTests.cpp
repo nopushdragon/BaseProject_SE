@@ -174,7 +174,7 @@ namespace proto
         }
         check(placementValid, "all town house counts, spacing and vegetation geometry clearance");
         check(populationValid,
-              "all 350 residents spawn on walkable terrain after house layout changes");
+              "all residents spawn on walkable terrain after house layout changes");
         auto close = [&]()
         {
             while (world.dialogOpen)
@@ -205,14 +205,14 @@ namespace proto
             }
         }
         check(connected, "all villages, fields and quest locations have traversable routes");
-        bool roadNetwork = VillageRoads().size() == 12;
+        bool roadNetwork = VillageRoads().size() == 36;
         for (const auto& route : VillageRoads())
         {
             V3 center = (TownPosition(route.first) + TownPosition(route.second)) * .5f;
             int cell = world.map->Cell(center.x, center.z);
             roadNetwork &= cell >= 0 && reach[cell] >= 0 && TrailDistance(center) < .1f;
         }
-        check(roadNetwork, "six spokes and six perimeter roads traverse the open map");
+        check(roadNetwork, "all 36 radial and perimeter roads traverse the expanded map");
         auto limited = world.map->Distances(world.map->start, 48);
         auto nextTown = TownPosition(1);
         check(limited[world.map->Cell(nextTown.x, nextTown.z)] < 0 &&
@@ -258,7 +258,11 @@ namespace proto
         world.EnterDungeon(FinalInstance);
         check(world.instance == -1, "final arena is sealed before the stories finish");
         float baseHp = (*world.Enemies().begin()).maxHp;
-        const int order[] = {6, 3, 0, 5, 1, 4, 2};
+        std::vector<int> order = {6, 3, 0, 5, 1, 4, 2};
+        for (int r = RegionCount - 1; r >= 7; --r)
+        {
+            order.push_back(r);
+        }
         const int witnessTowns[] = {1, 1, 4, 3, 6, 5, 2};
         const int witnessRoles[] = {0, 1, 0, 1, 0, 1, 0};
         const int fieldActions[] = {2, 1, 3, 1, 2, 1, 1};
@@ -268,20 +272,20 @@ namespace proto
             talk(r, 0);
             close();
             journeys &= world.mainStage[r] == 1;
-            talk(witnessTowns[r], witnessRoles[r]);
+            talk(r < 7 ? witnessTowns[r] : 7 + ((r - 7) ^ 1), r < 7 ? witnessRoles[r] : 0);
             close();
             journeys &= world.mainStage[r] == 2;
-            for (int i = 0; i < fieldActions[r]; ++i)
+            for (int i = 0; i < (r < 7 ? fieldActions[r] : (r - 7) % 4 == 0 ? 2 : 1); ++i)
             {
                 world.Player().SetWorldPosition(
                     world.ResolveStand(CluePosition(r) + V3{5.f * i, 0, -5.f * i}));
                 world.Interact();
                 close();
             }
-            if (r == 1 || r == 5)
+            if (r == 1 || r == 5 || (r >= 7 && ((r - 7) % 4 == 1 || (r - 7) % 4 == 2)))
             {
                 journeys &= !world.encounterEnemies[r].empty();
-                if (r == 5)
+                if (r == 5 || (r >= 7 && (r - 7) % 4 == 1))
                 {
                     for (ActorId id : world.encounterEnemies[r])
                     {
@@ -301,9 +305,10 @@ namespace proto
             close();
             journeys &= world.mainStage[r] == 5 && !world.bossDefeated[r];
         }
-        check(journeys && world.CompletedTowns() == RegionCount && world.hope == RegionCount,
-              "seven main stories resolve out of order with cross-town witnesses and no optional "
-              "boss kills");
+        check(
+            journeys && world.CompletedTowns() == RegionCount && world.hope == RegionCount,
+            "nineteen main stories resolve out of order with cross-town witnesses and no optional "
+            "boss kills");
         world.Update(.05f, 0, 0, loaded);
         check(world.InvasionActive() && world.InvasionReveal() > 0 &&
                   (*world.Enemies().begin()).maxHp > baseHp * 2 &&

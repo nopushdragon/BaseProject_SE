@@ -22,7 +22,9 @@ public:
     void Image(GLuint image,
                ImageRect destination,
                ImageRect source = {0, 0, 1, 1},
-               proto::V3 color = {1, 1, 1});
+               proto::V3 color = {1, 1, 1},
+               float alpha = 1);
+    void MenuArt(int id, ImageRect destination, float alpha = 1);
     void Widget(int id, float x, float y, float w, float h);
     void ItemIcon(int id, float x, float y, float size);
     void Panel(float x, float y, float w, float h);
@@ -54,6 +56,8 @@ private:
     };
 
     GLuint program = 0, texture = 0, vao = 0, vbo = 0;
+    GLuint menuTexture = 0;
+    int menuWidth = 1, menuHeight = 1;
     int penX = 0, penY = 256, lineHeight = 0;
     unsigned calls = 0;
 

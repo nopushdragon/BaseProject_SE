@@ -5,10 +5,10 @@
 
 namespace proto
 {
-    constexpr int RegionCount = 7;
+    constexpr int RegionCount = 19;
     constexpr int RegionArtCount = 6;
-    constexpr float WorldHalfWidth = 408.f;
-    constexpr float WorldHalfDepth = 408.f;
+    constexpr float WorldHalfWidth = 768.f;
+    constexpr float WorldHalfDepth = 768.f;
     constexpr int FinalInstance = RegionCount;
     constexpr int FinalRegion = 5;
     constexpr auto FinalBossName = L"흑무의 왕 아르덴";
@@ -17,7 +17,7 @@ namespace proto
     constexpr int HomesPerTown = 26;
     constexpr int InitialHouseholdsPerTown = 20;
     constexpr int MonstersPerRegion = 60;
-    const std::array<std::pair<int, int>, 12>& VillageRoads();
+    const std::vector<std::pair<int, int>>& VillageRoads();
     V3 FinalPortalPosition();
     float TrailDistance(V3 p);
     bool TownWater(V3 p);

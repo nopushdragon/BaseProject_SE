@@ -10,10 +10,10 @@ from pathlib import Path
 
 def validate(data):
     assert data['schemaVersion'] == 2 and data['ready'] is True and data['sessionId']
-    assert data['world']['width'] == 816 and data['world']['depth'] == 816
-    assert len(data['world']['roads']) == 12
+    assert data['world']['width'] == 1536 and data['world']['depth'] == 1536
+    assert len(data['world']['roads']) == 36
     assert data['sequence'] > 0 and data['sampledAtUnixMs'] > 0
-    assert len(data['regions']) == 7
+    assert len(data['regions']) == 19
     npcs, enemies, counts = data['npcs'], data['enemies'], data['counts']
     assert len({n['id'] for n in npcs + enemies}) == len(npcs) + len(enemies)
     assert counts['npcs'] == len(npcs) == sum(r['npcs'] for r in data['regions'])
@@ -76,11 +76,11 @@ def main():
     for phase in ('overworld', 'dungeon', 'completed'):
         data = json.loads((args.snapshots / f'monitor-{phase}.json').read_text(encoding='utf-8'))
         validate(data)
-        assert data['counts']['npcs'] == 350
+        assert data['counts']['npcs'] == 950
         if phase == 'dungeon':
             assert data['instance'] == 4
             assert data['counts']['npcsActive'] == 0
-            assert data['counts']['monsters'] == 420
+            assert data['counts']['monsters'] == 1140
             assert data['counts']['spawnedBosses'] == 1
             assert data['counts']['enemiesActive'] == 1
         elif phase == 'completed':

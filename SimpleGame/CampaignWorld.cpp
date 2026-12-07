@@ -104,6 +104,7 @@ namespace proto
         scene->FlushDestroyed();
         Player().autoFire = false;
         Player().paperDoll = true;
+        Player().hp = Player().MaxHp();
         for (int id = 1; id <= 4; ++id)
         {
             Player().inventory.Add(id);
@@ -212,6 +213,7 @@ namespace proto
             if (sideStage[r] == 0)
             {
                 sideStage[r] = 1;
+                questTracking[RegionCount + r] = true;
                 RecordEvent(WorldEventKind::Quest, r, L"서브 의뢰 수락", d.sideName, npc.Id());
                 Show(d.sideNpc, d.sideRequest);
             }
@@ -388,13 +390,13 @@ namespace proto
         e.species = species;
         e.home = home;
         e.region = r;
-        float scale = (1 + CompletedTowns() * .18f) * (InvasionActive() ? 1.65f : 1.f);
+        float scale = (1 + CompletedTowns() * .10f) * (InvasionActive() ? 1.65f : 1.f);
         e.hp = e.maxHp =
-            e.boss ? 140.f + CompletedTowns() * 38.f : (24.f + (species % 4) * 5.f) * scale;
+            e.boss ? 140.f + CompletedTowns() * 22.f : (24.f + (species % 4) * 5.f) * scale;
         e.aggressive = !e.boss && (species % 4 == 0 || InvasionActive());
         e.moveSpeed = e.boss ? 1.25f + r * .08f : 1.45f + (species % 4) * .22f;
         e.attackRange = e.boss ? 8.f : species % 4 == 3 ? 5.5f : 1.3f;
-        e.attackDamage = e.boss ? 13.f + CompletedTowns() * 3 : 6.f * scale;
+        e.attackDamage = e.boss ? 13.f + CompletedTowns() * 1.5f : 10.f * scale;
         e.attackRadius = e.boss ? 2.3f + (r % 3) * .4f : species % 4 == 3 ? 1.1f : 1.5f;
     }
 
@@ -542,7 +544,7 @@ namespace proto
             enemy.region,
             Hash(enemy.spawnIndex, kills, map->seed),
             enemy.boss,
-            std::min(3, (CompletedTowns() + (InvasionActive() ? 1 : 0)) / 2));
+            std::min(3, (CompletedTowns() + (InvasionActive() ? 1 : 0)) / 5));
         if (item)
         {
             scene->Spawn<LootActor>(instance >= 0 ? dungeonRoots[instance] : overworld,
@@ -620,7 +622,7 @@ namespace proto
             }
             return;
         }
-        if (dialogOpen || inventoryOpen)
+        if (dialogOpen || inventoryOpen || questOpen || helpOpen)
         {
             Player().dashRequested = false;
             return;
@@ -652,6 +654,7 @@ namespace proto
                         L"등불지기 사망",
                         L"전승과 새 생명의 탄생을 기다립니다.",
                         Player().Id());
+            Save();
         }
         for (auto& text : damageTexts)
         {
@@ -726,6 +729,7 @@ namespace proto
         Player().dead = false;
         playerWanted = false;
         Player().deathTime = 0;
+        questOpen = helpOpen = inventoryOpen = false;
         Player().hp = MaxHp();
         Player().invulnerable = 2;
         Player().SetWorldPosition(TownPosition(checkpoint) + V3{0, 0, 5});
@@ -733,5 +737,6 @@ namespace proto
         Show(L"이어지는 등불",
              L"한 등불지기의 삶이 끝나고 새로운 사람이 태어났다. 남겨진 기록을 받아 다음 "
              L"등불지기가 길을 잇는다.");
+        Save();
     }
 } // namespace proto

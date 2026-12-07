@@ -58,7 +58,9 @@ void Renderer::AttackButton(bool down)
     }
     float x = float(pointerX) * 1600 / std::max(1, width);
     float y = float(pointerY) * 900 / std::max(1, height);
-    if (c->inventoryOpen || c->dialogOpen || c->Player().dead || (x < 108 && y > 784) ||
+    if (c->questOpen || c->helpOpen || (x >= 1518 && x <= 1578 && y >= 20 && y <= 80) ||
+        (x >= 112 && x <= 180 && y >= 792 && y <= 860) || c->inventoryOpen || c->dialogOpen ||
+        c->Player().dead || (x < 108 && y > 784) ||
         (x >= 1260 && x <= 1560 && y >= 780 && y <= 858 && !c->Interaction().empty()))
     {
         Click(pointerX, pointerY);

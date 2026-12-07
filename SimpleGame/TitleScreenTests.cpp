@@ -178,7 +178,8 @@ bool Renderer::TitleTest(const std::string& captures)
     {
         fires += point.kind == 9 && point.visible;
     }
-    check(world && world->InvasionActive() && world->Enemies().size() > 420 && fires > 0,
+    check(world && world->InvasionActive() &&
+              world->Enemies().size() > RegionCount * MonstersPerRegion && fires > 0,
           "Continue rebuilds invasion enemies and visible story objects from the saved state");
     capture("-invasion-continued");
     ClearCampaignScene();

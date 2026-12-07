@@ -27,7 +27,7 @@ namespace proto
             p.stamina -= 28;
             p.dashTime = .18f;
             p.weaponAction.active = false;
-            p.dashCooldown = .65f;
+            p.dashCooldown = p.paperDoll ? .45f : .65f;
             p.dashDirection = p.moveDirection;
             p.staminaDelay = .5f;
         }
@@ -38,7 +38,8 @@ namespace proto
         bool wantsMove = Dot(direction, direction) > .01f;
         p.sprinting = !dashing && wantsMove && p.sprintHeld && !p.exhausted && p.stamina > 0;
         float stepTime = dashing ? std::min(dt, p.dashTime) : dt;
-        float speed = dashing ? 23.f : MoveSpeed() * (p.sprinting ? 1.65f : 1.f);
+        float speed = dashing ? (p.paperDoll ? 32.f : 23.f)
+                              : MoveSpeed() * (p.sprinting ? (p.paperDoll ? 1.8f : 1.65f) : 1.f);
         V3 delta = direction * (speed * stepTime), old = p.WorldPosition();
         // Swept, axis-separated substeps prevent tunnelling through thin props and closed gates.
         int steps = std::max(1, int(std::ceil(speed * stepTime / .18f)));
@@ -60,7 +61,7 @@ namespace proto
         p.sprinting = p.sprinting && p.moving;
         if (p.sprinting)
         {
-            p.stamina = std::max(0.f, p.stamina - dt * 22);
+            p.stamina = std::max(0.f, p.stamina - dt * (p.paperDoll ? 16.f : 22.f));
             p.staminaDelay = .35f;
             if (p.stamina == 0)
             {
@@ -69,7 +70,7 @@ namespace proto
         }
         else if (!dashing && p.staminaDelay <= 0)
         {
-            p.stamina = std::min(p.MaxStamina(), p.stamina + dt * 26);
+            p.stamina = std::min(p.MaxStamina(), p.stamina + dt * (p.paperDoll ? 36.f : 26.f));
         }
         p.dashTime = std::max(0.f, p.dashTime - dt);
         if (dashing)
@@ -86,7 +87,7 @@ namespace proto
         }
         if (p.moving)
         {
-            p.walkTime += dt * (p.sprinting ? 1.65f : 1.f);
+            p.walkTime += dt * (p.sprinting ? (p.paperDoll ? 1.8f : 1.65f) : 1.f);
         }
     }
 } // namespace proto
